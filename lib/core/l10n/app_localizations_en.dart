@@ -134,7 +134,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get attributionChanges =>
-      'The dictionary is reduced to N5–N1 words, readings, parts of speech, and short glosses. Changes follow the CC BY-SA 4.0 licence.';
+      'The dictionary is reduced to N5–N1 words, readings, parts of speech, and short definitions. Changes follow the CC BY-SA 4.0 licence.';
 
   @override
   String jlptLevel(int level) {

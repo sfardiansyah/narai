@@ -39,6 +39,25 @@ dart run build_runner build --delete-conflicting-outputs
 flutter run
 ```
 
+## Test the dictionary download on a device
+
+Serve a locally built pack and point the app at its manifest:
+
+```sh
+dart run tool/build_dictionary.dart \
+  --jmdict jmdict-eng.json --jlpt JLPT_vocab_ALL.json \
+  --out /tmp/dictionary/pack-v1.sqlite \
+  --manifest /tmp/dictionary/dictionary-manifest.json \
+  --version local-v1 --url http://127.0.0.1:8000/pack-v1.sqlite
+(cd /tmp/dictionary && python3 -m http.server 8000)
+adb reverse tcp:8000 tcp:8000
+flutter run --profile \
+  --dart-define=DICTIONARY_MANIFEST_URL=http://127.0.0.1:8000/dictionary-manifest.json
+```
+
+Debug and profile manifests allow cleartext for this local server; release
+builds require HTTPS.
+
 ## Test
 
 ```sh

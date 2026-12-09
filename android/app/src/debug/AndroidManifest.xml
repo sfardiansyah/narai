@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Allows a local HTTP manifest/pack when testing downloads over adb
+         reverse. Release builds still require HTTPS. -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>
