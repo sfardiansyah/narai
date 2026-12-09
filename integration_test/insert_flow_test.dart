@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seikai/core/database/database.dart';
-import 'package:seikai/features/dictionary/data/dictionary_pack.dart';
+import 'package:seikai/features/dictionary/domain/dictionary.dart';
 import 'package:seikai/features/note/data/entry_repository.dart';
 import 'package:seikai/features/review/data/review_repository.dart';
 import 'package:seikai/features/review/data/study_repository.dart';
@@ -20,8 +20,7 @@ void main() {
 
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
-    final dictionary = await BundledDictionarySource.open();
-    addTearDown(dictionary.close);
+    const dictionary = _CatReadingSource();
 
     await tester.pumpWidget(
       ProviderScope(
@@ -62,4 +61,24 @@ void main() {
     expect(find.text('猫'), findsOneWidget);
     expect(find.text('6 cards'), findsOneWidget);
   });
+}
+
+class _CatReadingSource implements ReadingSource {
+  const _CatReadingSource();
+
+  static const _cat = DictionaryWord(
+    headword: '猫',
+    reading: 'ねこ',
+    partOfSpeech: ['n'],
+    jlptLevel: 5,
+    common: true,
+    definition: 'cat',
+  );
+
+  @override
+  Future<List<DictionaryWord>> search(String text) async =>
+      text == '猫' || text == 'ねこ' ? const [_cat] : const [];
+
+  @override
+  Future<List<DictionaryWord>> homophones(String reading) async => const [];
 }

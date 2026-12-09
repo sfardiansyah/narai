@@ -1,14 +1,19 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'core/database/database.dart';
 import 'core/di/providers.dart';
 import 'core/l10n/app_localizations.dart';
 import 'core/router/app.dart';
 import 'core/widgets/load_error.dart';
-import 'features/dictionary/data/dictionary_pack.dart';
+import 'features/dictionary/data/dictionary_service.dart';
 import 'features/dictionary/domain/dictionary.dart';
+import 'features/dictionary/domain/dictionary_release.dart';
 import 'features/note/data/entry_repository.dart';
 import 'features/review/data/review_repository.dart';
 import 'features/review/data/study_repository.dart';
@@ -18,14 +23,26 @@ Future<void> main() async {
   runApp(const StartupApp());
 }
 
-typedef AppServices = ({AppDatabase db, ReadingSource reading});
+typedef AppServices = ({
+  AppDatabase db,
+  ReadingSource reading,
+  DictionaryService? dictionary,
+});
 
-/// Opens the local database and the bundled dictionary pack.
+/// Opens the local database and starts the background Dictionary Pack check.
+/// The app never waits for the network to become usable.
 Future<AppServices> openAppServices() async {
   final db = AppDatabase(driftDatabase(name: 'seikai'));
   try {
-    final dictionary = await BundledDictionarySource.open();
-    return (db: db, reading: dictionary);
+    final support = await getApplicationSupportDirectory();
+    final dictionary = DictionaryService(
+      db: db,
+      directory: Directory('${support.path}/dictionary'),
+      manifestUrl: Uri.parse(dictionaryManifestUrl),
+    );
+    await dictionary.start();
+    unawaited(dictionary.refresh());
+    return (db: db, reading: dictionary, dictionary: dictionary);
   } catch (_) {
     await db.close();
     rethrow;
@@ -76,6 +93,8 @@ class _StartupAppState extends State<StartupApp> {
                 DriftReviewRepository(services.db),
               ),
               readingSourceProvider.overrideWithValue(services.reading),
+              if (services.dictionary case final dictionary?)
+                dictionaryServiceProvider.overrideWithValue(dictionary),
             ],
             child: const SeikaiApp(),
           );

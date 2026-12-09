@@ -35,11 +35,11 @@ void main() {
   });
 
   test(
-    'a word without a Reading becomes only the two answerable Cards',
+    'a kana word whose Reading equals its spelling becomes two Cards',
     () async {
       final result = await insertEntry(
         kanji: 'ねこ',
-        reading: '',
+        reading: 'ねこ',
         gloss: 'kucing',
         now: now,
       );
@@ -80,9 +80,13 @@ void main() {
     expect(entries.entries, hasLength(1));
   });
 
-  test('a blank spelling or Gloss is rejected', () async {
+  test('a blank spelling, Reading or Gloss is rejected', () async {
     await expectLater(
       insertEntry(kanji: ' ', reading: 'ねこ', gloss: 'kucing', now: now),
+      throwsArgumentError,
+    );
+    await expectLater(
+      insertEntry(kanji: '猫', reading: ' ', gloss: 'kucing', now: now),
       throwsArgumentError,
     );
     await expectLater(

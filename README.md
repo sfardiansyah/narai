@@ -6,8 +6,11 @@ multiple-choice questions, and the choice itself grades the card.
 This is the insert flow: type a Japanese word, accept or edit the suggested
 Reading, type the Gloss yourself, and the Entry materialises six Cards (two when
 it has no Reading). JMdict supplies the Reading and part of speech; there is no
-shipped Gloss pack. The deck lists what has been added; reviews are graded from
-correctness and response time and scheduled with FSRS.
+shipped Gloss pack. The app ships no dictionary: on first launch it downloads
+the N5–N1 Dictionary Pack in the background with progress, cancel and Range
+resume, and manual entry works while that download runs. The deck lists what has
+been added; reviews are graded from correctness and response time and scheduled
+with FSRS.
 
 Decoy generation is the next product slice, so newly inserted Cards stay out
 of the review queue until they have a Decoy Set.
@@ -42,31 +45,39 @@ flutter run
 flutter test
 ```
 
-## Rebuild the dictionary pack
+## Build the dictionary pack
 
-The packaged N5–N4 pack is generated, not hand-edited:
+The downloadable N5–N1 pack is generated, not hand-edited:
 
 ```sh
 dart run tool/build_dictionary.dart \
   --jmdict jmdict-eng.json \
   --jlpt JLPT_vocab_ALL.json \
-  --out assets/dictionary/core.sqlite
+  --out jmdict-n5-n1.sqlite \
+  --manifest dictionary-manifest.json \
+  --version 2026-12-09 \
+  --url https://github.com/sfardiansyah/seikai/releases/download/dictionary-2026-12-09/jmdict-n5-n1.sqlite
 ```
 
-Inputs are the JMdict and JLPT sources credited below. The script keeps only
-the levels passed with `--levels` (default `5,4`). Glosses are not part of the
-pack; the user types them, and AI suggestions arrive with the LLM slice.
+`--levels` narrows the pack for a fixture or a smaller build; without it the
+script keeps N5–N1. The manifest holds the version, download URL, byte size and
+SHA-256 the app checks before installing. Publish the manifest and pack as
+GitHub Release assets; the app reads
+`releases/latest/download/dictionary-manifest.json` by default, and
+`--dart-define=DICTIONARY_MANIFEST_URL=...` points a build at a CDN or staging
+manifest instead. Inputs are the JMdict and JLPT sources credited below.
 
 ## Dictionary data and licences
 
-The packaged `assets/dictionary/core.sqlite` is a modified, reduced subset of:
+The downloaded Dictionary Pack is a modified, reduced subset of:
 
 - **JMdict**, © Electronic Dictionary Research and Development Group (EDRDG),
   via [jmdict-simplified](https://github.com/scriptin/jmdict-simplified),
   licensed under
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
-  Changes: reduced to the N5–N4 word list, readings and parts of speech
-  normalised into the app's pack schema, and JLPT levels joined in.
+  Changes: reduced to the N5–N1 word list, readings and parts of speech
+  normalised into the app's pack schema, short English definitions kept as
+  insert hints, and JLPT levels joined in.
 - **JLPT vocabulary lists** by Jonathan Waller
   ([tanos.co.uk](https://www.tanos.co.uk/jlpt/)), licensed under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), distributed as
@@ -74,4 +85,5 @@ The packaged `assets/dictionary/core.sqlite` is a modified, reduced subset of:
   (MIT).
 
 The generated pack is distributed under the same CC BY-SA 4.0 terms as JMdict.
-The app code is separate from that data licence.
+The app code is separate from that data licence. The in-app attribution screen
+names both sources.

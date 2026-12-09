@@ -1,0 +1,154 @@
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+
+import '../domain/dictionary_release.dart';
+
+/// Cancels an in-flight download while keeping the partial file for resume.
+class CancelToken {
+  bool _cancelled = false;
+  final List<void Function()> _aborters = [];
+
+  bool get isCancelled => _cancelled;
+
+  void cancel() {
+    _cancelled = true;
+    for (final abort in _aborters) {
+      abort();
+    }
+    _aborters.clear();
+  }
+
+  void onCancel(void Function() abort) {
+    if (_cancelled) {
+      abort();
+    } else {
+      _aborters.add(abort);
+    }
+  }
+
+  void throwIfCancelled() {
+    if (_cancelled) throw const DownloadCancelled();
+  }
+}
+
+class DownloadCancelled implements Exception {
+  const DownloadCancelled();
+}
+
+/// The server returned fewer bytes than the manifest promised.
+class DictionaryDownloadException implements Exception {
+  const DictionaryDownloadException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'DictionaryDownloadException: $message';
+}
+
+/// The downloaded bytes do not match the manifest checksum.
+class CorruptDictionaryPack implements Exception {
+  const CorruptDictionaryPack();
+}
+
+typedef DownloadProgress = void Function(int received, int total);
+
+/// Downloads the pack over HTTP, resuming a `.part` file with a Range request
+/// and verifying it against the manifest checksum before installing it.
+class DictionaryDownloader {
+  DictionaryDownloader({
+    required this.directory,
+    Future<HttpClient> Function()? clientFactory,
+  }) : _clientFactory = clientFactory ?? (() async => HttpClient());
+
+  final Directory directory;
+  final Future<HttpClient> Function() _clientFactory;
+
+  Future<File> download(
+    DictionaryRelease release, {
+    DownloadProgress? onProgress,
+    CancelToken? cancel,
+  }) async {
+    await directory.create(recursive: true);
+    final name = dictionaryFileName(release.version);
+    final part = File('${directory.path}/$name.part');
+    final target = File('${directory.path}/$name');
+
+    var existing = await part.exists() ? await part.length() : 0;
+    if (existing > release.size) {
+      await part.delete();
+      existing = 0;
+    }
+
+    final client = await _clientFactory();
+    try {
+      final request = await client.getUrl(release.url);
+      cancel?.onCancel(request.abort);
+      request.headers.set(HttpHeaders.userAgentHeader, 'seikai');
+      if (existing > 0) {
+        request.headers.set(HttpHeaders.rangeHeader, 'bytes=$existing-');
+      }
+      final response = await request.close();
+
+      if (response.statusCode == HttpStatus.requestedRangeNotSatisfiable &&
+          existing == release.size) {
+        await response.drain<void>();
+      } else if (response.statusCode == HttpStatus.ok) {
+        // The server ignored the Range request; restart from zero.
+        existing = 0;
+        await _receive(response, part, release, existing, onProgress, cancel);
+      } else if (response.statusCode == HttpStatus.partialContent) {
+        await _receive(response, part, release, existing, onProgress, cancel);
+      } else {
+        await response.drain<void>();
+        throw DictionaryDownloadException(
+          'pack request failed with ${response.statusCode}',
+        );
+      }
+    } catch (_) {
+      if (cancel?.isCancelled ?? false) throw const DownloadCancelled();
+      rethrow;
+    } finally {
+      client.close(force: true);
+    }
+
+    if (await part.length() != release.size) {
+      throw DictionaryDownloadException('pack is incomplete');
+    }
+    final digest = await sha256.bind(part.openRead()).first;
+    if (digest.toString() != release.sha256) {
+      // A corrupt part is useless; the next attempt starts cleanly.
+      await part.delete();
+      throw const CorruptDictionaryPack();
+    }
+
+    if (await target.exists()) await target.delete();
+    return part.rename(target.path);
+  }
+
+  Future<void> _receive(
+    HttpClientResponse response,
+    File part,
+    DictionaryRelease release,
+    int existing,
+    DownloadProgress? onProgress,
+    CancelToken? cancel,
+  ) async {
+    final sink = part.openWrite(
+      mode: existing == 0 ? FileMode.write : FileMode.append,
+    );
+    var received = existing;
+    onProgress?.call(received, release.size);
+    try {
+      await for (final chunk in response) {
+        cancel?.throwIfCancelled();
+        sink.add(chunk);
+        received += chunk.length;
+        onProgress?.call(received, release.size);
+      }
+    } finally {
+      await sink.flush();
+      await sink.close();
+    }
+  }
+}

@@ -31,6 +31,7 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
   int _request = 0;
   List<DictionaryWord>? _matches;
   bool _failed = false;
+  bool _notReady = false;
   bool _readingEdited = false;
   bool _saving = false;
 
@@ -52,6 +53,7 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
       if (query.isEmpty) {
         _matches = null;
         _failed = false;
+        _notReady = false;
       }
       _reading.text = '';
       _gloss.text = '';
@@ -75,15 +77,24 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
       setState(() {
         _matches = matches;
         _failed = false;
+        _notReady = false;
         if (!_readingEdited) {
           _reading.text = word?.reading ?? '';
         }
+      });
+    } on DictionaryNotReady {
+      if (!mounted || request != _request) return;
+      setState(() {
+        _matches = null;
+        _failed = false;
+        _notReady = true;
       });
     } catch (_) {
       if (!mounted || request != _request) return;
       setState(() {
         _matches = null;
         _failed = true;
+        _notReady = false;
       });
     }
   }
@@ -104,7 +115,12 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
     final l10n = AppLocalizations.of(context);
     final kanji = _kanji.text.trim();
     final gloss = _gloss.text.trim();
-    if (_saving || kanji.isEmpty || gloss.isEmpty) return;
+    if (_saving ||
+        kanji.isEmpty ||
+        _reading.text.trim().isEmpty ||
+        gloss.isEmpty) {
+      return;
+    }
 
     setState(() => _saving = true);
     try {
@@ -140,6 +156,7 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
     final canSave =
         !_saving &&
         _kanji.text.trim().isNotEmpty &&
+        _reading.text.trim().isNotEmpty &&
         _gloss.text.trim().isNotEmpty;
 
     return Scaffold(
@@ -191,7 +208,9 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            if (_failed)
+            if (_notReady)
+              Text(l10n.dictionaryNotReady)
+            else if (_failed)
               Text(
                 l10n.lookupError,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
@@ -217,6 +236,7 @@ class _Suggestion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
     final details = [
       if (word.headword != word.reading) word.reading,
       _partOfSpeech(word.partOfSpeech, l10n),
@@ -226,7 +246,14 @@ class _Suggestion extends StatelessWidget {
     return Card(
       child: ListTile(
         title: Text(word.headword),
-        subtitle: Text(details),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(details),
+            if (word.definition.isNotEmpty)
+              Text(word.definition, style: theme.textTheme.bodySmall),
+          ],
+        ),
         onTap: onTap,
       ),
     );

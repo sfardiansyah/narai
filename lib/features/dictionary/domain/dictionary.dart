@@ -1,4 +1,4 @@
-/// A word looked up in the bundled dictionary pack.
+/// A word looked up in the downloaded dictionary pack.
 class DictionaryWord {
   const DictionaryWord({
     required this.headword,
@@ -6,6 +6,9 @@ class DictionaryWord {
     required this.partOfSpeech,
     this.jlptLevel,
     this.common = false,
+    this.definition = '',
+    this.frequencyTags = const [],
+    this.uk = false,
   });
 
   /// The Japanese spelling, or the Reading when the word has no kanji form.
@@ -22,6 +25,21 @@ class DictionaryWord {
 
   /// Whether JMdict marks the word as common.
   final bool common;
+
+  /// Short English definitions from JMdict, shown as a hint at insert.
+  final String definition;
+
+  /// JMdict priority tags such as `news1` or `nf01`.
+  final List<String> frequencyTags;
+
+  /// Whether JMdict prefers the kana spelling, usually written in kana
+  /// (`uk`, “usually kana”).
+  final bool uk;
+}
+
+/// Thrown while a lookup is asked for before the Dictionary Pack is ready.
+class DictionaryNotReady implements Exception {
+  const DictionaryNotReady();
 }
 
 /// The dictionary pack used to suggest a Reading at insert and to find

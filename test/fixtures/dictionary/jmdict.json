@@ -3,50 +3,162 @@
   "words": [
     {
       "id": "1",
-      "kanji": [{ "common": true, "text": "猫", "tags": [] }],
-      "kana": [{ "common": true, "text": "ねこ", "tags": [] }],
+      "kanji": [
+        {
+          "common": true,
+          "text": "猫",
+          "tags": [
+            "news1",
+            "nf01"
+          ]
+        }
+      ],
+      "kana": [
+        {
+          "common": true,
+          "text": "ねこ",
+          "tags": [
+            "news1",
+            "nf02"
+          ]
+        }
+      ],
       "sense": [
-        { "partOfSpeech": ["n"], "gloss": [{ "lang": "eng", "text": "cat" }] }
+        {
+          "partOfSpeech": [
+            "n"
+          ],
+          "gloss": [
+            {
+              "lang": "eng",
+              "text": "cat"
+            }
+          ],
+          "misc": [
+            "uk"
+          ]
+        }
       ]
     },
     {
       "id": "2",
-      "kanji": [{ "common": true, "text": "学校", "tags": [] }],
-      "kana": [{ "common": true, "text": "がっこう", "tags": [] }],
+      "kanji": [
+        {
+          "common": true,
+          "text": "学校",
+          "tags": []
+        }
+      ],
+      "kana": [
+        {
+          "common": true,
+          "text": "がっこう",
+          "tags": []
+        }
+      ],
       "sense": [
-        { "partOfSpeech": ["n"], "gloss": [{ "lang": "eng", "text": "school" }] }
+        {
+          "partOfSpeech": [
+            "n"
+          ],
+          "gloss": [
+            {
+              "lang": "eng",
+              "text": "school"
+            }
+          ]
+        }
       ]
     },
     {
       "id": "3",
-      "kanji": [{ "common": true, "text": "高校", "tags": [] }],
-      "kana": [{ "common": true, "text": "こうこう", "tags": [] }],
+      "kanji": [
+        {
+          "common": true,
+          "text": "高校",
+          "tags": []
+        }
+      ],
+      "kana": [
+        {
+          "common": true,
+          "text": "こうこう",
+          "tags": []
+        }
+      ],
       "sense": [
         {
-          "partOfSpeech": ["n"],
-          "gloss": [{ "lang": "eng", "text": "high school" }]
+          "partOfSpeech": [
+            "n"
+          ],
+          "gloss": [
+            {
+              "lang": "eng",
+              "text": "high school"
+            }
+          ]
         }
       ]
     },
     {
       "id": "4",
-      "kanji": [{ "common": false, "text": "孝行", "tags": [] }],
-      "kana": [{ "common": false, "text": "こうこう", "tags": [] }],
+      "kanji": [
+        {
+          "common": false,
+          "text": "孝行",
+          "tags": []
+        }
+      ],
+      "kana": [
+        {
+          "common": false,
+          "text": "こうこう",
+          "tags": []
+        }
+      ],
       "sense": [
         {
-          "partOfSpeech": ["n", "adj-na"],
-          "gloss": [{ "lang": "eng", "text": "filial piety" }]
+          "partOfSpeech": [
+            "n",
+            "adj-na"
+          ],
+          "gloss": [
+            {
+              "lang": "eng",
+              "text": "filial piety"
+            }
+          ]
         }
       ]
     },
     {
       "id": "5",
-      "kanji": [{ "common": true, "text": "挨拶", "tags": [] }],
-      "kana": [{ "common": true, "text": "あいさつ", "tags": [] }],
+      "kanji": [
+        {
+          "common": true,
+          "text": "挨拶",
+          "tags": []
+        }
+      ],
+      "kana": [
+        {
+          "common": true,
+          "text": "あいさつ",
+          "tags": []
+        }
+      ],
       "sense": [
         {
-          "partOfSpeech": ["n", "vs"],
-          "gloss": [{ "lang": "eng", "text": "greeting" }]
+          "partOfSpeech": [
+            "n",
+            "vs"
+          ],
+          "gloss": [
+            {
+              "lang": "eng",
+              "text": "greeting"
+            }
+          ]
         }
       ]
     }

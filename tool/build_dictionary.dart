@@ -1,14 +1,21 @@
+import 'dart:convert';
 import 'dart:io';
+
+import 'package:crypto/crypto.dart';
 
 import 'dictionary_builder.dart';
 
-/// Builds the dictionary pack from JMdict and the JLPT vocabulary list.
+/// Builds the dictionary pack from JMdict and the JLPT vocabulary list, and
+/// optionally writes the release manifest the app checks on launch.
 ///
 /// ```sh
 /// dart run tool/build_dictionary.dart \
 ///   --jmdict jmdict-eng.json \
 ///   --jlpt JLPT_vocab_ALL.json \
-///   --out assets/dictionary/core.sqlite
+///   --out jmdict-n5-n1.sqlite \
+///   --manifest dictionary-manifest.json \
+///   --version 2026-12-09 \
+///   --url https://github.com/sfardiansyah/seikai/releases/download/.../jmdict-n5-n1.sqlite
 /// ```
 ///
 /// Sources:
@@ -17,7 +24,10 @@ import 'dictionary_builder.dart';
 Future<void> main(List<String> arguments) async {
   String? jmdict;
   String? jlpt;
-  var output = 'assets/dictionary/core.sqlite';
+  String? version;
+  String? manifest;
+  String? url;
+  var output = 'jmdict-n5-n1.sqlite';
   Set<int>? levels;
 
   for (var i = 0; i < arguments.length; i++) {
@@ -33,6 +43,12 @@ Future<void> main(List<String> arguments) async {
           for (final level in arguments[++i].split(','))
             int.parse(level.trim()),
         };
+      case '--version':
+        version = arguments[++i];
+      case '--manifest':
+        manifest = arguments[++i];
+      case '--url':
+        url = arguments[++i];
       default:
         stderr.writeln('Unknown argument: ${arguments[i]}');
         exit(64);
@@ -42,13 +58,17 @@ Future<void> main(List<String> arguments) async {
   if (jmdict == null || jlpt == null) {
     stderr.writeln(
       'Usage: dart run tool/build_dictionary.dart '
-      '--jmdict <jmdict.json> --jlpt <jlpt.json> '
-      '[--out <path>] [--levels 5,4]',
+      '--jmdict <jmdict.json> --jlpt <jlpt.json> [--out <path>] '
+      '[--levels 5,4,3,2,1] [--manifest <path> --version <v> --url <url>]',
     );
     exit(64);
   }
   if (levels != null && levels.any((level) => level < 1 || level > 5)) {
     stderr.writeln('JLPT levels must be between 1 and 5.');
+    exit(64);
+  }
+  if (manifest != null && (version == null || url == null)) {
+    stderr.writeln('--manifest also needs --version and --url.');
     exit(64);
   }
 
@@ -57,6 +77,21 @@ Future<void> main(List<String> arguments) async {
     jlptJson: File(jlpt),
     output: File(output),
     levels: levels,
+    version: version ?? 'dev',
   );
   stdout.writeln('Wrote $count words to $output');
+
+  if (manifest != null) {
+    final pack = File(output);
+    final digest = await sha256.bind(pack.openRead()).first;
+    final data = {
+      'version': version,
+      'url': url,
+      'sha256': digest.toString(),
+      'size': await pack.length(),
+    };
+    await File(manifest)
+        .writeAsString(const JsonEncoder.withIndent('  ').convert(data));
+    stdout.writeln('Wrote manifest to $manifest');
+  }
 }

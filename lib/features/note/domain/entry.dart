@@ -29,3 +29,16 @@ class Entry {
     Face.gloss => gloss,
   };
 }
+
+/// How a spelling is written, guessed from its script so a hand-typed word
+/// still records something sensible before the Dictionary Pack arrives.
+enum WritingType { kanji, kana, katakana }
+
+final _kanjiScript = RegExp(r'[\u3400-\u9fff]');
+final _katakanaScript = RegExp(r'[\u30a0-\u30ff]');
+
+WritingType writingTypeFor(String spelling) {
+  if (_kanjiScript.hasMatch(spelling)) return WritingType.kanji;
+  if (_katakanaScript.hasMatch(spelling)) return WritingType.katakana;
+  return WritingType.kana;
+}

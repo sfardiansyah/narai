@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/deck/presentation/deck_screen.dart';
 import '../../features/decoy/presentation/bake_off_screen.dart';
 import '../../features/decoy/presentation/embedding_spike_screen.dart';
+import '../../features/dictionary/presentation/attribution_screen.dart';
 import '../../features/note/presentation/insert_screen.dart';
 import '../../features/review/presentation/review_screen.dart';
 import '../l10n/app_localizations.dart';
@@ -37,6 +38,7 @@ class SeikaiApp extends StatelessWidget {
 Map<String, WidgetBuilder> seikaiRoutes() => {
   Routes.insert: (_) => const InsertScreen(),
   Routes.review: (_) => const ReviewScreen(),
+  Routes.attribution: (_) => const AttributionScreen(),
   if (kDebugMode) Routes.bakeOff: (_) => const BakeOffScreen(),
   if (kDebugMode) Routes.embeddingSpike: (_) => const EmbeddingSpikeScreen(),
 };

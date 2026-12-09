@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:seikai/features/dictionary/data/dictionary_pack.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 import '../../../../tool/dictionary_builder.dart';
 
@@ -16,6 +17,8 @@ void main() {
       jmdictJson: File('test/fixtures/dictionary/jmdict.json'),
       jlptJson: File('test/fixtures/dictionary/jlpt.json'),
       output: pack,
+      levels: const {5, 4},
+      version: 'test',
     );
     expect(count, 5);
   });
@@ -29,18 +32,38 @@ void main() {
     expect(await source.search('挨拶'), isEmpty);
   });
 
-  test('search suggests the Reading and part of speech', () async {
-    final source = SqliteDictionarySource.open(pack);
-    addTearDown(source.close);
+  test(
+    'search suggests the Reading, part of speech and English hint',
+    () async {
+      final source = SqliteDictionarySource.open(pack);
+      addTearDown(source.close);
 
-    final words = await source.search('猫');
+      final words = await source.search('猫');
 
-    expect(words, hasLength(1));
-    expect(words.single.reading, 'ねこ');
-    expect(words.single.partOfSpeech, ['n']);
-    expect(words.single.jlptLevel, 5);
-    expect(words.single.common, isTrue);
-  });
+      expect(words, hasLength(1));
+      expect(words.single.reading, 'ねこ');
+      expect(words.single.partOfSpeech, ['n']);
+      expect(words.single.jlptLevel, 5);
+      expect(words.single.common, isTrue);
+      expect(words.single.definition, 'cat');
+      expect(words.single.frequencyTags, containsAll(['news1', 'nf01']));
+      expect(words.single.uk, isTrue);
+      expect(source.packVersion, 'test');
+    },
+  );
+
+  test(
+    'the pack carries an FTS5 index over headword, reading and definition',
+    () {
+      final db = sqlite3.open(pack.path, mode: OpenMode.readOnly);
+      addTearDown(db.close);
+
+      final rows = db.select(
+        "SELECT headword FROM words_fts WHERE words_fts MATCH 'cat'",
+      );
+      expect(rows.map((row) => row['headword']), contains('猫'));
+    },
+  );
 
   test('homophones returns the words sharing a reading', () async {
     final source = SqliteDictionarySource.open(pack);
@@ -68,22 +91,5 @@ void main() {
     expect(await source.search('犬'), isEmpty);
     expect(await source.search('  '), isEmpty);
     expect(await source.homophones('いぬ'), isEmpty);
-  });
-
-  test('the bundled core pack is searchable', () async {
-    final source = SqliteDictionarySource.open(
-      File('assets/dictionary/core.sqlite'),
-    );
-    addTearDown(source.close);
-
-    expect((await source.search('猫')).single.reading, 'ねこ');
-    expect(
-      (await source.homophones('あつい')).map((word) => word.headword),
-      containsAll(['暑い', '熱い', '厚い']),
-    );
-    for (final kana in ['こちら', 'する', 'ある', 'ここ']) {
-      expect(await source.search(kana), isNotEmpty, reason: kana);
-    }
-    expect(await source.search('ぴゃらぴゃら'), isEmpty);
   });
 }

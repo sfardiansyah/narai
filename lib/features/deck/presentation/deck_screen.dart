@@ -2,9 +2,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/widgets/load_error.dart';
+import '../../dictionary/domain/dictionary_status.dart';
+import 'dictionary_banner.dart';
 import '../../note/domain/card.dart' as domain;
 import '../../note/domain/entry.dart';
 import '../../note/domain/face.dart';
@@ -22,6 +25,12 @@ class DeckScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(l10n.deckTitle),
         actions: [
+          IconButton(
+            tooltip: l10n.attributionTitle,
+            icon: const Icon(Icons.info_outline),
+            onPressed: () =>
+                Navigator.of(context).pushNamed(Routes.attribution),
+          ),
           IconButton(
             tooltip: l10n.startReview,
             icon: const Icon(Icons.play_arrow),
@@ -51,25 +60,44 @@ class DeckScreen extends ConsumerWidget {
         ],
       ),
       body: SafeArea(
-        child: entries.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, stackTrace) =>
-              LoadError(onRetry: () => ref.invalidate(entriesProvider)),
-          data: (entries) => entries.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(l10n.noEntries, textAlign: TextAlign.center),
-                  ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: entries.length,
-                  itemBuilder: (context, index) => _EntryTile(
-                    entry: entries[index].entry,
-                    cards: entries[index].cards,
-                  ),
+        child: Column(
+          children: [
+            if (ref.watch(dictionaryServiceProvider) case final dictionary?)
+              StreamBuilder<DictionaryStatus>(
+                initialData: dictionary.status,
+                stream: dictionary.changes,
+                builder: (context, snapshot) => DictionaryDownloadBanner(
+                  status: snapshot.data ?? const DictionaryChecking(),
+                  onRetry: dictionary.refresh,
+                  onCancel: dictionary.cancel,
                 ),
+              ),
+            Expanded(
+              child: entries.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, stackTrace) =>
+                    LoadError(onRetry: () => ref.invalidate(entriesProvider)),
+                data: (entries) => entries.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            l10n.noEntries,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: entries.length,
+                        itemBuilder: (context, index) => _EntryTile(
+                          entry: entries[index].entry,
+                          cards: entries[index].cards,
+                        ),
+                      ),
+              ),
+            ),
+          ],
         ),
       ),
     );

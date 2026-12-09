@@ -49,6 +49,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ねこ · kata benda · JLPT N5'), findsOneWidget);
+    expect(find.text('cat'), findsOneWidget);
   });
 
   testWidgets('a word absent from the dictionary shows a clear empty result', (
@@ -88,6 +89,34 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Kamus gagal dimuat.'), findsOneWidget);
+  });
+
+  testWidgets('a lookup before the download finishes asks for a Reading', (
+    tester,
+  ) async {
+    final entries = FakeEntryRepository();
+    await tester.pumpWidget(
+      app(source: const NotReadyReadingSource(), entries: entries),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(_kanjiField), '犬');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Kamus sedang diunduh. Ketik bacaan sendiri dulu.'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byKey(_readingField), 'いぬ');
+    await tester.enterText(find.byKey(_glossField), 'anjing');
+    await tester.pump();
+    await tester.tap(find.byKey(_saveButton));
+    await tester.pumpAndSettle();
+
+    expect(entries.entries.single.reading, 'いぬ');
+    expect(entries.cardsFor(entries.entries.single.id), hasLength(6));
   });
 
   testWidgets('a dictionary word prefills an editable Reading', (tester) async {
@@ -157,7 +186,7 @@ void main() {
     expect(entries.cardsFor(entries.entries.single.id), hasLength(6));
   });
 
-  testWidgets('a word missing from the dictionary saves without a Reading', (
+  testWidgets('a word missing from the dictionary requires a Reading', (
     tester,
   ) async {
     final entries = FakeEntryRepository();
@@ -172,9 +201,16 @@ void main() {
     await tester.tap(find.byKey(_saveButton));
     await tester.pumpAndSettle();
 
+    expect(entries.entries, isEmpty);
+
+    await tester.enterText(find.byKey(_readingField), 'いぬ');
+    await tester.pump();
+    await tester.tap(find.byKey(_saveButton));
+    await tester.pumpAndSettle();
+
     expect(entries.entries.single.kanji, '犬');
-    expect(entries.entries.single.reading, '');
-    expect(entries.cardsFor(entries.entries.single.id), hasLength(2));
+    expect(entries.entries.single.reading, 'いぬ');
+    expect(entries.cardsFor(entries.entries.single.id), hasLength(6));
   });
 
   testWidgets('a new dictionary word replaces a manual Reading edit', (
@@ -265,6 +301,7 @@ class FakeReadingSource implements ReadingSource {
     partOfSpeech: ['n'],
     jlptLevel: 5,
     common: true,
+    definition: 'cat',
   );
 
   static const _eat = DictionaryWord(
@@ -299,6 +336,18 @@ class FailingReadingSource implements ReadingSource {
       throw StateError('unreadable');
 }
 
+class NotReadyReadingSource implements ReadingSource {
+  const NotReadyReadingSource();
+
+  @override
+  Future<List<DictionaryWord>> search(String text) async =>
+      throw const DictionaryNotReady();
+
+  @override
+  Future<List<DictionaryWord>> homophones(String reading) async =>
+      throw const DictionaryNotReady();
+}
+
 class PendingReadingSource implements ReadingSource {
   final _pending = Completer<void>();
 
@@ -308,6 +357,7 @@ class PendingReadingSource implements ReadingSource {
     partOfSpeech: ['n'],
     jlptLevel: 5,
     common: true,
+    definition: 'cat',
   );
 
   static const _eat = DictionaryWord(

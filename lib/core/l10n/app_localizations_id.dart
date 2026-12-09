@@ -94,6 +94,49 @@ class AppLocalizationsId extends AppLocalizations {
   String get lookupError => 'Kamus gagal dimuat.';
 
   @override
+  String get dictionaryNotReady =>
+      'Kamus sedang diunduh. Ketik bacaan sendiri dulu.';
+
+  @override
+  String get dictionaryChecking => 'Memeriksa kamus…';
+
+  @override
+  String get dictionaryDownloading => 'Mengunduh kamus Jepang';
+
+  @override
+  String get dictionaryCancel => 'Batal';
+
+  @override
+  String get dictionaryPaused => 'Unduhan kamus dijeda.';
+
+  @override
+  String get dictionaryResume => 'Lanjutkan';
+
+  @override
+  String get dictionaryNotDownloaded => 'Kamus belum diunduh.';
+
+  @override
+  String get dictionaryDownload => 'Unduh';
+
+  @override
+  String get dictionaryFailed => 'Kamus gagal diunduh.';
+
+  @override
+  String get attributionTitle => 'Kredit kamus';
+
+  @override
+  String get attributionJmdict =>
+      'JMdict © Electronic Dictionary Research and Development Group (EDRDG), CC BY-SA 4.0.';
+
+  @override
+  String get attributionJlpt =>
+      'Daftar kosakata JLPT © Jonathan Waller, CC BY 4.0.';
+
+  @override
+  String get attributionChanges =>
+      'Data kamus dikurangi menjadi kata N5–N1, bacaan, kelas kata, dan arti singkat. Perubahan mengikuti lisensi CC BY-SA 4.0.';
+
+  @override
   String jlptLevel(int level) {
     return 'JLPT N$level';
   }

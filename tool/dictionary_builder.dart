@@ -12,15 +12,18 @@ class DictionaryBuilder {
   const DictionaryBuilder();
 
   /// Builds [output] from [jmdictJson] and [jlptJson], keeping only the given
-  /// [levels] (5 = N5 … 1 = N1, defaulting to N5–N4). Returns the number of
-  /// words written. Glosses are not part of the pack; the user types them.
+  /// [levels] (5 = N5 … 1 = N1, defaulting to the full N5–N1 pack). The
+  /// [version] is stamped into the pack so the app can reject a manifest that
+  /// names a different one. Returns the number of words written. Definitions
+  /// are short English hints, not the user's Gloss.
   Future<int> build({
     required File jmdictJson,
     required File jlptJson,
     required File output,
     Set<int>? levels,
+    String version = 'dev',
   }) async {
-    final keepLevels = levels ?? const {5, 4};
+    final keepLevels = levels ?? const {5, 4, 3, 2, 1};
     final jmdict = jsonDecode(await jmdictJson.readAsString()) as Map;
     final jlpt = _readJlpt(jsonDecode(await jlptJson.readAsString()) as Map);
     final words = (jmdict['words'] as List).cast<Map>();
@@ -57,6 +60,9 @@ class DictionaryBuilder {
       final kana = _forms(word, 'kana');
       final partOfSpeech = _partOfSpeech(word);
       final common = _isCommon(word);
+      final definition = _definitions(word);
+      final frequencyTags = _frequencyTags(word);
+      final uk = _isUk(word);
       final wordId = word['id'] as String;
       final numericId = int.parse(wordId);
 
@@ -78,6 +84,9 @@ class DictionaryBuilder {
           final row = rows.putIfAbsent(key, () => _WordRow(headword, reading));
           row.partOfSpeech.addAll(partOfSpeech);
           row.common = row.common || common;
+          row.frequencyTags.addAll(frequencyTags);
+          row.uk = row.uk || uk;
+          if (row.definition.isEmpty) row.definition = definition;
           row.level = row.level == null
               ? level
               : (level > row.level! ? level : row.level);
@@ -123,6 +132,11 @@ class DictionaryBuilder {
     final db = sqlite3.open(output.path);
     try {
       db.execute('''
+        CREATE TABLE pack_meta (
+          version TEXT NOT NULL
+        )
+      ''');
+      db.execute('''
         CREATE TABLE words (
           id INTEGER PRIMARY KEY,
           headword TEXT NOT NULL,
@@ -130,18 +144,30 @@ class DictionaryBuilder {
           part_of_speech TEXT NOT NULL,
           jlpt_level INTEGER,
           common INTEGER NOT NULL,
-          jmdict_id INTEGER
+          jmdict_id INTEGER,
+          definition TEXT NOT NULL DEFAULT '',
+          frequency_tags TEXT NOT NULL DEFAULT '',
+          uk INTEGER NOT NULL DEFAULT 0
         )
       ''');
       db.execute('CREATE INDEX words_headword ON words (headword)');
       db.execute('CREATE INDEX words_reading ON words (reading)');
+      // The pack is read-only after it is built, so the FTS index can be
+      // populated once; no triggers are needed.
+      db.execute('''
+        CREATE VIRTUAL TABLE words_fts USING fts5(
+          headword, reading, definition, content='words', content_rowid='id'
+        )
+      ''');
 
       final insert = db.prepare(
         'INSERT INTO words '
-        '(headword, reading, part_of_speech, jlpt_level, common, jmdict_id) '
-        'VALUES (?, ?, ?, ?, ?, ?)',
+        '(headword, reading, part_of_speech, jlpt_level, common, jmdict_id, '
+        'definition, frequency_tags, uk) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       );
       db.execute('BEGIN');
+      db.execute('INSERT INTO pack_meta (version) VALUES (?)', [version]);
       for (final row in rows.values) {
         insert.execute([
           row.headword,
@@ -151,9 +177,13 @@ class DictionaryBuilder {
           row.level,
           row.common ? 1 : 0,
           row.jmdictId,
+          row.definition,
+          ([...row.frequencyTags]..sort()).join(','),
+          row.uk ? 1 : 0,
         ]);
       }
       insert.close();
+      db.execute('INSERT INTO words_fts(words_fts) VALUES (\'rebuild\')');
 
       db.execute('COMMIT');
       db.execute('VACUUM');
@@ -163,6 +193,34 @@ class DictionaryBuilder {
 
     return rows.length;
   }
+
+  String _definitions(Map word) {
+    final definitions = <String>[];
+    for (final sense in (word['sense'] as List? ?? const [])) {
+      for (final gloss in (sense as Map)['gloss'] as List? ?? const []) {
+        if ((gloss as Map)['lang'] != 'eng') continue;
+        final text = (gloss['text'] as String).trim();
+        if (text.isNotEmpty && !definitions.contains(text)) {
+          definitions.add(text);
+        }
+        if (definitions.length == 3) return definitions.join('; ');
+      }
+    }
+    return definitions.join('; ');
+  }
+
+  Set<String> _frequencyTags(Map word) => {
+    for (final form in [
+      ...(word['kanji'] as List? ?? const []),
+      ...(word['kana'] as List? ?? const []),
+    ])
+      ...((form as Map)['tags'] as List? ?? const []).cast<String>(),
+  };
+
+  bool _isUk(Map word) => [
+    for (final sense in (word['sense'] as List? ?? const []))
+      ...((sense as Map)['misc'] as List? ?? const []),
+  ].contains('uk');
 
   bool _isCommon(Map word) => [
     ...(word['kanji'] as List? ?? const []),
@@ -226,6 +284,9 @@ class _WordRow {
   final String headword;
   final String reading;
   final Set<String> partOfSpeech = {};
+  final Set<String> frequencyTags = {};
+  String definition = '';
+  bool uk = false;
   int? level;
   bool common = false;
   int? jmdictId;

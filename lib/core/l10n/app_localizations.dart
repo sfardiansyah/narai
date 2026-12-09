@@ -251,6 +251,84 @@ abstract class AppLocalizations {
   /// **'Kamus gagal dimuat.'**
   String get lookupError;
 
+  /// No description provided for @dictionaryNotReady.
+  ///
+  /// In id, this message translates to:
+  /// **'Kamus sedang diunduh. Ketik bacaan sendiri dulu.'**
+  String get dictionaryNotReady;
+
+  /// No description provided for @dictionaryChecking.
+  ///
+  /// In id, this message translates to:
+  /// **'Memeriksa kamus…'**
+  String get dictionaryChecking;
+
+  /// No description provided for @dictionaryDownloading.
+  ///
+  /// In id, this message translates to:
+  /// **'Mengunduh kamus Jepang'**
+  String get dictionaryDownloading;
+
+  /// No description provided for @dictionaryCancel.
+  ///
+  /// In id, this message translates to:
+  /// **'Batal'**
+  String get dictionaryCancel;
+
+  /// No description provided for @dictionaryPaused.
+  ///
+  /// In id, this message translates to:
+  /// **'Unduhan kamus dijeda.'**
+  String get dictionaryPaused;
+
+  /// No description provided for @dictionaryResume.
+  ///
+  /// In id, this message translates to:
+  /// **'Lanjutkan'**
+  String get dictionaryResume;
+
+  /// No description provided for @dictionaryNotDownloaded.
+  ///
+  /// In id, this message translates to:
+  /// **'Kamus belum diunduh.'**
+  String get dictionaryNotDownloaded;
+
+  /// No description provided for @dictionaryDownload.
+  ///
+  /// In id, this message translates to:
+  /// **'Unduh'**
+  String get dictionaryDownload;
+
+  /// No description provided for @dictionaryFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Kamus gagal diunduh.'**
+  String get dictionaryFailed;
+
+  /// No description provided for @attributionTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Kredit kamus'**
+  String get attributionTitle;
+
+  /// No description provided for @attributionJmdict.
+  ///
+  /// In id, this message translates to:
+  /// **'JMdict © Electronic Dictionary Research and Development Group (EDRDG), CC BY-SA 4.0.'**
+  String get attributionJmdict;
+
+  /// No description provided for @attributionJlpt.
+  ///
+  /// In id, this message translates to:
+  /// **'Daftar kosakata JLPT © Jonathan Waller, CC BY 4.0.'**
+  String get attributionJlpt;
+
+  /// No description provided for @attributionChanges.
+  ///
+  /// In id, this message translates to:
+  /// **'Data kamus dikurangi menjadi kata N5–N1, bacaan, kelas kata, dan arti singkat. Perubahan mengikuti lisensi CC BY-SA 4.0.'**
+  String get attributionChanges;
+
   /// No description provided for @jlptLevel.
   ///
   /// In id, this message translates to:

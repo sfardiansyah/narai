@@ -19,7 +19,11 @@ void main() {
         open: () async {
           attempts++;
           if (attempts == 1) throw StateError('no storage');
-          return (db: db, reading: const _EmptyReadingSource());
+          return (
+            db: db,
+            reading: const _EmptyReadingSource(),
+            dictionary: null,
+          );
         },
       ),
     );

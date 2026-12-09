@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/dictionary/domain/dictionary.dart';
+import '../../features/dictionary/domain/dictionary_status.dart';
 import '../../features/note/domain/repositories.dart';
 import '../../features/review/domain/repositories.dart';
 import '../../features/review/domain/scheduler.dart';
@@ -18,6 +19,10 @@ final studyRepositoryProvider = Provider<StudyRepository>(
 final readingSourceProvider = Provider<ReadingSource>(
   (ref) => throw UnimplementedError('readingSourceProvider must be overridden'),
 );
+
+/// Null until the startup wires the download service; previews and widget
+/// tests build the deck without one.
+final dictionaryServiceProvider = Provider<DictionaryDownloads?>((ref) => null);
 
 final reviewRepositoryProvider = Provider<ReviewRepository>(
   (ref) =>

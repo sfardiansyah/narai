@@ -38,6 +38,9 @@ class InsertEntry {
     if (meaning.isEmpty) {
       throw ArgumentError.value(gloss, 'gloss', 'must not be blank');
     }
+    if (kana.isEmpty) {
+      throw ArgumentError.value(reading, 'reading', 'must not be blank');
+    }
     if (await entries.findByKanji(spelling) != null) {
       return const DuplicateEntry();
     }

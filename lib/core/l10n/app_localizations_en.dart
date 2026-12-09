@@ -94,6 +94,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lookupError => 'Could not load the dictionary.';
 
   @override
+  String get dictionaryNotReady =>
+      'The dictionary is still downloading. Type the reading yourself.';
+
+  @override
+  String get dictionaryChecking => 'Checking the dictionary…';
+
+  @override
+  String get dictionaryDownloading => 'Downloading the Japanese dictionary';
+
+  @override
+  String get dictionaryCancel => 'Cancel';
+
+  @override
+  String get dictionaryPaused => 'Dictionary download paused.';
+
+  @override
+  String get dictionaryResume => 'Resume';
+
+  @override
+  String get dictionaryNotDownloaded => 'Dictionary not downloaded yet.';
+
+  @override
+  String get dictionaryDownload => 'Download';
+
+  @override
+  String get dictionaryFailed => 'Could not download the dictionary.';
+
+  @override
+  String get attributionTitle => 'Dictionary credits';
+
+  @override
+  String get attributionJmdict =>
+      'JMdict © Electronic Dictionary Research and Development Group (EDRDG), CC BY-SA 4.0.';
+
+  @override
+  String get attributionJlpt =>
+      'JLPT vocabulary lists © Jonathan Waller, CC BY 4.0.';
+
+  @override
+  String get attributionChanges =>
+      'The dictionary is reduced to N5–N1 words, readings, parts of speech, and short glosses. Changes follow the CC BY-SA 4.0 licence.';
+
+  @override
   String jlptLevel(int level) {
     return 'JLPT N$level';
   }

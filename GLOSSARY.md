@@ -87,8 +87,12 @@ The fixed set of dictionary words from which dictionary-based Fallback Decoys ar
 _Avoid_: Pool, corpus
 
 **Dictionary Word**:
-A candidate word in the Dictionary Pack: its spelling, Reading, part of speech, and JLPT Level.
+A candidate word in the Dictionary Pack: its spelling, Reading, part of speech, JLPT Level, and short English definition.
 _Avoid_: JMdict entry, lookup result
+
+**Writing Type**:
+How an Entry's spelling is written: kanji, kana, or katakana. Guessed from the script for a hand-typed word and editable once the Insert flow exposes it.
+_Avoid_: Script, character type
 
 **Dictionary Pack**:
 The offline SQLite reduction of JMdict, downloaded on first launch. It covers N5–N1 and is the source of readings and dictionary-based Decoys.
