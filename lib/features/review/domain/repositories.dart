@@ -2,7 +2,9 @@ import '../../decoy/domain/decoy_set.dart';
 import '../../note/domain/card.dart';
 import '../../note/domain/entry.dart';
 import '../../note/domain/face.dart';
+import 'grading.dart';
 import 'review.dart';
+import 'scheduler.dart';
 
 abstract interface class StudyRepository {
   /// The earliest Card due at or before [now], or null when the queue is empty.
@@ -14,8 +16,11 @@ abstract interface class StudyRepository {
 }
 
 abstract interface class ReviewRepository {
-  /// Persists [review] and reschedules its Card in one transaction.
-  Future<void> record(Review review, DateTime nextDue);
+  /// Persists [review] and applies [schedule] to its Card in one transaction.
+  Future<void> record(Review review, ScheduledCard schedule);
+
+  /// The recent correct answer times for [card]'s direction.
+  Future<GradingHistory> historyFor(Card card);
 
   Future<int> count();
 }

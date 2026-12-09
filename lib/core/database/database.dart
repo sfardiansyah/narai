@@ -42,6 +42,7 @@ class Cards extends Table {
   IntColumn get reps => integer().withDefault(const Constant(0))();
   IntColumn get lapses => integer().withDefault(const Constant(0))();
   TextColumn get state => text().withDefault(const Constant('new'))();
+  DateTimeColumn get lastReview => dateTime().nullable()();
   DateTimeColumn get buriedUntil => dateTime().nullable()();
   BoolColumn get unlocked => boolean().withDefault(const Constant(true))();
   BoolColumn get suspended => boolean().withDefault(const Constant(false))();
@@ -179,7 +180,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -191,6 +192,8 @@ class AppDatabase extends _$AppDatabase {
           await customStatement('DROP TABLE IF EXISTS $table');
         }
         await m.createAll();
+      } else if (from < 3) {
+        await m.addColumn(cards, cards.lastReview);
       }
     },
     beforeOpen: (details) async {

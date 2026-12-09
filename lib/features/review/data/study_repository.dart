@@ -37,6 +37,10 @@ class DriftStudyRepository implements StudyRepository {
       entryId: card.entryId,
       promptFace: Face.values.byName(card.promptFace),
       answerFace: Face.values.byName(card.answerFace),
+      stability: card.stability,
+      difficulty: card.difficulty,
+      state: CardState.fromStored(card.state),
+      lastReviewedAt: card.lastReview,
     );
   }
 

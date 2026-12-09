@@ -50,6 +50,7 @@ dependencies:
   sqlite3: ^3.9.3
   flutter_edge_ai: ^2.8.0
   flutter_edge_ai_litertlm: ^1.23.1
+  fsrs: ^2.0.1
 
 dev_dependencies:
   flutter_test:

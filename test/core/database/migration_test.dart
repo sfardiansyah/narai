@@ -31,6 +31,7 @@ const _targetColumns = {
     'reps',
     'lapses',
     'state',
+    'last_review',
     'buried_until',
     'unlocked',
     'suspended',
@@ -156,5 +157,39 @@ void main() {
     expect(tables, containsAll(_targetColumns.keys));
     expect(tables, isNot(contains('reviews')));
     expect(await _columns(db, 'entries'), _targetColumns['entries']);
+  });
+
+  test('adds last_review to a version 2 cards table', () async {
+    final directory = await Directory.systemTemp.createTemp('seikai_migration');
+    addTearDown(() => directory.delete(recursive: true));
+
+    final legacy = sqlite3.open('${directory.path}/seikai.sqlite');
+    legacy
+      ..execute('''
+        CREATE TABLE cards (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          entry_id INTEGER NOT NULL,
+          prompt_face TEXT NOT NULL,
+          answer_face TEXT NOT NULL,
+          due INTEGER NOT NULL,
+          stability REAL,
+          difficulty REAL,
+          reps INTEGER NOT NULL DEFAULT 0,
+          lapses INTEGER NOT NULL DEFAULT 0,
+          state TEXT NOT NULL DEFAULT 'new',
+          buried_until INTEGER,
+          unlocked INTEGER NOT NULL DEFAULT 1,
+          suspended INTEGER NOT NULL DEFAULT 0
+        )
+      ''')
+      ..execute('PRAGMA user_version = 2')
+      ..close();
+
+    final db = AppDatabase(
+      NativeDatabase(File('${directory.path}/seikai.sqlite')),
+    );
+    addTearDown(db.close);
+
+    expect(await _columns(db, 'cards'), contains('last_review'));
   });
 }

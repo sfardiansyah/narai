@@ -32,6 +32,23 @@ List<CardDirection> materialiseCards(Entry entry) {
   ];
 }
 
+/// The FSRS phase of a Card. A never-reviewed Card is [fresh]; the other three
+/// mirror the states FSRS schedules from.
+enum CardState {
+  fresh('new'),
+  learning('learning'),
+  review('review'),
+  relearning('relearning');
+
+  const CardState(this.stored);
+
+  /// The value written to the `cards.state` column.
+  final String stored;
+
+  static CardState fromStored(String value) =>
+      values.firstWhere((state) => state.stored == value, orElse: () => fresh);
+}
+
 /// One review direction over an Entry, pairing a Prompt Face with an Answer
 /// Face.
 class Card {
@@ -40,10 +57,20 @@ class Card {
     required this.entryId,
     required this.promptFace,
     required this.answerFace,
+    this.stability,
+    this.difficulty,
+    this.state = CardState.fresh,
+    this.lastReviewedAt,
   });
 
   final int id;
   final int entryId;
   final Face promptFace;
   final Face answerFace;
+
+  /// FSRS memory state; null until the Card has been reviewed.
+  final double? stability;
+  final double? difficulty;
+  final CardState state;
+  final DateTime? lastReviewedAt;
 }

@@ -6,8 +6,8 @@ multiple-choice questions, and the choice itself grades the card.
 This is the insert flow: type a Japanese word, accept or edit the suggested
 Reading, type the Gloss yourself, and the Entry materialises six Cards (two when
 it has no Reading). JMdict supplies the Reading and part of speech; there is no
-shipped Gloss pack. The deck lists what has been added; the review screen still
-uses the walking-skeleton scheduler.
+shipped Gloss pack. The deck lists what has been added; reviews are graded from
+correctness and response time and scheduled with FSRS.
 
 Decoy generation is the next product slice, so newly inserted Cards stay out
 of the review queue until they have a Decoy Set.

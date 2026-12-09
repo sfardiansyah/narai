@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/dictionary/domain/dictionary.dart';
 import '../../features/note/domain/repositories.dart';
-import '../../features/review/domain/grading.dart';
 import '../../features/review/domain/repositories.dart';
 import '../../features/review/domain/scheduler.dart';
 
@@ -25,8 +24,4 @@ final reviewRepositoryProvider = Provider<ReviewRepository>(
       throw UnimplementedError('reviewRepositoryProvider must be overridden'),
 );
 
-final schedulerProvider = Provider<Scheduler>((ref) => const FixedScheduler());
-
-final gradingThresholdsProvider = Provider<GradingThresholds>(
-  (ref) => const GradingThresholds(),
-);
+final schedulerProvider = Provider<Scheduler>((ref) => FsrsScheduler());

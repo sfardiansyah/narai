@@ -6,4 +6,4 @@ Cards are scheduled with FSRS using its default weights and per-card state in th
 
 Alternative: SM-2, rejected because it has no natural four-grade model and because FSRS is what Anki itself moved to. Per-user weight optimisation is deferred; it needs a review history the app will not have at launch.
 
-**Implementation note (2026-12-09).** The shipped `FixedScheduler` is a walking-skeleton stub and violates this decision. Issue #8 replaces it. The rating policy ships fixed per-direction defaults first (the PRD's pre-median table) and switches to rolling medians after 30 correct answers per direction.
+**Implementation note (2026-12-09).** Issue #8 replaced the walking-skeleton `FixedScheduler` with an FSRS scheduler. The rating policy ships fixed per-direction defaults first (the PRD's pre-median table) and switches to rolling medians after 30 correct answers per direction.

@@ -1120,6 +1120,17 @@ class $CardsTable extends Cards with TableInfo<$CardsTable, CardRow> {
     requiredDuringInsert: false,
     defaultValue: const Constant('new'),
   );
+  static const VerificationMeta _lastReviewMeta = const VerificationMeta(
+    'lastReview',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastReview = GeneratedColumn<DateTime>(
+    'last_review',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _buriedUntilMeta = const VerificationMeta(
     'buriedUntil',
   );
@@ -1173,6 +1184,7 @@ class $CardsTable extends Cards with TableInfo<$CardsTable, CardRow> {
     reps,
     lapses,
     state,
+    lastReview,
     buriedUntil,
     unlocked,
     suspended,
@@ -1254,6 +1266,12 @@ class $CardsTable extends Cards with TableInfo<$CardsTable, CardRow> {
         state.isAcceptableOrUnknown(data['state']!, _stateMeta),
       );
     }
+    if (data.containsKey('last_review')) {
+      context.handle(
+        _lastReviewMeta,
+        lastReview.isAcceptableOrUnknown(data['last_review']!, _lastReviewMeta),
+      );
+    }
     if (data.containsKey('buried_until')) {
       context.handle(
         _buriedUntilMeta,
@@ -1324,6 +1342,10 @@ class $CardsTable extends Cards with TableInfo<$CardsTable, CardRow> {
         DriftSqlType.string,
         data['${effectivePrefix}state'],
       )!,
+      lastReview: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_review'],
+      ),
       buriedUntil: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}buried_until'],
@@ -1356,6 +1378,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
   final int reps;
   final int lapses;
   final String state;
+  final DateTime? lastReview;
   final DateTime? buriedUntil;
   final bool unlocked;
   final bool suspended;
@@ -1370,6 +1393,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
     required this.reps,
     required this.lapses,
     required this.state,
+    this.lastReview,
     this.buriedUntil,
     required this.unlocked,
     required this.suspended,
@@ -1391,6 +1415,9 @@ class CardRow extends DataClass implements Insertable<CardRow> {
     map['reps'] = Variable<int>(reps);
     map['lapses'] = Variable<int>(lapses);
     map['state'] = Variable<String>(state);
+    if (!nullToAbsent || lastReview != null) {
+      map['last_review'] = Variable<DateTime>(lastReview);
+    }
     if (!nullToAbsent || buriedUntil != null) {
       map['buried_until'] = Variable<DateTime>(buriedUntil);
     }
@@ -1415,6 +1442,9 @@ class CardRow extends DataClass implements Insertable<CardRow> {
       reps: Value(reps),
       lapses: Value(lapses),
       state: Value(state),
+      lastReview: lastReview == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastReview),
       buriedUntil: buriedUntil == null && nullToAbsent
           ? const Value.absent()
           : Value(buriedUntil),
@@ -1439,6 +1469,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
       reps: serializer.fromJson<int>(json['reps']),
       lapses: serializer.fromJson<int>(json['lapses']),
       state: serializer.fromJson<String>(json['state']),
+      lastReview: serializer.fromJson<DateTime?>(json['lastReview']),
       buriedUntil: serializer.fromJson<DateTime?>(json['buriedUntil']),
       unlocked: serializer.fromJson<bool>(json['unlocked']),
       suspended: serializer.fromJson<bool>(json['suspended']),
@@ -1458,6 +1489,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
       'reps': serializer.toJson<int>(reps),
       'lapses': serializer.toJson<int>(lapses),
       'state': serializer.toJson<String>(state),
+      'lastReview': serializer.toJson<DateTime?>(lastReview),
       'buriedUntil': serializer.toJson<DateTime?>(buriedUntil),
       'unlocked': serializer.toJson<bool>(unlocked),
       'suspended': serializer.toJson<bool>(suspended),
@@ -1475,6 +1507,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
     int? reps,
     int? lapses,
     String? state,
+    Value<DateTime?> lastReview = const Value.absent(),
     Value<DateTime?> buriedUntil = const Value.absent(),
     bool? unlocked,
     bool? suspended,
@@ -1489,6 +1522,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
     reps: reps ?? this.reps,
     lapses: lapses ?? this.lapses,
     state: state ?? this.state,
+    lastReview: lastReview.present ? lastReview.value : this.lastReview,
     buriedUntil: buriedUntil.present ? buriedUntil.value : this.buriedUntil,
     unlocked: unlocked ?? this.unlocked,
     suspended: suspended ?? this.suspended,
@@ -1511,6 +1545,9 @@ class CardRow extends DataClass implements Insertable<CardRow> {
       reps: data.reps.present ? data.reps.value : this.reps,
       lapses: data.lapses.present ? data.lapses.value : this.lapses,
       state: data.state.present ? data.state.value : this.state,
+      lastReview: data.lastReview.present
+          ? data.lastReview.value
+          : this.lastReview,
       buriedUntil: data.buriedUntil.present
           ? data.buriedUntil.value
           : this.buriedUntil,
@@ -1532,6 +1569,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
           ..write('reps: $reps, ')
           ..write('lapses: $lapses, ')
           ..write('state: $state, ')
+          ..write('lastReview: $lastReview, ')
           ..write('buriedUntil: $buriedUntil, ')
           ..write('unlocked: $unlocked, ')
           ..write('suspended: $suspended')
@@ -1551,6 +1589,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
     reps,
     lapses,
     state,
+    lastReview,
     buriedUntil,
     unlocked,
     suspended,
@@ -1569,6 +1608,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
           other.reps == this.reps &&
           other.lapses == this.lapses &&
           other.state == this.state &&
+          other.lastReview == this.lastReview &&
           other.buriedUntil == this.buriedUntil &&
           other.unlocked == this.unlocked &&
           other.suspended == this.suspended);
@@ -1585,6 +1625,7 @@ class CardsCompanion extends UpdateCompanion<CardRow> {
   final Value<int> reps;
   final Value<int> lapses;
   final Value<String> state;
+  final Value<DateTime?> lastReview;
   final Value<DateTime?> buriedUntil;
   final Value<bool> unlocked;
   final Value<bool> suspended;
@@ -1599,6 +1640,7 @@ class CardsCompanion extends UpdateCompanion<CardRow> {
     this.reps = const Value.absent(),
     this.lapses = const Value.absent(),
     this.state = const Value.absent(),
+    this.lastReview = const Value.absent(),
     this.buriedUntil = const Value.absent(),
     this.unlocked = const Value.absent(),
     this.suspended = const Value.absent(),
@@ -1614,6 +1656,7 @@ class CardsCompanion extends UpdateCompanion<CardRow> {
     this.reps = const Value.absent(),
     this.lapses = const Value.absent(),
     this.state = const Value.absent(),
+    this.lastReview = const Value.absent(),
     this.buriedUntil = const Value.absent(),
     this.unlocked = const Value.absent(),
     this.suspended = const Value.absent(),
@@ -1632,6 +1675,7 @@ class CardsCompanion extends UpdateCompanion<CardRow> {
     Expression<int>? reps,
     Expression<int>? lapses,
     Expression<String>? state,
+    Expression<DateTime>? lastReview,
     Expression<DateTime>? buriedUntil,
     Expression<bool>? unlocked,
     Expression<bool>? suspended,
@@ -1647,6 +1691,7 @@ class CardsCompanion extends UpdateCompanion<CardRow> {
       if (reps != null) 'reps': reps,
       if (lapses != null) 'lapses': lapses,
       if (state != null) 'state': state,
+      if (lastReview != null) 'last_review': lastReview,
       if (buriedUntil != null) 'buried_until': buriedUntil,
       if (unlocked != null) 'unlocked': unlocked,
       if (suspended != null) 'suspended': suspended,
@@ -1664,6 +1709,7 @@ class CardsCompanion extends UpdateCompanion<CardRow> {
     Value<int>? reps,
     Value<int>? lapses,
     Value<String>? state,
+    Value<DateTime?>? lastReview,
     Value<DateTime?>? buriedUntil,
     Value<bool>? unlocked,
     Value<bool>? suspended,
@@ -1679,6 +1725,7 @@ class CardsCompanion extends UpdateCompanion<CardRow> {
       reps: reps ?? this.reps,
       lapses: lapses ?? this.lapses,
       state: state ?? this.state,
+      lastReview: lastReview ?? this.lastReview,
       buriedUntil: buriedUntil ?? this.buriedUntil,
       unlocked: unlocked ?? this.unlocked,
       suspended: suspended ?? this.suspended,
@@ -1718,6 +1765,9 @@ class CardsCompanion extends UpdateCompanion<CardRow> {
     if (state.present) {
       map['state'] = Variable<String>(state.value);
     }
+    if (lastReview.present) {
+      map['last_review'] = Variable<DateTime>(lastReview.value);
+    }
     if (buriedUntil.present) {
       map['buried_until'] = Variable<DateTime>(buriedUntil.value);
     }
@@ -1743,6 +1793,7 @@ class CardsCompanion extends UpdateCompanion<CardRow> {
           ..write('reps: $reps, ')
           ..write('lapses: $lapses, ')
           ..write('state: $state, ')
+          ..write('lastReview: $lastReview, ')
           ..write('buriedUntil: $buriedUntil, ')
           ..write('unlocked: $unlocked, ')
           ..write('suspended: $suspended')
@@ -6673,6 +6724,7 @@ typedef $$CardsTableCreateCompanionBuilder = CardsCompanion Function({
   Value<int> reps,
   Value<int> lapses,
   Value<String> state,
+  Value<DateTime?> lastReview,
   Value<DateTime?> buriedUntil,
   Value<bool> unlocked,
   Value<bool> suspended,
@@ -6688,6 +6740,7 @@ typedef $$CardsTableUpdateCompanionBuilder = CardsCompanion Function({
   Value<int> reps,
   Value<int> lapses,
   Value<String> state,
+  Value<DateTime?> lastReview,
   Value<DateTime?> buriedUntil,
   Value<bool> unlocked,
   Value<bool> suspended,
@@ -6783,6 +6836,11 @@ class $$CardsTableFilterComposer extends Composer<_$AppDatabase, $CardsTable> {
 
   ColumnFilters<String> get state => $composableBuilder(
     column: $table.state,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastReview => $composableBuilder(
+    column: $table.lastReview,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6904,6 +6962,11 @@ class $$CardsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get lastReview => $composableBuilder(
+    column: $table.lastReview,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get buriedUntil => $composableBuilder(
     column: $table.buriedUntil,
     builder: (column) => ColumnOrderings(column),
@@ -6984,6 +7047,11 @@ class $$CardsTableAnnotationComposer
 
   GeneratedColumn<String> get state =>
       $composableBuilder(column: $table.state, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastReview => $composableBuilder(
+    column: $table.lastReview,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<DateTime> get buriedUntil => $composableBuilder(
     column: $table.buriedUntil,
@@ -7083,6 +7151,7 @@ class $$CardsTableTableManager
                 Value<int> reps = const Value.absent(),
                 Value<int> lapses = const Value.absent(),
                 Value<String> state = const Value.absent(),
+                Value<DateTime?> lastReview = const Value.absent(),
                 Value<DateTime?> buriedUntil = const Value.absent(),
                 Value<bool> unlocked = const Value.absent(),
                 Value<bool> suspended = const Value.absent(),
@@ -7097,6 +7166,7 @@ class $$CardsTableTableManager
                 reps: reps,
                 lapses: lapses,
                 state: state,
+                lastReview: lastReview,
                 buriedUntil: buriedUntil,
                 unlocked: unlocked,
                 suspended: suspended,
@@ -7113,6 +7183,7 @@ class $$CardsTableTableManager
                 Value<int> reps = const Value.absent(),
                 Value<int> lapses = const Value.absent(),
                 Value<String> state = const Value.absent(),
+                Value<DateTime?> lastReview = const Value.absent(),
                 Value<DateTime?> buriedUntil = const Value.absent(),
                 Value<bool> unlocked = const Value.absent(),
                 Value<bool> suspended = const Value.absent(),
@@ -7127,6 +7198,7 @@ class $$CardsTableTableManager
                 reps: reps,
                 lapses: lapses,
                 state: state,
+                lastReview: lastReview,
                 buriedUntil: buriedUntil,
                 unlocked: unlocked,
                 suspended: suspended,

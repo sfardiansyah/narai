@@ -2,8 +2,10 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:seikai/features/note/domain/card.dart';
 import 'package:seikai/features/note/domain/entry.dart';
+import 'package:seikai/features/note/domain/face.dart';
 import 'package:seikai/features/review/domain/grade.dart';
 import 'package:seikai/features/review/domain/review.dart';
+import 'package:seikai/features/review/domain/scheduler.dart';
 import 'package:seikai/core/database/database.dart';
 import 'package:seikai/features/note/data/entry_repository.dart';
 import 'package:seikai/features/review/data/review_repository.dart';
@@ -11,7 +13,7 @@ import 'package:seikai/features/review/data/review_repository.dart';
 void main() {
   late AppDatabase db;
   late DriftReviewRepository reviews;
-  late int cardId;
+  late CardRow cardRow;
   final now = DateTime.utc(2026, 12, 8, 10);
 
   setUp(() async {
@@ -23,51 +25,121 @@ void main() {
     final cards = await (db.select(
       db.cards,
     )..where((card) => card.entryId.equals(saved.id))).get();
-    cardId = cards.first.id;
+    cardRow = cards.first;
   });
 
   tearDown(() => db.close());
 
   Future<CardRow> storedCard() => (db.select(
     db.cards,
-  )..where((card) => card.id.equals(cardId))).getSingle();
+  )..where((card) => card.id.equals(cardRow.id))).getSingle();
 
-  Review review(Grade grade, {required bool correct}) => Review(
-    cardId: cardId,
+  Card domainCard() => Card(
+    id: cardRow.id,
+    entryId: cardRow.entryId,
+    promptFace: Face.values.byName(cardRow.promptFace),
+    answerFace: Face.values.byName(cardRow.answerFace),
+  );
+
+  Review review(
+    Grade grade, {
+    required bool correct,
+    bool guessed = false,
+    int responseMs = 500,
+  }) => Review(
+    cardId: cardRow.id,
     grade: grade,
-    responseMs: 500,
+    responseMs: responseMs,
     chosen: 'kucing',
     correct: correct,
+    guessed: guessed,
     reviewedAt: now,
   );
 
-  test(
-    'a very slow correct answer lapses because its Grade is again',
-    () async {
-      await reviews.record(
-        review(Grade.again, correct: true),
-        now.add(const Duration(days: 1)),
-      );
-
-      final card = await storedCard();
-      expect(card.reps, 1);
-      expect(card.lapses, 1);
-
-      final log = (await db.select(db.reviewLogs).get()).single;
-      expect(log.cardId, cardId);
-      expect(log.grade, Grade.again.name);
-      expect(log.correct, isTrue);
-    },
+  ScheduledCard schedule({
+    double stability = 4,
+    double difficulty = 5,
+    CardState state = CardState.review,
+  }) => ScheduledCard(
+    due: now.add(const Duration(days: 4)),
+    stability: stability,
+    difficulty: difficulty,
+    state: state,
   );
 
-  test('a correct easy answer does not lapse', () async {
+  test('a Review stores its rating, guess flag and FSRS state', () async {
     await reviews.record(
-      review(Grade.easy, correct: true),
-      now.add(const Duration(days: 1)),
+      review(Grade.again, correct: true, guessed: true),
+      schedule(stability: 2, difficulty: 6),
     );
+
+    final card = await storedCard();
+    expect(card.reps, 1);
+    expect(card.lapses, 1);
+    expect(card.stability, 2);
+    expect(card.difficulty, 6);
+    expect(card.state, CardState.review.stored);
+    expect(card.lastReview!.isAtSameMomentAs(now), isTrue);
+    expect(card.due.isAtSameMomentAs(now.add(const Duration(days: 4))), isTrue);
+
+    final log = (await db.select(db.reviewLogs).get()).single;
+    expect(log.cardId, cardRow.id);
+    expect(log.grade, Grade.again.name);
+    expect(log.correct, isTrue);
+    expect(log.guessed, isTrue);
+  });
+
+  test('a correct easy answer does not lapse', () async {
+    await reviews.record(review(Grade.easy, correct: true), schedule());
 
     final card = await storedCard();
     expect(card.reps, 1);
     expect(card.lapses, 0);
   });
+
+  test(
+    'history returns the last 50 valid correct answers for a direction',
+    () async {
+      Future<void> log(
+        int cardId,
+        int responseMs, {
+        bool correct = true,
+        required DateTime at,
+      }) => db
+          .into(db.reviewLogs)
+          .insert(
+            ReviewLogsCompanion.insert(
+              cardId: cardId,
+              grade: Grade.good.name,
+              correct: correct,
+              chosenOption: 'kucing',
+              responseMs: responseMs,
+              reviewedAt: at,
+            ),
+          );
+
+      for (var i = 0; i < 60; i++) {
+        await log(cardRow.id, 1000 + i, at: now.add(Duration(minutes: i)));
+      }
+
+      await log(
+        cardRow.id,
+        5000,
+        correct: false,
+        at: now.add(const Duration(hours: 2)),
+      );
+      await log(cardRow.id, 60000, at: now.add(const Duration(hours: 3)));
+
+      final others = await (db.select(
+        db.cards,
+      )..where((card) => card.id.isNotValue(cardRow.id))).get();
+      await log(others.first.id, 4000, at: now.add(const Duration(hours: 4)));
+
+      final history = await reviews.historyFor(domainCard());
+
+      expect(history.responseTimes, hasLength(50));
+      expect(history.responseTimes.first, 1059);
+      expect(history.responseTimes.last, 1010);
+    },
+  );
 }

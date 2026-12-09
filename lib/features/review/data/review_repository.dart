@@ -1,9 +1,12 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/database/database.dart';
+import '../../note/domain/card.dart';
 import '../domain/grade.dart';
+import '../domain/grading.dart';
 import '../domain/repositories.dart';
 import '../domain/review.dart';
+import '../domain/scheduler.dart';
 
 class DriftReviewRepository implements ReviewRepository {
   const DriftReviewRepository(this.db);
@@ -11,7 +14,7 @@ class DriftReviewRepository implements ReviewRepository {
   final AppDatabase db;
 
   @override
-  Future<void> record(Review review, DateTime nextDue) {
+  Future<void> record(Review review, ScheduledCard schedule) {
     return db.transaction(() async {
       await db
           .into(db.reviewLogs)
@@ -22,6 +25,7 @@ class DriftReviewRepository implements ReviewRepository {
               correct: review.correct,
               chosenOption: review.chosen,
               responseMs: review.responseMs,
+              guessed: Value(review.guessed),
               reviewedAt: review.reviewedAt,
             ),
           );
@@ -34,7 +38,11 @@ class DriftReviewRepository implements ReviewRepository {
           .update(db.cards)
           .replace(
             card.copyWith(
-              due: nextDue,
+              due: schedule.due,
+              stability: Value(schedule.stability),
+              difficulty: Value(schedule.difficulty),
+              state: schedule.state.stored,
+              lastReview: Value(review.reviewedAt),
               reps: card.reps + 1,
               // Lapses follow the Grade: a very slow correct answer is "again".
               lapses: review.grade == Grade.again
@@ -43,6 +51,30 @@ class DriftReviewRepository implements ReviewRepository {
             ),
           );
     });
+  }
+
+  @override
+  Future<GradingHistory> historyFor(Card card) async {
+    final rows =
+        await (db.select(db.reviewLogs).join([
+                innerJoin(
+                  db.cards,
+                  db.cards.id.equalsExp(db.reviewLogs.cardId),
+                ),
+              ])
+              ..where(
+                db.cards.promptFace.equals(card.promptFace.name) &
+                    db.cards.answerFace.equals(card.answerFace.name) &
+                    db.reviewLogs.correct.equals(true) &
+                    db.reviewLogs.responseMs.isSmallerThanValue(timerCapMs),
+              )
+              ..orderBy([OrderingTerm.desc(db.reviewLogs.reviewedAt)])
+              ..limit(medianWindow))
+            .get();
+
+    return GradingHistory([
+      for (final row in rows) row.readTable(db.reviewLogs).responseMs,
+    ]);
   }
 
   @override

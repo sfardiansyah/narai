@@ -9,6 +9,7 @@ class Review {
     required this.chosen,
     required this.correct,
     required this.reviewedAt,
+    this.guessed = false,
   });
 
   final int cardId;
@@ -17,4 +18,5 @@ class Review {
   final String chosen;
   final bool correct;
   final DateTime reviewedAt;
+  final bool guessed;
 }

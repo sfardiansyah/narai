@@ -12,7 +12,6 @@ final submitAnswerProvider = Provider<SubmitAnswer>(
   (ref) => SubmitAnswer(
     reviews: ref.watch(reviewRepositoryProvider),
     scheduler: ref.watch(schedulerProvider),
-    thresholds: ref.watch(gradingThresholdsProvider),
   ),
 );
 

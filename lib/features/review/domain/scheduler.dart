@@ -1,15 +1,108 @@
+import 'package:fsrs/fsrs.dart' as fsrs;
+
+import '../../note/domain/card.dart';
 import 'grade.dart';
+
+/// The new FSRS state of a Card after one Review.
+class ScheduledCard {
+  const ScheduledCard({
+    required this.due,
+    required this.stability,
+    required this.difficulty,
+    required this.state,
+  });
+
+  final DateTime due;
+  final double stability;
+  final double difficulty;
+  final CardState state;
+}
 
 /// Schedules the next presentation of a Card.
 abstract interface class Scheduler {
-  DateTime nextDue(DateTime now, Grade grade);
+  ScheduledCard schedule({
+    required DateTime now,
+    required Grade grade,
+    required Card card,
+  });
 }
 
-/// Walking-skeleton scheduler: every Grade schedules one fixed day ahead.
-class FixedScheduler implements Scheduler {
-  const FixedScheduler();
+/// FSRS with its default weights. A one-minute relearning step keeps a lapsed
+/// Card inside the current session; a first wrong answer is kept short here for
+/// the same reason, while every correct answer graduates through FSRS.
+class FsrsScheduler implements Scheduler {
+  FsrsScheduler({fsrs.Scheduler? engine})
+    : _engine =
+          engine ??
+          fsrs.Scheduler(
+            learningSteps: const [],
+            relearningSteps: const [Duration(minutes: 1)],
+            enableFuzzing: false,
+          );
+
+  final fsrs.Scheduler _engine;
 
   @override
-  DateTime nextDue(DateTime now, Grade grade) =>
-      now.add(const Duration(days: 1));
+  ScheduledCard schedule({
+    required DateTime now,
+    required Grade grade,
+    required Card card,
+  }) {
+    // A Card without a memory state is new, even if its row still says
+    // otherwise; FSRS cannot update a stability it does not have.
+    final known = card.stability != null && card.difficulty != null;
+    final state = known ? card.state : CardState.fresh;
+
+    final result = _engine.reviewCard(
+      fsrs.Card(
+        cardId: card.id,
+        state: _fsrsState(state),
+        step: state == CardState.review ? null : 0,
+        stability: known ? card.stability : null,
+        difficulty: known ? card.difficulty : null,
+        due: now.toUtc(),
+        lastReview: card.lastReviewedAt?.toUtc(),
+      ),
+      _rating(grade),
+      reviewDateTime: now.toUtc(),
+    );
+
+    final shortAgain =
+        grade == Grade.again &&
+        (state == CardState.fresh || state == CardState.learning);
+
+    return ScheduledCard(
+      due: shortAgain
+          ? now.add(const Duration(minutes: 1))
+          : _sameZone(result.card.due, now),
+      stability: result.card.stability!,
+      difficulty: result.card.difficulty!,
+      state: shortAgain ? CardState.learning : _cardState(result.card.state),
+    );
+  }
+
+  static fsrs.State _fsrsState(CardState state) => switch (state) {
+    CardState.fresh || CardState.learning => fsrs.State.learning,
+    CardState.review => fsrs.State.review,
+    CardState.relearning => fsrs.State.relearning,
+  };
+
+  static CardState _cardState(fsrs.State state) => switch (state) {
+    fsrs.State.learning => CardState.learning,
+    fsrs.State.review => CardState.review,
+    fsrs.State.relearning => CardState.relearning,
+  };
+
+  static fsrs.Rating _rating(Grade grade) => switch (grade) {
+    Grade.again => fsrs.Rating.again,
+    Grade.hard => fsrs.Rating.hard,
+    Grade.good => fsrs.Rating.good,
+    Grade.easy => fsrs.Rating.easy,
+  };
+
+  static DateTime _sameZone(DateTime value, DateTime reference) =>
+      DateTime.fromMillisecondsSinceEpoch(
+        value.millisecondsSinceEpoch,
+        isUtc: reference.isUtc,
+      );
 }
