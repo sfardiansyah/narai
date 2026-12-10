@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../../core/database/database.dart';
+import '../../deck/domain/gloss_language.dart';
 import '../../decoy/domain/decoy_set.dart';
 import '../../note/domain/card.dart';
 import '../../note/domain/entry.dart';
@@ -15,20 +16,24 @@ class DriftStudyRepository implements StudyRepository {
   final AppDatabase db;
 
   @override
-  Future<Card?> nextDueCard(DateTime now) async {
-    final row =
-        await (db.select(db.cards).join([
-                innerJoin(
-                  db.decoyPools,
-                  db.decoyPools.entryId.equalsExp(db.cards.entryId) &
-                      db.decoyPools.face.equalsExp(db.cards.answerFace) &
-                      db.decoyPools.status.equals('ready'),
-                ),
-              ])
-              ..where(db.cards.due.isSmallerOrEqualValue(now))
-              ..orderBy([OrderingTerm.asc(db.cards.due)])
-              ..limit(1))
-            .getSingleOrNull();
+  Future<Card?> nextDueCard(DateTime now, {int? deckId}) async {
+    final query =
+        db.select(db.cards).join([
+            innerJoin(
+              db.decoyPools,
+              db.decoyPools.entryId.equalsExp(db.cards.entryId) &
+                  db.decoyPools.face.equalsExp(db.cards.answerFace) &
+                  db.decoyPools.status.equals('ready'),
+            ),
+            innerJoin(db.entries, db.entries.id.equalsExp(db.cards.entryId)),
+          ])
+          ..where(db.cards.due.isSmallerOrEqualValue(now))
+          ..orderBy([OrderingTerm.asc(db.cards.due)])
+          ..limit(1);
+    if (deckId != null) {
+      query.where(db.entries.deckId.equals(deckId));
+    }
+    final row = await query.getSingleOrNull();
     if (row == null) return null;
 
     final card = row.readTable(db.cards);
@@ -50,12 +55,18 @@ class DriftStudyRepository implements StudyRepository {
       db.entries,
     )..where((entry) => entry.id.equals(id))).getSingleOrNull();
     if (row == null) return null;
+    final deckId = row.deckId;
+    if (deckId == null) return null;
+    final deck = await (db.select(
+      db.decks,
+    )..where((deck) => deck.id.equals(deckId))).getSingle();
 
     return Entry(
       id: row.id,
       kanji: row.kanji,
       reading: row.reading,
       gloss: row.gloss,
+      glossLanguage: GlossLanguage.values.byName(deck.glossLang),
     );
   }
 

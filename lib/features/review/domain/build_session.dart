@@ -29,8 +29,8 @@ class BuildSession {
 
   final StudyRepository study;
 
-  Future<SessionCard?> call(DateTime now) async {
-    final card = await study.nextDueCard(now);
+  Future<SessionCard?> call(DateTime now, {int? deckId}) async {
+    final card = await study.nextDueCard(now, deckId: deckId);
     if (card == null) return null;
 
     final entry = await study.entryById(card.entryId);

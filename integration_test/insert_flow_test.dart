@@ -4,17 +4,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:seikai/core/database/database.dart';
+import 'package:seikai/features/deck/data/deck_repository.dart';
 import 'package:seikai/features/dictionary/domain/dictionary.dart';
 import 'package:seikai/features/note/data/entry_repository.dart';
 import 'package:seikai/features/review/data/review_repository.dart';
 import 'package:seikai/features/review/data/study_repository.dart';
+import 'package:seikai/features/settings/data/settings_repository.dart';
 import 'package:seikai/core/router/app.dart';
 import 'package:seikai/core/di/providers.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('inserts a word offline and lists its six cards', (tester) async {
+  testWidgets('creates a Deck, then inserts a word and lists its six cards', (
+    tester,
+  ) async {
     tester.binding.platformDispatcher.localesTestValue = const [Locale('en')];
     addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
 
@@ -25,6 +29,10 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          deckRepositoryProvider.overrideWithValue(DriftDeckRepository(db)),
+          settingsRepositoryProvider.overrideWithValue(
+            DriftSettingsRepository(db),
+          ),
           entryRepositoryProvider.overrideWithValue(DriftEntryRepository(db)),
           studyRepositoryProvider.overrideWithValue(DriftStudyRepository(db)),
           reviewRepositoryProvider.overrideWithValue(DriftReviewRepository(db)),
@@ -35,7 +43,24 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(
+      find.text('No decks yet. Create one to get started.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('deck.create')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('deck.name')), 'My deck');
+    await tester.tap(find.byKey(const Key('deck.language')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Indonesian').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('deck.save')));
+    await tester.pumpAndSettle();
+
     expect(find.text('My deck'), findsOneWidget);
+    await tester.tap(find.text('My deck'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.add));
     await tester.pumpAndSettle();

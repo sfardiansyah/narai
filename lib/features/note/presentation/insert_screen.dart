@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../deck/domain/deck.dart';
 import '../../dictionary/domain/dictionary.dart';
 import '../application/insert_entry.dart';
 import 'providers.dart';
@@ -17,7 +18,9 @@ const _saveButton = Key('entry.save');
 /// Looks words up in the bundled dictionary while the user types, then turns
 /// the form into an Entry with its six (or two) Cards.
 class InsertScreen extends ConsumerStatefulWidget {
-  const InsertScreen({super.key});
+  const InsertScreen({super.key, required this.deck});
+
+  final Deck deck;
 
   @override
   ConsumerState<InsertScreen> createState() => _InsertScreenState();
@@ -125,6 +128,7 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
     setState(() => _saving = true);
     try {
       final result = await ref.read(insertEntryProvider)(
+        deck: widget.deck,
         kanji: kanji,
         reading: _reading.text,
         gloss: gloss,
@@ -204,6 +208,10 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: l10n.gloss,
+                helperText: switch (widget.deck.language) {
+                  GlossLanguage.id => l10n.languageIndonesian,
+                  GlossLanguage.en => l10n.languageEnglish,
+                },
                 border: const OutlineInputBorder(),
               ),
             ),

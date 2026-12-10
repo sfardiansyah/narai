@@ -5,16 +5,21 @@ import 'package:material_ui/material_ui.dart';
 import 'package:seikai/features/note/domain/card.dart';
 import 'package:seikai/features/dictionary/domain/dictionary.dart';
 import 'package:seikai/features/note/domain/entry.dart';
+import 'package:seikai/features/deck/domain/deck.dart';
 import 'package:seikai/core/database/database.dart';
+import 'package:seikai/features/deck/data/deck_repository.dart';
 import 'package:seikai/features/note/data/entry_repository.dart';
 import 'package:seikai/features/review/data/review_repository.dart';
 import 'package:seikai/features/review/data/study_repository.dart';
+import 'package:seikai/features/settings/data/settings_repository.dart';
 import 'package:seikai/core/router/app.dart';
 import 'package:seikai/features/deck/presentation/deck_screen.dart';
 import 'package:seikai/core/l10n/app_localizations.dart';
 import 'package:seikai/core/di/providers.dart';
 
 import '../../../support/seed.dart';
+
+import 'package:seikai/features/deck/domain/gloss_language.dart';
 
 void main() {
   late AppDatabase db;
@@ -25,19 +30,24 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<void> pumpDeck(WidgetTester tester) async {
+  Future<void> showDeck(WidgetTester tester, Deck deck) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          deckRepositoryProvider.overrideWithValue(DriftDeckRepository(db)),
+          settingsRepositoryProvider.overrideWithValue(
+            DriftSettingsRepository(db),
+          ),
           entryRepositoryProvider.overrideWithValue(DriftEntryRepository(db)),
           studyRepositoryProvider.overrideWithValue(DriftStudyRepository(db)),
           reviewRepositoryProvider.overrideWithValue(DriftReviewRepository(db)),
+          readingSourceProvider.overrideWithValue(const _EmptyReadingSource()),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('id'),
-          home: const DeckScreen(),
+          home: DeckScreen(deck: deck),
           routes: seikaiRoutes(),
         ),
       ),
@@ -45,15 +55,36 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<Deck> pumpDeck(
+    WidgetTester tester, {
+    String name = 'Test deck',
+  }) async {
+    final deck = await seedDeck(db, name: name);
+    await showDeck(tester, deck);
+    return deck;
+  }
+
   testWidgets('the deck lists each Entry and its Cards', (tester) async {
     final entries = DriftEntryRepository(db);
+    final deck = await seedDeck(db);
     final now = DateTime.now();
-    const word = Entry(id: 0, kanji: '猫', reading: 'ねこ', gloss: 'kucing');
-    const bare = Entry(id: 0, kanji: 'きつね', reading: '', gloss: 'rubah');
-    await entries.add(word, materialiseCards(word), now);
-    await entries.add(bare, materialiseCards(bare), now);
-
-    await pumpDeck(tester);
+    const word = Entry(
+      id: 0,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+    );
+    const bare = Entry(
+      id: 0,
+      kanji: 'きつね',
+      reading: '',
+      gloss: 'rubah',
+      glossLanguage: GlossLanguage.id,
+    );
+    await entries.add(deck.id, word, materialiseCards(word), now);
+    await entries.add(deck.id, bare, materialiseCards(bare), now);
+    await showDeck(tester, deck);
 
     expect(find.text('猫'), findsOneWidget);
     expect(find.text('きつね'), findsOneWidget);
@@ -73,8 +104,24 @@ void main() {
   });
 
   testWidgets('the review action shows due Cards', (tester) async {
-    await seedReviewableEntry(db);
-    await pumpDeck(tester);
+    final deck = await seedReviewableEntry(db);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          entryRepositoryProvider.overrideWithValue(DriftEntryRepository(db)),
+          studyRepositoryProvider.overrideWithValue(DriftStudyRepository(db)),
+          reviewRepositoryProvider.overrideWithValue(DriftReviewRepository(db)),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('id'),
+          home: DeckScreen(deck: deck),
+          routes: seikaiRoutes(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Mulai ulasan'));
     await tester.pumpAndSettle();
@@ -83,14 +130,44 @@ void main() {
     expect(find.text('Pilih arti yang benar'), findsOneWidget);
   });
 
+  testWidgets('directions saved in settings apply to the next Entry', (
+    tester,
+  ) async {
+    tester.binding.platformDispatcher.localesTestValue = const [Locale('id')];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    final deck = await seedDeck(db);
+    await showDeck(tester, deck);
+
+    await tester.tap(find.byTooltip('Pengaturan dek'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('kanji → bacaan'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('settings.save')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Tambah entri'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('entry.kanji')), '猫');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byKey(const Key('entry.reading')), 'ねこ');
+    await tester.enterText(find.byKey(const Key('entry.gloss')), 'kucing');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('entry.save')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('5 kartu'), findsOneWidget);
+  });
+
   testWidgets('saving a word from the insert flow adds it to the deck', (
     tester,
   ) async {
     tester.binding.platformDispatcher.localesTestValue = const [Locale('id')];
     addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    await seedDeck(db);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          deckRepositoryProvider.overrideWithValue(DriftDeckRepository(db)),
           entryRepositoryProvider.overrideWithValue(DriftEntryRepository(db)),
           studyRepositoryProvider.overrideWithValue(DriftStudyRepository(db)),
           reviewRepositoryProvider.overrideWithValue(DriftReviewRepository(db)),
@@ -101,6 +178,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Test deck'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Tambah entri'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('entry.kanji')), '犬');

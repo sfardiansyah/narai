@@ -11,12 +11,14 @@ import 'core/di/providers.dart';
 import 'core/l10n/app_localizations.dart';
 import 'core/router/app.dart';
 import 'core/widgets/load_error.dart';
+import 'features/deck/data/deck_repository.dart';
 import 'features/dictionary/data/dictionary_service.dart';
 import 'features/dictionary/domain/dictionary.dart';
 import 'features/dictionary/domain/dictionary_release.dart';
 import 'features/note/data/entry_repository.dart';
 import 'features/review/data/review_repository.dart';
 import 'features/review/data/study_repository.dart';
+import 'features/settings/data/settings_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -83,6 +85,12 @@ class _StartupAppState extends State<StartupApp> {
           final services = snapshot.requireData;
           return ProviderScope(
             overrides: [
+              deckRepositoryProvider.overrideWithValue(
+                DriftDeckRepository(services.db),
+              ),
+              settingsRepositoryProvider.overrideWithValue(
+                DriftSettingsRepository(services.db),
+              ),
               entryRepositoryProvider.overrideWithValue(
                 DriftEntryRepository(services.db),
               ),

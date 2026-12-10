@@ -7,8 +7,8 @@ import 'review.dart';
 import 'scheduler.dart';
 
 abstract interface class StudyRepository {
-  /// The earliest Card due at or before [now], or null when the queue is empty.
-  Future<Card?> nextDueCard(DateTime now);
+  /// The earliest Card due at or before [now], optionally in one Deck.
+  Future<Card?> nextDueCard(DateTime now, {int? deckId});
 
   Future<Entry?> entryById(int id);
 

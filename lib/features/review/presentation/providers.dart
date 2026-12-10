@@ -15,8 +15,9 @@ final submitAnswerProvider = Provider<SubmitAnswer>(
   ),
 );
 
-final sessionProvider = FutureProvider<SessionCard?>(
-  (ref) => ref.watch(buildSessionProvider)(DateTime.now()),
+final sessionProvider = FutureProvider.family<SessionCard?, int>(
+  (ref, deckId) =>
+      ref.watch(buildSessionProvider)(DateTime.now(), deckId: deckId),
 );
 
 final reviewCountProvider = FutureProvider<int>(

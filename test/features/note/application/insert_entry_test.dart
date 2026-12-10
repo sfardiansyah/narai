@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:seikai/features/deck/domain/deck.dart';
 import 'package:seikai/features/note/application/insert_entry.dart';
 import 'package:seikai/features/note/domain/card.dart';
 import 'package:seikai/features/note/domain/face.dart';
@@ -8,15 +9,24 @@ import '../../../support/fake_entry_repository.dart';
 void main() {
   late FakeEntryRepository entries;
   late InsertEntry insertEntry;
+  late Deck deck;
   final now = DateTime.utc(2026, 12, 8, 10);
 
   setUp(() {
     entries = FakeEntryRepository();
     insertEntry = InsertEntry(entries);
+    deck = Deck(
+      id: 1,
+      name: 'Test deck',
+      language: GlossLanguage.en,
+      enabledDirections: allCardDirections.toSet(),
+      createdAt: now,
+    );
   });
 
   test('a dictionary word with a Reading becomes six Cards', () async {
     final result = await insertEntry(
+      deck: deck,
       kanji: '猫',
       reading: 'ねこ',
       gloss: 'kucing',
@@ -38,6 +48,7 @@ void main() {
     'a kana word whose Reading equals its spelling becomes two Cards',
     () async {
       final result = await insertEntry(
+        deck: deck,
         kanji: 'ねこ',
         reading: 'ねこ',
         gloss: 'kucing',
@@ -54,6 +65,7 @@ void main() {
 
   test('spelling, Reading, and Gloss are trimmed before saving', () async {
     final result = await insertEntry(
+      deck: deck,
       kanji: '  猫 ',
       reading: ' ねこ ',
       gloss: ' kucing ',
@@ -67,9 +79,16 @@ void main() {
   });
 
   test('an Entry already in the deck is reported as a duplicate', () async {
-    await insertEntry(kanji: '猫', reading: 'ねこ', gloss: 'kucing', now: now);
+    await insertEntry(
+      deck: deck,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      now: now,
+    );
 
     final result = await insertEntry(
+      deck: deck,
       kanji: '猫',
       reading: 'ねこ',
       gloss: 'kucing',
@@ -80,17 +99,80 @@ void main() {
     expect(entries.entries, hasLength(1));
   });
 
+  test('the same spelling can be added in another Deck', () async {
+    await insertEntry(
+      deck: deck,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      now: now,
+    );
+    final other = Deck(
+      id: 2,
+      name: 'English deck',
+      language: GlossLanguage.en,
+      enabledDirections: allCardDirections.toSet(),
+      createdAt: now,
+    );
+
+    final result = await insertEntry(
+      deck: other,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'cat',
+      now: now,
+    );
+
+    expect(result, isA<EntryInserted>());
+    expect(entries.deckIds.values, containsAll([deck.id, other.id]));
+  });
+
+  test('only the Deck\'s enabled directions become Cards', () async {
+    final limited = Deck(
+      id: 3,
+      name: 'Limited deck',
+      language: GlossLanguage.id,
+      enabledDirections: {const CardDirection(Face.kanji, Face.gloss)},
+      createdAt: now,
+    );
+
+    final result = await insertEntry(
+      deck: limited,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      now: now,
+    );
+
+    final saved = (result as EntryInserted).entry;
+    expect(entries.cardsFor(saved.id), const [
+      CardDirection(Face.kanji, Face.gloss),
+    ]);
+  });
+
   test('a blank spelling, Reading or Gloss is rejected', () async {
     await expectLater(
-      insertEntry(kanji: ' ', reading: 'ねこ', gloss: 'kucing', now: now),
+      insertEntry(
+        deck: deck,
+        kanji: ' ',
+        reading: 'ねこ',
+        gloss: 'kucing',
+        now: now,
+      ),
       throwsArgumentError,
     );
     await expectLater(
-      insertEntry(kanji: '猫', reading: ' ', gloss: 'kucing', now: now),
+      insertEntry(
+        deck: deck,
+        kanji: '猫',
+        reading: ' ',
+        gloss: 'kucing',
+        now: now,
+      ),
       throwsArgumentError,
     );
     await expectLater(
-      insertEntry(kanji: '猫', reading: 'ねこ', gloss: ' ', now: now),
+      insertEntry(deck: deck, kanji: '猫', reading: 'ねこ', gloss: ' ', now: now),
       throwsArgumentError,
     );
     expect(entries.entries, isEmpty);

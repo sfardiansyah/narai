@@ -13,7 +13,73 @@ class AppLocalizationsId extends AppLocalizations {
   String get appTitle => 'Seikai';
 
   @override
-  String get deckTitle => 'Dek saya';
+  String get decksTitle => 'Dek';
+
+  @override
+  String get noDecks => 'Belum ada dek. Buat satu untuk mulai.';
+
+  @override
+  String get createDeck => 'Buat dek';
+
+  @override
+  String get deckName => 'Nama dek';
+
+  @override
+  String get glossLanguage => 'Bahasa arti';
+
+  @override
+  String get languageIndonesian => 'Bahasa Indonesia';
+
+  @override
+  String get languageEnglish => 'Inggris';
+
+  @override
+  String get deckLanguageLocked =>
+      'Bahasa arti tidak dapat diubah. Untuk belajar dalam bahasa lain, buat dek baru.';
+
+  @override
+  String deckDetails(int entries, int due) {
+    return '$entries entri · $due jatuh tempo';
+  }
+
+  @override
+  String get deckSettings => 'Pengaturan dek';
+
+  @override
+  String get enabledDirections => 'Arah yang aktif';
+
+  @override
+  String get dailyLimits => 'Batas harian';
+
+  @override
+  String get newEntriesPerDay => 'Entri baru per hari';
+
+  @override
+  String get reviewsPerDay => 'Ulasan per hari';
+
+  @override
+  String get roundSize => 'Ukuran ronde';
+
+  @override
+  String get dayBoundary => 'Hari dimulai pukul';
+
+  @override
+  String get reminders => 'Pengingat harian';
+
+  @override
+  String get reminderTime => 'Waktu pengingat';
+
+  @override
+  String get deckSaveError => 'Dek gagal disimpan.';
+
+  @override
+  String get settingsSaveError => 'Pengaturan gagal disimpan.';
+
+  @override
+  String get invalidSettings => 'Masukkan angka lebih dari nol.';
+
+  @override
+  String get selectDirection => 'Biarkan setidaknya satu arah aktif.';
 
   @override
   String get answerPrompt => 'Pilih arti yang benar';

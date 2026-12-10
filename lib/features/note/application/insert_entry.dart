@@ -1,3 +1,4 @@
+import '../../deck/domain/deck.dart';
 import '../domain/card.dart';
 import '../domain/entry.dart';
 import '../domain/repositories.dart';
@@ -24,6 +25,7 @@ class InsertEntry {
   final EntryRepository entries;
 
   Future<InsertResult> call({
+    required Deck deck,
     required String kanji,
     required String reading,
     required String gloss,
@@ -41,14 +43,23 @@ class InsertEntry {
     if (kana.isEmpty) {
       throw ArgumentError.value(reading, 'reading', 'must not be blank');
     }
-    if (await entries.findByKanji(spelling) != null) {
+    if (await entries.findByKanji(deck.id, spelling) != null) {
       return const DuplicateEntry();
     }
     // shortcut: the duplicate check is read-then-write; the app has one local
     // writer, add a unique index when sync or concurrent writers arrive.
 
-    final entry = Entry(id: 0, kanji: spelling, reading: kana, gloss: meaning);
-    final saved = await entries.add(entry, materialiseCards(entry), now);
+    final entry = Entry(
+      id: 0,
+      kanji: spelling,
+      reading: kana,
+      gloss: meaning,
+      glossLanguage: deck.language,
+    );
+    final directions = materialiseCards(entry)
+        .where(deck.isEnabled)
+        .toList(growable: false);
+    final saved = await entries.add(deck.id, entry, directions, now);
     return EntryInserted(saved);
   }
 }

@@ -8,7 +8,9 @@ import '../domain/review.dart';
 import 'providers.dart';
 
 class ReviewScreen extends ConsumerStatefulWidget {
-  const ReviewScreen({super.key});
+  const ReviewScreen({super.key, required this.deckId});
+
+  final int deckId;
 
   @override
   ConsumerState<ReviewScreen> createState() => _ReviewScreenState();
@@ -28,7 +30,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
     WidgetsBinding.instance.addObserver(this);
     // The provider outlives this screen; without this a cached session would
     // replay a Card the user already answered.
-    ref.invalidate(sessionProvider);
+    ref.invalidate(sessionProvider(widget.deckId));
   }
 
   @override
@@ -89,16 +91,16 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
       _chosen = null;
       _shownCardId = null;
     });
-    ref.invalidate(sessionProvider);
+    ref.invalidate(sessionProvider(widget.deckId));
     ref.invalidate(reviewCountProvider);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final session = ref.watch(sessionProvider);
+    final session = ref.watch(sessionProvider(widget.deckId));
 
-    ref.listen(sessionProvider, (previous, next) {
+    ref.listen(sessionProvider(widget.deckId), (previous, next) {
       final card = next.value;
       if (card != null && card.card.id != _shownCardId) {
         setState(() {

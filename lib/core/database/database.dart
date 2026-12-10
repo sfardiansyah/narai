@@ -16,7 +16,8 @@ class Decks extends Table {
 class Entries extends Table {
   IntColumn get id => integer().autoIncrement()();
 
-  // shortcut: deck_id is nullable until #13 adds deck selection; tighten then.
+  // Kept nullable so rows saved before Deck selection existed survive; every
+  // new Entry is written with its Deck.
   IntColumn get deckId => integer().nullable().references(Decks, #id)();
   TextColumn get writing => text()();
   TextColumn get kanji => text()();

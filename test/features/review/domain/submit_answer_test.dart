@@ -12,9 +12,16 @@ import 'package:seikai/features/review/domain/grading.dart';
 import 'package:seikai/features/review/domain/repositories.dart';
 import 'package:seikai/features/review/domain/review.dart';
 import 'package:seikai/features/review/domain/scheduler.dart';
+import 'package:seikai/features/deck/domain/gloss_language.dart';
 
 void main() {
-  final entry = const Entry(id: 1, kanji: '猫', reading: 'ねこ', gloss: 'kucing');
+  final entry = const Entry(
+    id: 1,
+    kanji: '猫',
+    reading: 'ねこ',
+    gloss: 'kucing',
+    glossLanguage: GlossLanguage.id,
+  );
   const card = Card(
     id: 10,
     entryId: 1,

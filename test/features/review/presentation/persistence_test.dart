@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:seikai/core/database/database.dart';
+import 'package:seikai/features/deck/data/deck_repository.dart';
 import 'package:seikai/features/note/data/entry_repository.dart';
 import 'package:seikai/features/review/data/review_repository.dart';
 import 'package:seikai/features/review/data/study_repository.dart';
@@ -25,6 +26,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          deckRepositoryProvider.overrideWithValue(DriftDeckRepository(db)),
           entryRepositoryProvider.overrideWithValue(DriftEntryRepository(db)),
           studyRepositoryProvider.overrideWithValue(DriftStudyRepository(db)),
           reviewRepositoryProvider.overrideWithValue(DriftReviewRepository(db)),
@@ -32,6 +34,8 @@ void main() {
         child: const SeikaiApp(),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Test deck'));
     await tester.pumpAndSettle();
   }
 
@@ -81,7 +85,7 @@ void main() {
 
     await pumpApp(tester);
 
-    expect(find.text('My deck'), findsOneWidget);
+    expect(find.text('Test deck'), findsOneWidget);
     await tester.tap(find.byTooltip('Start review'));
     await tester.pumpAndSettle();
 
@@ -96,7 +100,7 @@ void main() {
 
     await pumpApp(tester);
 
-    expect(find.text('My deck'), findsOneWidget);
+    expect(find.text('Test deck'), findsOneWidget);
     await tester.tap(find.byTooltip('Start review'));
     await tester.pumpAndSettle();
 

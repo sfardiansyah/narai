@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:seikai/features/dictionary/domain/dictionary.dart';
+import 'package:seikai/features/deck/domain/deck.dart';
 import 'package:seikai/features/note/domain/entry.dart';
 import 'package:seikai/features/note/presentation/insert_screen.dart';
 import 'package:seikai/core/l10n/app_localizations.dart';
@@ -11,12 +12,22 @@ import 'package:seikai/core/di/providers.dart';
 
 import '../../../support/fake_entry_repository.dart';
 
+import 'package:seikai/features/deck/domain/gloss_language.dart';
+
 const _kanjiField = Key('entry.kanji');
 const _readingField = Key('entry.reading');
 const _glossField = Key('entry.gloss');
 const _saveButton = Key('entry.save');
 
 void main() {
+  final deck = Deck(
+    id: 1,
+    name: 'Test deck',
+    language: GlossLanguage.id,
+    enabledDirections: allCardDirections.toSet(),
+    createdAt: DateTime.utc(2026, 12, 8),
+  );
+
   Widget app({
     ReadingSource source = const FakeReadingSource(),
     FakeEntryRepository? entries,
@@ -31,7 +42,7 @@ void main() {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: const Locale('id'),
-      home: const InsertScreen(),
+      home: InsertScreen(deck: deck),
     ),
   );
 
@@ -272,7 +283,14 @@ void main() {
   ) async {
     final entries = FakeEntryRepository();
     await entries.add(
-      const Entry(id: 0, kanji: '猫', reading: 'ねこ', gloss: 'kucing'),
+      deck.id,
+      const Entry(
+        id: 0,
+        kanji: '猫',
+        reading: 'ねこ',
+        gloss: 'kucing',
+        glossLanguage: GlossLanguage.id,
+      ),
       const [],
       DateTime.now(),
     );

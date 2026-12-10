@@ -1,7 +1,38 @@
 {
   "@@locale": "id",
   "appTitle": "Seikai",
-  "deckTitle": "Dek saya",
+  "decksTitle": "Dek",
+  "noDecks": "Belum ada dek. Buat satu untuk mulai.",
+  "createDeck": "Buat dek",
+  "deckName": "Nama dek",
+  "glossLanguage": "Bahasa arti",
+  "languageIndonesian": "Bahasa Indonesia",
+  "languageEnglish": "Inggris",
+  "deckLanguageLocked": "Bahasa arti tidak dapat diubah. Untuk belajar dalam bahasa lain, buat dek baru.",
+  "deckDetails": "{entries} entri · {due} jatuh tempo",
+  "@deckDetails": {
+    "placeholders": {
+      "entries": {
+        "type": "int"
+      },
+      "due": {
+        "type": "int"
+      }
+    }
+  },
+  "deckSettings": "Pengaturan dek",
+  "enabledDirections": "Arah yang aktif",
+  "dailyLimits": "Batas harian",
+  "newEntriesPerDay": "Entri baru per hari",
+  "reviewsPerDay": "Ulasan per hari",
+  "roundSize": "Ukuran ronde",
+  "dayBoundary": "Hari dimulai pukul",
+  "reminders": "Pengingat harian",
+  "reminderTime": "Waktu pengingat",
+  "deckSaveError": "Dek gagal disimpan.",
+  "settingsSaveError": "Pengaturan gagal disimpan.",
+  "invalidSettings": "Masukkan angka lebih dari nol.",
+  "selectDirection": "Biarkan setidaknya satu arah aktif.",
   "answerPrompt": "Pilih arti yang benar",
   "next": "Berikutnya",
   "correct": "Benar",

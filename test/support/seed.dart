@@ -2,26 +2,28 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:seikai/core/database/database.dart';
+import 'package:seikai/features/deck/data/deck_repository.dart';
+import 'package:seikai/features/deck/domain/deck.dart';
 import 'package:seikai/features/note/domain/face.dart';
+
+Future<Deck> seedDeck(
+  AppDatabase db, {
+  String name = 'Test deck',
+  GlossLanguage language = GlossLanguage.id,
+}) =>
+    DriftDeckRepository(db)
+        .create(name: name, language: language, now: DateTime.now());
 
 /// Inserts a due kanji→gloss Card with its Decoy Pool so review tests have
 /// something presentable before the decoy engine exists.
-Future<void> seedReviewableEntry(AppDatabase db) async {
+Future<Deck> seedReviewableEntry(AppDatabase db) async {
   final now = DateTime.now();
-  final deckId = await db
-      .into(db.decks)
-      .insert(
-        DecksCompanion.insert(
-          name: 'Test deck',
-          glossLang: 'id',
-          createdAt: now,
-        ),
-      );
+  final deck = await seedDeck(db);
   final entryId = await db
       .into(db.entries)
       .insert(
         EntriesCompanion.insert(
-          deckId: Value(deckId),
+          deckId: Value(deck.id),
           writing: 'kanji',
           kanji: '猫',
           reading: 'ねこ',
@@ -53,4 +55,6 @@ Future<void> seedReviewableEntry(AppDatabase db) async {
           updatedAt: now,
         ),
       );
+
+  return deck;
 }

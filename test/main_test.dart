@@ -35,7 +35,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(attempts, 2);
-    expect(find.text('My deck'), findsOneWidget);
+    expect(find.text('Decks'), findsOneWidget);
   });
 }
 

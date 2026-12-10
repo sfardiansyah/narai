@@ -2,10 +2,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:seikai/features/note/domain/card.dart';
 import 'package:seikai/features/note/domain/entry.dart';
 import 'package:seikai/features/note/domain/face.dart';
+import 'package:seikai/features/deck/domain/gloss_language.dart';
 
 void main() {
   test('an Entry with a Reading materialises six Cards in both directions', () {
-    const entry = Entry(id: 1, kanji: '猫', reading: 'ねこ', gloss: 'kucing');
+    const entry = Entry(
+      id: 1,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+    );
 
     expect(materialiseCards(entry), const [
       CardDirection(Face.kanji, Face.reading),
@@ -20,7 +27,13 @@ void main() {
   test(
     'an Entry without a Reading materialises only the two Cards it can answer',
     () {
-      const entry = Entry(id: 1, kanji: 'ねこ', reading: '', gloss: 'kucing');
+      const entry = Entry(
+        id: 1,
+        kanji: 'ねこ',
+        reading: '',
+        gloss: 'kucing',
+        glossLanguage: GlossLanguage.id,
+      );
 
       expect(materialiseCards(entry), const [
         CardDirection(Face.kanji, Face.gloss),
@@ -30,7 +43,13 @@ void main() {
   );
 
   test('a kana-only word whose Reading equals its spelling has two Cards', () {
-    const entry = Entry(id: 1, kanji: 'する', reading: 'する', gloss: 'melakukan');
+    const entry = Entry(
+      id: 1,
+      kanji: 'する',
+      reading: 'する',
+      gloss: 'melakukan',
+      glossLanguage: GlossLanguage.id,
+    );
 
     expect(materialiseCards(entry), const [
       CardDirection(Face.kanji, Face.gloss),

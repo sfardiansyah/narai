@@ -13,7 +13,73 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'Seikai';
 
   @override
-  String get deckTitle => 'My deck';
+  String get decksTitle => 'Decks';
+
+  @override
+  String get noDecks => 'No decks yet. Create one to get started.';
+
+  @override
+  String get createDeck => 'Create deck';
+
+  @override
+  String get deckName => 'Deck name';
+
+  @override
+  String get glossLanguage => 'Gloss language';
+
+  @override
+  String get languageIndonesian => 'Indonesian';
+
+  @override
+  String get languageEnglish => 'English';
+
+  @override
+  String get deckLanguageLocked =>
+      'The gloss language cannot be changed. To study in another language, create a new deck.';
+
+  @override
+  String deckDetails(int entries, int due) {
+    return '$entries entries · $due due';
+  }
+
+  @override
+  String get deckSettings => 'Deck settings';
+
+  @override
+  String get enabledDirections => 'Enabled directions';
+
+  @override
+  String get dailyLimits => 'Daily limits';
+
+  @override
+  String get newEntriesPerDay => 'New notes per day';
+
+  @override
+  String get reviewsPerDay => 'Reviews per day';
+
+  @override
+  String get roundSize => 'Round size';
+
+  @override
+  String get dayBoundary => 'Day starts at';
+
+  @override
+  String get reminders => 'Daily reminder';
+
+  @override
+  String get reminderTime => 'Reminder time';
+
+  @override
+  String get deckSaveError => 'Could not save the deck.';
+
+  @override
+  String get settingsSaveError => 'Could not save the settings.';
+
+  @override
+  String get invalidSettings => 'Enter a number greater than zero.';
+
+  @override
+  String get selectDirection => 'Keep at least one direction enabled.';
 
   @override
   String get answerPrompt => 'Choose the correct meaning';

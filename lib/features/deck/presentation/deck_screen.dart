@@ -2,28 +2,29 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/widgets/load_error.dart';
-import '../../dictionary/domain/dictionary_status.dart';
-import 'dictionary_banner.dart';
 import '../../note/domain/card.dart' as domain;
 import '../../note/domain/entry.dart';
-import '../../note/domain/face.dart';
+import 'labels.dart';
 import 'providers.dart';
+import '../domain/deck.dart';
 
 class DeckScreen extends ConsumerWidget {
-  const DeckScreen({super.key});
+  const DeckScreen({super.key, required this.deck});
+
+  final Deck deck;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final entries = ref.watch(entriesProvider);
+    final current = ref.watch(deckProvider(deck.id)).value ?? deck;
+    final entries = ref.watch(entriesProvider(deck.id));
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.deckTitle),
+        title: Text(current.name),
         actions: [
           IconButton(
             tooltip: l10n.attributionTitle,
@@ -32,16 +33,28 @@ class DeckScreen extends ConsumerWidget {
                 Navigator.of(context).pushNamed(Routes.attribution),
           ),
           IconButton(
+            tooltip: l10n.deckSettings,
+            icon: const Icon(Icons.settings),
+            onPressed: () async {
+              await Navigator.of(context)
+                  .pushNamed(Routes.deckSettings, arguments: current);
+              ref.invalidate(deckProvider(deck.id));
+            },
+          ),
+          IconButton(
             tooltip: l10n.startReview,
             icon: const Icon(Icons.play_arrow),
-            onPressed: () => Navigator.of(context).pushNamed(Routes.review),
+            onPressed: () =>
+                Navigator.of(context)
+                    .pushNamed(Routes.review, arguments: current),
           ),
           IconButton(
             tooltip: l10n.addEntry,
             icon: const Icon(Icons.add),
             onPressed: () async {
-              await Navigator.of(context).pushNamed(Routes.insert);
-              ref.invalidate(entriesProvider);
+              await Navigator.of(context)
+                  .pushNamed(Routes.insert, arguments: current);
+              ref.invalidate(entriesProvider(deck.id));
             },
           ),
           if (kDebugMode)
@@ -60,44 +73,26 @@ class DeckScreen extends ConsumerWidget {
         ],
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            if (ref.watch(dictionaryServiceProvider) case final dictionary?)
-              StreamBuilder<DictionaryStatus>(
-                initialData: dictionary.status,
-                stream: dictionary.changes,
-                builder: (context, snapshot) => DictionaryDownloadBanner(
-                  status: snapshot.data ?? const DictionaryChecking(),
-                  onRetry: dictionary.refresh,
-                  onCancel: dictionary.cancel,
+        child: entries.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, stackTrace) => LoadError(
+            onRetry: () => ref.invalidate(entriesProvider(deck.id)),
+          ),
+          data: (entries) => entries.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(l10n.noEntries, textAlign: TextAlign.center),
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: entries.length,
+                  itemBuilder: (context, index) => _EntryTile(
+                    entry: entries[index].entry,
+                    cards: entries[index].cards,
+                  ),
                 ),
-              ),
-            Expanded(
-              child: entries.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (error, stackTrace) =>
-                    LoadError(onRetry: () => ref.invalidate(entriesProvider)),
-                data: (entries) => entries.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text(
-                            l10n.noEntries,
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: entries.length,
-                        itemBuilder: (context, index) => _EntryTile(
-                          entry: entries[index].entry,
-                          cards: entries[index].cards,
-                        ),
-                      ),
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -116,8 +111,8 @@ class _EntryTile extends StatelessWidget {
     final theme = Theme.of(context);
     final directions = [
       for (final card in cards)
-        '${_faceLabel(card.promptFace, l10n)} → '
-            '${_faceLabel(card.answerFace, l10n)}',
+        '${faceLabel(card.promptFace, l10n)} → '
+            '${faceLabel(card.answerFace, l10n)}',
     ].join(' · ');
 
     return Card(
@@ -150,9 +145,3 @@ class _EntryTile extends StatelessWidget {
     );
   }
 }
-
-String _faceLabel(Face face, AppLocalizations l10n) => switch (face) {
-  Face.kanji => l10n.faceKanji,
-  Face.reading => l10n.faceReading,
-  Face.gloss => l10n.faceGloss,
-};

@@ -10,6 +10,10 @@ import 'package:seikai/core/database/database.dart';
 import 'package:seikai/features/note/data/entry_repository.dart';
 import 'package:seikai/features/review/data/review_repository.dart';
 
+import '../../../support/seed.dart';
+
+import 'package:seikai/features/deck/domain/gloss_language.dart';
+
 void main() {
   late AppDatabase db;
   late DriftReviewRepository reviews;
@@ -19,9 +23,16 @@ void main() {
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
     reviews = DriftReviewRepository(db);
-    const entry = Entry(id: 0, kanji: '猫', reading: 'ねこ', gloss: 'kucing');
+    final deck = await seedDeck(db);
+    const entry = Entry(
+      id: 0,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+    );
     final saved = await DriftEntryRepository(db)
-        .add(entry, materialiseCards(entry), now);
+        .add(deck.id, entry, materialiseCards(entry), now);
     final cards = await (db.select(
       db.cards,
     )..where((card) => card.entryId.equals(saved.id))).get();

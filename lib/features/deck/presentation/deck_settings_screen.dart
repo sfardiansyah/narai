@@ -1,0 +1,283 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/di/providers.dart';
+import '../../../core/l10n/app_localizations.dart';
+import '../../note/domain/card.dart';
+import '../../settings/domain/settings.dart';
+import '../domain/deck.dart';
+import 'labels.dart';
+
+const _saveButton = Key('settings.save');
+const _roundSize = Key('settings.roundSize');
+const _dailyNewEntries = Key('settings.newEntries');
+const _dailyReviews = Key('settings.reviews');
+const _dayBoundary = Key('settings.dayBoundary');
+const _reminder = Key('settings.reminder');
+const _reminderTime = Key('settings.reminderTime');
+
+class DeckSettingsScreen extends ConsumerStatefulWidget {
+  const DeckSettingsScreen({super.key, required this.deck});
+
+  final Deck deck;
+
+  @override
+  ConsumerState<DeckSettingsScreen> createState() => _DeckSettingsScreenState();
+}
+
+class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
+  final _round = TextEditingController();
+  final _newNotes = TextEditingController();
+  final _reviews = TextEditingController();
+  late Set<CardDirection> _directions;
+  int _boundaryHour = 4;
+  bool _reminderEnabled = false;
+  TimeOfDay _reminderTimeOfDay = const TimeOfDay(hour: 8, minute: 0);
+  bool _loaded = false;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _directions = widget.deck.enabledDirections.toSet();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final settings = await ref.read(settingsRepositoryProvider).load();
+    if (!mounted) return;
+    setState(() {
+      _round.text = '${settings.roundSize}';
+      _newNotes.text = '${settings.dailyNewEntries}';
+      _reviews.text = '${settings.dailyReviews}';
+      _boundaryHour = settings.dayBoundaryHour;
+      _reminderEnabled = settings.reminderEnabled;
+      _reminderTimeOfDay = _parseTime(settings.reminderTime);
+      _loaded = true;
+    });
+  }
+
+  @override
+  void dispose() {
+    _round.dispose();
+    _newNotes.dispose();
+    _reviews.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final l10n = AppLocalizations.of(context);
+    final round = int.tryParse(_round.text);
+    final newNotes = int.tryParse(_newNotes.text);
+    final reviews = int.tryParse(_reviews.text);
+    if (round == null ||
+        newNotes == null ||
+        reviews == null ||
+        round <= 0 ||
+        newNotes <= 0 ||
+        reviews <= 0) {
+      _show(l10n.invalidSettings);
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await ref
+          .read(deckRepositoryProvider)
+          .saveEnabledDirections(widget.deck.id, _directions);
+      await ref
+          .read(settingsRepositoryProvider)
+          .save(
+            AppSettings(
+              roundSize: round,
+              dayBoundaryHour: _boundaryHour,
+              dailyNewEntries: newNotes,
+              dailyReviews: reviews,
+              reminderEnabled: _reminderEnabled,
+              reminderTime: _formatTime(_reminderTimeOfDay),
+            ),
+          );
+      if (!mounted) return;
+      Navigator.of(context).maybePop();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      _show(l10n.settingsSaveError);
+    }
+  }
+
+  void _show(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _toggleDirection(CardDirection direction, bool enabled) {
+    setState(() {
+      if (enabled) {
+        _directions.add(direction);
+      } else if (_directions.length > 1) {
+        _directions.remove(direction);
+      } else {
+        _show(AppLocalizations.of(context).selectDirection);
+      }
+    });
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _reminderTimeOfDay,
+    );
+    if (picked != null) setState(() => _reminderTimeOfDay = picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    if (!_loaded) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.deckSettings)),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.deckSettings),
+        actions: [
+          TextButton(
+            key: _saveButton,
+            onPressed: _saving ? null : _save,
+            child: Text(l10n.save),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            ListTile(
+              title: Text(l10n.glossLanguage),
+              subtitle: Text(
+                '${glossLanguageLabel(widget.deck.language, l10n)}\n'
+                '${l10n.deckLanguageLocked}',
+              ),
+            ),
+            const Divider(),
+            _Section(title: l10n.enabledDirections),
+            for (final direction in allCardDirections)
+              SwitchListTile.adaptive(
+                title: Text(
+                  '${faceLabel(direction.prompt, l10n)} → '
+                  '${faceLabel(direction.answer, l10n)}',
+                ),
+                value: _directions.contains(direction),
+                onChanged: (enabled) => _toggleDirection(direction, enabled),
+              ),
+            const Divider(),
+            _Section(title: l10n.dailyLimits),
+            _NumberField(
+              fieldKey: _dailyNewEntries,
+              controller: _newNotes,
+              label: l10n.newEntriesPerDay,
+            ),
+            _NumberField(
+              fieldKey: _dailyReviews,
+              controller: _reviews,
+              label: l10n.reviewsPerDay,
+            ),
+            _NumberField(
+              fieldKey: _roundSize,
+              controller: _round,
+              label: l10n.roundSize,
+            ),
+            const Divider(),
+            DropdownButtonFormField<int>(
+              key: _dayBoundary,
+              initialValue: _boundaryHour,
+              decoration: InputDecoration(
+                labelText: l10n.dayBoundary,
+                border: const OutlineInputBorder(),
+              ),
+              items: [
+                for (var hour = 0; hour < 24; hour++)
+                  DropdownMenuItem(value: hour, child: Text(_hour(hour))),
+              ],
+              onChanged: (hour) {
+                if (hour != null) setState(() => _boundaryHour = hour);
+              },
+            ),
+            const SizedBox(height: 16),
+            SwitchListTile.adaptive(
+              key: _reminder,
+              title: Text(l10n.reminders),
+              value: _reminderEnabled,
+              onChanged: (enabled) =>
+                  setState(() => _reminderEnabled = enabled),
+            ),
+            if (_reminderEnabled)
+              ListTile(
+                key: _reminderTime,
+                title: Text(l10n.reminderTime),
+                trailing: Text(_formatTime(_reminderTimeOfDay)),
+                onTap: _pickTime,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Section extends StatelessWidget {
+  const _Section({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+  );
+}
+
+class _NumberField extends StatelessWidget {
+  const _NumberField({
+    required this.fieldKey,
+    required this.controller,
+    required this.label,
+  });
+
+  final Key fieldKey;
+  final TextEditingController controller;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextField(
+      key: fieldKey,
+      controller: controller,
+      keyboardType: TextInputType.number,
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+      ),
+    ),
+  );
+}
+
+String _formatTime(TimeOfDay time) =>
+    '${time.hour.toString().padLeft(2, '0')}:'
+    '${time.minute.toString().padLeft(2, '0')}';
+
+TimeOfDay _parseTime(String value) {
+  final parts = value.split(':');
+  final hour = parts.length == 2 ? int.tryParse(parts[0]) : null;
+  final minute = parts.length == 2 ? int.tryParse(parts[1]) : null;
+  if (hour == null || minute == null || hour > 23 || minute > 59) {
+    return const TimeOfDay(hour: 8, minute: 0);
+  }
+  return TimeOfDay(hour: hour, minute: minute);
+}
+
+String _hour(int hour) => '${hour.toString().padLeft(2, '0')}:00';

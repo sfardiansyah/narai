@@ -1,0 +1,102 @@
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:seikai/core/database/database.dart';
+import 'package:seikai/core/di/providers.dart';
+import 'package:seikai/core/l10n/app_localizations.dart';
+import 'package:seikai/core/router/app.dart';
+import 'package:seikai/features/deck/data/deck_repository.dart';
+import 'package:seikai/features/deck/domain/deck.dart';
+import 'package:seikai/features/deck/presentation/deck_list_screen.dart';
+import 'package:seikai/features/note/data/entry_repository.dart';
+
+const _createButton = Key('deck.create');
+const _nameField = Key('deck.name');
+const _languageField = Key('deck.language');
+const _saveButton = Key('deck.save');
+
+void main() {
+  late AppDatabase db;
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+  });
+
+  tearDown(() => db.close());
+
+  Future<void> pumpApp(WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          deckRepositoryProvider.overrideWithValue(DriftDeckRepository(db)),
+          entryRepositoryProvider.overrideWithValue(DriftEntryRepository(db)),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('id'),
+          home: const DeckListScreen(),
+          routes: seikaiRoutes(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a fresh install has no Deck and offers to create one', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+
+    expect(find.text('Belum ada dek. Buat satu untuk mulai.'), findsOneWidget);
+    expect(find.byKey(_createButton), findsOneWidget);
+    expect(await db.select(db.decks).get(), isEmpty);
+    expect(await db.select(db.cards).get(), isEmpty);
+  });
+
+  testWidgets('a Deck needs both a name and a Gloss Language', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.byKey(_createButton));
+    await tester.pumpAndSettle();
+
+    TextButton save() => tester.widget<TextButton>(find.byKey(_saveButton));
+    expect(save().onPressed, isNull);
+
+    await tester.enterText(find.byKey(_nameField), 'Bahasa');
+    await tester.pump();
+    expect(save().onPressed, isNull);
+
+    await tester.tap(find.byKey(_languageField));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bahasa Indonesia').last);
+    await tester.pumpAndSettle();
+    expect(save().onPressed, isNotNull);
+
+    await tester.tap(find.byKey(_saveButton));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bahasa'), findsOneWidget);
+    expect(find.textContaining('Bahasa Indonesia'), findsOneWidget);
+    expect(find.textContaining('0 entri · 0 jatuh tempo'), findsOneWidget);
+  });
+
+  testWidgets('a second Deck can show a different language', (tester) async {
+    final decks = DriftDeckRepository(db);
+    await decks.create(
+      name: 'Bahasa',
+      language: GlossLanguage.id,
+      now: DateTime.now(),
+    );
+    await decks.create(
+      name: 'English',
+      language: GlossLanguage.en,
+      now: DateTime.now(),
+    );
+    await pumpApp(tester);
+
+    expect(find.text('Bahasa'), findsOneWidget);
+    expect(find.text('English'), findsOneWidget);
+    expect(find.textContaining('Inggris'), findsOneWidget);
+  });
+}

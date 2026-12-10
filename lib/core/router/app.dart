@@ -1,7 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/deck/domain/deck.dart';
+import '../../features/deck/presentation/create_deck_screen.dart';
+import '../../features/deck/presentation/deck_list_screen.dart';
 import '../../features/deck/presentation/deck_screen.dart';
+import '../../features/deck/presentation/deck_settings_screen.dart';
 import '../../features/decoy/presentation/bake_off_screen.dart';
 import '../../features/decoy/presentation/embedding_spike_screen.dart';
 import '../../features/dictionary/presentation/attribution_screen.dart';
@@ -29,15 +33,22 @@ class SeikaiApp extends StatelessWidget {
         return const Locale('en');
       },
       theme: seikaiTheme(),
-      home: const DeckScreen(),
+      home: const DeckListScreen(),
       routes: seikaiRoutes(),
     );
   }
 }
 
+Deck _deckArgument(BuildContext context) =>
+    ModalRoute.of(context)!.settings.arguments as Deck;
+
 Map<String, WidgetBuilder> seikaiRoutes() => {
-  Routes.insert: (_) => const InsertScreen(),
-  Routes.review: (_) => const ReviewScreen(),
+  Routes.deck: (context) => DeckScreen(deck: _deckArgument(context)),
+  Routes.createDeck: (_) => const CreateDeckScreen(),
+  Routes.deckSettings: (context) =>
+      DeckSettingsScreen(deck: _deckArgument(context)),
+  Routes.insert: (context) => InsertScreen(deck: _deckArgument(context)),
+  Routes.review: (context) => ReviewScreen(deckId: _deckArgument(context).id),
   Routes.attribution: (_) => const AttributionScreen(),
   if (kDebugMode) Routes.bakeOff: (_) => const BakeOffScreen(),
   if (kDebugMode) Routes.embeddingSpike: (_) => const EmbeddingSpikeScreen(),

@@ -10,11 +10,16 @@ class EntryWithCards {
 }
 
 abstract interface class EntryRepository {
-  Future<Entry?> findByKanji(String kanji);
+  Future<Entry?> findByKanji(int deckId, String kanji);
 
-  /// Persists [entry] and its Cards, due immediately, and returns the stored
-  /// Entry with its id.
-  Future<Entry> add(Entry entry, List<CardDirection> directions, DateTime now);
+  /// Persists [entry] in [deckId] with its Cards, due immediately, and returns
+  /// the stored Entry with its id.
+  Future<Entry> add(
+    int deckId,
+    Entry entry,
+    List<CardDirection> directions,
+    DateTime now,
+  );
 
-  Future<List<EntryWithCards>> all();
+  Future<List<EntryWithCards>> all(int deckId);
 }

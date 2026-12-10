@@ -1,0 +1,127 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:seikai/core/database/database.dart';
+import 'package:seikai/features/deck/data/deck_repository.dart';
+import 'package:seikai/features/deck/domain/deck.dart';
+import 'package:seikai/features/note/data/entry_repository.dart';
+import 'package:seikai/features/note/domain/card.dart';
+import 'package:seikai/features/note/domain/entry.dart';
+import 'package:seikai/features/note/domain/face.dart';
+import 'package:seikai/features/deck/domain/gloss_language.dart';
+
+void main() {
+  late AppDatabase db;
+  late DriftDeckRepository decks;
+  final now = DateTime.utc(2026, 12, 8, 10);
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    decks = DriftDeckRepository(db);
+  });
+
+  tearDown(() => db.close());
+
+  test(
+    'create stores a named Deck with its language and every direction',
+    () async {
+      final deck = await decks.create(
+        name: '  Bahasa  ',
+        language: GlossLanguage.id,
+        now: now,
+      );
+
+      expect(deck.name, 'Bahasa');
+      expect(deck.language, GlossLanguage.id);
+      expect(deck.enabledDirections, allCardDirections.toSet());
+
+      final stored = (await decks.all(now)).single.deck;
+      expect(stored.name, 'Bahasa');
+      expect(stored.language, GlossLanguage.id);
+      expect(stored.createdAt.isAtSameMomentAs(now), isTrue);
+    },
+  );
+
+  test('a Deck cannot be created with a blank name', () async {
+    await expectLater(
+      decks.create(name: '  ', language: GlossLanguage.en, now: now),
+      throwsArgumentError,
+    );
+    expect(await decks.all(now), isEmpty);
+  });
+
+  test('a second Deck can be created with another language', () async {
+    await decks.create(
+      name: 'Indonesian',
+      language: GlossLanguage.id,
+      now: now,
+    );
+    await decks.create(name: 'English', language: GlossLanguage.en, now: now);
+
+    final stored = await decks.all(now);
+    expect(stored.map((summary) => summary.deck.language), {
+      GlossLanguage.id,
+      GlossLanguage.en,
+    });
+  });
+
+  test('all reports entry and due counts per Deck', () async {
+    final indonesian = await decks.create(
+      name: 'Indonesian',
+      language: GlossLanguage.id,
+      now: now,
+    );
+    final english = await decks.create(
+      name: 'English',
+      language: GlossLanguage.en,
+      now: now,
+    );
+    const entry = Entry(
+      id: 0,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+    );
+    await DriftEntryRepository(db)
+        .add(indonesian.id, entry, materialiseCards(entry), now);
+
+    final stored = await decks.all(now.add(const Duration(minutes: 1)));
+    final byName = {for (final summary in stored) summary.deck.name: summary};
+
+    expect(byName['Indonesian']!.entryCount, 1);
+    expect(byName['Indonesian']!.dueCount, 6);
+    expect(byName['English']!.entryCount, 0);
+    expect(byName['English']!.dueCount, 0);
+    expect(english.id, isNot(indonesian.id));
+  });
+
+  test('byId returns the stored Deck or null', () async {
+    final deck = await decks.create(
+      name: 'Test',
+      language: GlossLanguage.en,
+      now: now,
+    );
+
+    final stored = await decks.byId(deck.id);
+    expect(stored?.name, 'Test');
+    expect(stored?.language, GlossLanguage.en);
+    expect(await decks.byId(deck.id + 1), isNull);
+  });
+
+  test('saving enabled directions survives a new repository', () async {
+    final deck = await decks.create(
+      name: 'Test',
+      language: GlossLanguage.id,
+      now: now,
+    );
+
+    await decks.saveEnabledDirections(deck.id, {
+      const CardDirection(Face.kanji, Face.gloss),
+    });
+
+    final stored = await DriftDeckRepository(db).all(now);
+    expect(stored.single.deck.enabledDirections, {
+      const CardDirection(Face.kanji, Face.gloss),
+    });
+  });
+}

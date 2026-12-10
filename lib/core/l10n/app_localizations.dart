@@ -101,11 +101,137 @@ abstract class AppLocalizations {
   /// **'Seikai'**
   String get appTitle;
 
-  /// No description provided for @deckTitle.
+  /// No description provided for @decksTitle.
   ///
   /// In id, this message translates to:
-  /// **'Dek saya'**
-  String get deckTitle;
+  /// **'Dek'**
+  String get decksTitle;
+
+  /// No description provided for @noDecks.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada dek. Buat satu untuk mulai.'**
+  String get noDecks;
+
+  /// No description provided for @createDeck.
+  ///
+  /// In id, this message translates to:
+  /// **'Buat dek'**
+  String get createDeck;
+
+  /// No description provided for @deckName.
+  ///
+  /// In id, this message translates to:
+  /// **'Nama dek'**
+  String get deckName;
+
+  /// No description provided for @glossLanguage.
+  ///
+  /// In id, this message translates to:
+  /// **'Bahasa arti'**
+  String get glossLanguage;
+
+  /// No description provided for @languageIndonesian.
+  ///
+  /// In id, this message translates to:
+  /// **'Bahasa Indonesia'**
+  String get languageIndonesian;
+
+  /// No description provided for @languageEnglish.
+  ///
+  /// In id, this message translates to:
+  /// **'Inggris'**
+  String get languageEnglish;
+
+  /// No description provided for @deckLanguageLocked.
+  ///
+  /// In id, this message translates to:
+  /// **'Bahasa arti tidak dapat diubah. Untuk belajar dalam bahasa lain, buat dek baru.'**
+  String get deckLanguageLocked;
+
+  /// No description provided for @deckDetails.
+  ///
+  /// In id, this message translates to:
+  /// **'{entries} entri · {due} jatuh tempo'**
+  String deckDetails(int entries, int due);
+
+  /// No description provided for @deckSettings.
+  ///
+  /// In id, this message translates to:
+  /// **'Pengaturan dek'**
+  String get deckSettings;
+
+  /// No description provided for @enabledDirections.
+  ///
+  /// In id, this message translates to:
+  /// **'Arah yang aktif'**
+  String get enabledDirections;
+
+  /// No description provided for @dailyLimits.
+  ///
+  /// In id, this message translates to:
+  /// **'Batas harian'**
+  String get dailyLimits;
+
+  /// No description provided for @newEntriesPerDay.
+  ///
+  /// In id, this message translates to:
+  /// **'Entri baru per hari'**
+  String get newEntriesPerDay;
+
+  /// No description provided for @reviewsPerDay.
+  ///
+  /// In id, this message translates to:
+  /// **'Ulasan per hari'**
+  String get reviewsPerDay;
+
+  /// No description provided for @roundSize.
+  ///
+  /// In id, this message translates to:
+  /// **'Ukuran ronde'**
+  String get roundSize;
+
+  /// No description provided for @dayBoundary.
+  ///
+  /// In id, this message translates to:
+  /// **'Hari dimulai pukul'**
+  String get dayBoundary;
+
+  /// No description provided for @reminders.
+  ///
+  /// In id, this message translates to:
+  /// **'Pengingat harian'**
+  String get reminders;
+
+  /// No description provided for @reminderTime.
+  ///
+  /// In id, this message translates to:
+  /// **'Waktu pengingat'**
+  String get reminderTime;
+
+  /// No description provided for @deckSaveError.
+  ///
+  /// In id, this message translates to:
+  /// **'Dek gagal disimpan.'**
+  String get deckSaveError;
+
+  /// No description provided for @settingsSaveError.
+  ///
+  /// In id, this message translates to:
+  /// **'Pengaturan gagal disimpan.'**
+  String get settingsSaveError;
+
+  /// No description provided for @invalidSettings.
+  ///
+  /// In id, this message translates to:
+  /// **'Masukkan angka lebih dari nol.'**
+  String get invalidSettings;
+
+  /// No description provided for @selectDirection.
+  ///
+  /// In id, this message translates to:
+  /// **'Biarkan setidaknya satu arah aktif.'**
+  String get selectDirection;
 
   /// No description provided for @answerPrompt.
   ///

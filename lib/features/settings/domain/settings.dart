@@ -1,11 +1,39 @@
 abstract final class SettingsKeys {
   static const roundSize = 'round_size';
   static const dayBoundary = 'day_boundary';
-  static const dailyNewNotes = 'daily_new_notes';
+  static const dailyNewEntries = 'daily_new_notes';
   static const dailyReviews = 'daily_reviews';
   static const leechThreshold = 'leech_threshold';
   static const unlockStability = 'unlock_stability';
   static const theme = 'theme';
   static const questionFont = 'question_font';
+  static const reminderEnabled = 'reminder_enabled';
   static const reminderTime = 'reminder_time';
+}
+
+/// The review settings shared by every Deck.
+class AppSettings {
+  const AppSettings({
+    this.roundSize = 7,
+    this.dayBoundaryHour = 4,
+    this.dailyNewEntries = 20,
+    this.dailyReviews = 200,
+    this.reminderEnabled = false,
+    this.reminderTime = '08:00',
+  });
+
+  final int roundSize;
+  final int dayBoundaryHour;
+  final int dailyNewEntries;
+  final int dailyReviews;
+  final bool reminderEnabled;
+
+  /// `HH:mm`, 24-hour local time.
+  final String reminderTime;
+}
+
+abstract interface class SettingsRepository {
+  Future<AppSettings> load();
+
+  Future<void> save(AppSettings settings);
 }
