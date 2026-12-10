@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../../../core/database/database.dart';
@@ -26,22 +28,44 @@ class DriftEntryRepository implements EntryRepository {
   }
 
   @override
+  Future<Entry?> findByWord(int deckId, String kanji, String reading) async {
+    final row =
+        await (db.select(db.entries)..where(
+              (entry) =>
+                  entry.deckId.equals(deckId) &
+                  entry.kanji.equals(kanji) &
+                  entry.reading.equals(reading),
+            ))
+            .getSingleOrNull();
+    if (row == null) return null;
+
+    return _toEntry(row, await _languageFor(deckId));
+  }
+
+  @override
   Future<Entry> add(
     int deckId,
     Entry entry,
     List<CardDirection> directions,
-    DateTime now,
-  ) {
+    DateTime now, {
+    List<String> manualDecoys = const [],
+  }) {
     return db.transaction(() async {
       final id = await db
           .into(db.entries)
           .insert(
             EntriesCompanion.insert(
               deckId: Value(deckId),
-              writing: writingTypeFor(entry.kanji).name,
+              writing: entry.writingType.name,
               kanji: entry.kanji,
+              kanjiEnabled: Value(entry.kanjiEnabled),
               reading: entry.reading,
               gloss: entry.gloss,
+              pos: Value(
+                entry.partOfSpeech.isEmpty
+                    ? null
+                    : entry.partOfSpeech.join(','),
+              ),
               createdAt: now,
             ),
           );
@@ -59,8 +83,55 @@ class DriftEntryRepository implements EntryRepository {
             );
       }
 
+      final decoys = _cleanDecoys(manualDecoys, entry.gloss);
+      if (decoys.isNotEmpty) {
+        await db
+            .into(db.decoyPools)
+            .insert(
+              DecoyPoolsCompanion.insert(
+                entryId: id,
+                face: Face.gloss.name,
+                lang: Value(entry.glossLanguage.name),
+                items: jsonEncode(decoys),
+                status: Value(decoys.length == 3 ? 'ready' : 'pending'),
+                source: const Value('manual'),
+                updatedAt: now,
+              ),
+            );
+      }
+
+      final answerFaces = {
+        for (final direction in directions) direction.answer,
+      };
+      final pending = [
+        for (final face in answerFaces)
+          if (face != Face.gloss || decoys.length < 3) face,
+      ];
+      if (pending.isNotEmpty) {
+        await db
+            .into(db.generationJobs)
+            .insert(
+              GenerationJobsCompanion.insert(
+                entryId: id,
+                faces: pending.map((face) => face.name).join(','),
+              ),
+            );
+      }
+
       return entry.withId(id);
     });
+  }
+
+  List<String> _cleanDecoys(List<String> decoys, String gloss) {
+    final seen = <String>{gloss.trim()};
+    final cleaned = <String>[];
+    for (final raw in decoys) {
+      final decoy = raw.trim();
+      if (decoy.isEmpty || !seen.add(decoy)) continue;
+      cleaned.add(decoy);
+      if (cleaned.length == 3) break;
+    }
+    return cleaned;
   }
 
   @override
@@ -111,5 +182,12 @@ class DriftEntryRepository implements EntryRepository {
     reading: row.reading,
     gloss: row.gloss,
     glossLanguage: language,
+    writingType:
+        WritingType.values.asNameMap()[row.writing] ?? WritingType.kanji,
+    kanjiEnabled: row.kanjiEnabled,
+    partOfSpeech: switch (row.pos) {
+      null || '' => const [],
+      final tags => tags.split(','),
+    },
   );
 }

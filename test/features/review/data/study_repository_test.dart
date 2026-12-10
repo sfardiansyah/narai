@@ -95,7 +95,7 @@ void main() {
         materialiseCards(entry),
         now,
       );
-      final poolId = await db
+      await db
           .into(db.decoyPools)
           .insert(
             DecoyPoolsCompanion.insert(

@@ -119,7 +119,33 @@ class AppLocalizationsId extends AppLocalizations {
   String get reading => 'Bacaan';
 
   @override
+  String get writingType => 'Jenis tulisan';
+
+  @override
+  String get writingTypeKanji => 'Kanji';
+
+  @override
+  String get writingTypeKana => 'Biasanya kana';
+
+  @override
+  String get writingTypeKatakana => 'Katakana';
+
+  @override
+  String get kanjiDirections => 'Pelajari juga arah kanji';
+
+  @override
+  String get partOfSpeech => 'Kelas kata';
+
+  @override
   String get gloss => 'Arti';
+
+  @override
+  String get meaningDecoys => 'Pengecoh arti (opsional)';
+
+  @override
+  String meaningDecoy(int number) {
+    return 'Pengecoh $number';
+  }
 
   @override
   String get save => 'Simpan';

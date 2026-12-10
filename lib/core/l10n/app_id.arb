@@ -58,7 +58,22 @@
   "addEntry": "Tambah entri",
   "japaneseSpelling": "Tulisan Jepang",
   "reading": "Bacaan",
+  "writingType": "Jenis tulisan",
+  "writingTypeKanji": "Kanji",
+  "writingTypeKana": "Biasanya kana",
+  "writingTypeKatakana": "Katakana",
+  "kanjiDirections": "Pelajari juga arah kanji",
+  "partOfSpeech": "Kelas kata",
   "gloss": "Arti",
+  "meaningDecoys": "Pengecoh arti (opsional)",
+  "meaningDecoy": "Pengecoh {number}",
+  "@meaningDecoy": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "save": "Simpan",
   "saveError": "Entri gagal disimpan.",
   "duplicateEntry": "Kata ini sudah ada di dek.",

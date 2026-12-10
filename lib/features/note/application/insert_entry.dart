@@ -30,6 +30,10 @@ class InsertEntry {
     required String reading,
     required String gloss,
     required DateTime now,
+    WritingType? writingType,
+    bool kanjiEnabled = false,
+    List<String> partOfSpeech = const [],
+    List<String> manualDecoys = const [],
   }) async {
     final spelling = kanji.trim();
     final kana = reading.trim();
@@ -43,7 +47,7 @@ class InsertEntry {
     if (kana.isEmpty) {
       throw ArgumentError.value(reading, 'reading', 'must not be blank');
     }
-    if (await entries.findByKanji(deck.id, spelling) != null) {
+    if (await entries.findByWord(deck.id, spelling, kana) != null) {
       return const DuplicateEntry();
     }
     // shortcut: the duplicate check is read-then-write; the app has one local
@@ -55,11 +59,20 @@ class InsertEntry {
       reading: kana,
       gloss: meaning,
       glossLanguage: deck.language,
+      writingType: writingType ?? writingTypeFor(spelling),
+      kanjiEnabled: kanjiEnabled,
+      partOfSpeech: partOfSpeech,
     );
     final directions = materialiseCards(entry)
         .where(deck.isEnabled)
         .toList(growable: false);
-    final saved = await entries.add(deck.id, entry, directions, now);
+    final saved = await entries.add(
+      deck.id,
+      entry,
+      directions,
+      now,
+      manualDecoys: manualDecoys,
+    );
     return EntryInserted(saved);
   }
 }

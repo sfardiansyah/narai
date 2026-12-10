@@ -299,11 +299,59 @@ abstract class AppLocalizations {
   /// **'Bacaan'**
   String get reading;
 
+  /// No description provided for @writingType.
+  ///
+  /// In id, this message translates to:
+  /// **'Jenis tulisan'**
+  String get writingType;
+
+  /// No description provided for @writingTypeKanji.
+  ///
+  /// In id, this message translates to:
+  /// **'Kanji'**
+  String get writingTypeKanji;
+
+  /// No description provided for @writingTypeKana.
+  ///
+  /// In id, this message translates to:
+  /// **'Biasanya kana'**
+  String get writingTypeKana;
+
+  /// No description provided for @writingTypeKatakana.
+  ///
+  /// In id, this message translates to:
+  /// **'Katakana'**
+  String get writingTypeKatakana;
+
+  /// No description provided for @kanjiDirections.
+  ///
+  /// In id, this message translates to:
+  /// **'Pelajari juga arah kanji'**
+  String get kanjiDirections;
+
+  /// No description provided for @partOfSpeech.
+  ///
+  /// In id, this message translates to:
+  /// **'Kelas kata'**
+  String get partOfSpeech;
+
   /// No description provided for @gloss.
   ///
   /// In id, this message translates to:
   /// **'Arti'**
   String get gloss;
+
+  /// No description provided for @meaningDecoys.
+  ///
+  /// In id, this message translates to:
+  /// **'Pengecoh arti (opsional)'**
+  String get meaningDecoys;
+
+  /// No description provided for @meaningDecoy.
+  ///
+  /// In id, this message translates to:
+  /// **'Pengecoh {number}'**
+  String meaningDecoy(int number);
 
   /// No description provided for @save.
   ///

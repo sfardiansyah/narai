@@ -12,14 +12,19 @@ class EntryWithCards {
 abstract interface class EntryRepository {
   Future<Entry?> findByKanji(int deckId, String kanji);
 
-  /// Persists [entry] in [deckId] with its Cards, due immediately, and returns
-  /// the stored Entry with its id.
+  /// The Entry with this spelling and Reading in [deckId], the duplicate key.
+  Future<Entry?> findByWord(int deckId, String kanji, String reading);
+
+  /// Persists [entry] in [deckId] with its Cards, due immediately, stores the
+  /// manual meaning Decoys, enqueues generation, and returns the stored Entry
+  /// with its id.
   Future<Entry> add(
     int deckId,
     Entry entry,
     List<CardDirection> directions,
-    DateTime now,
-  );
+    DateTime now, {
+    List<String> manualDecoys = const [],
+  });
 
   Future<List<EntryWithCards>> all(int deckId);
 }

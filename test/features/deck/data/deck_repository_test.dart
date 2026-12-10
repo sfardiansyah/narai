@@ -7,7 +7,6 @@ import 'package:seikai/features/note/data/entry_repository.dart';
 import 'package:seikai/features/note/domain/card.dart';
 import 'package:seikai/features/note/domain/entry.dart';
 import 'package:seikai/features/note/domain/face.dart';
-import 'package:seikai/features/deck/domain/gloss_language.dart';
 
 void main() {
   late AppDatabase db;

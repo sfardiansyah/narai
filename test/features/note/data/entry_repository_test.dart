@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:seikai/features/note/domain/card.dart';
@@ -61,6 +63,105 @@ void main() {
       expect(row.deckId, deckId);
     },
   );
+
+  test(
+    'add stores the writing type, part of speech and kanji switch',
+    () async {
+      const entry = Entry(
+        id: 0,
+        kanji: '沢山',
+        reading: 'たくさん',
+        gloss: 'banyak',
+        glossLanguage: GlossLanguage.id,
+        writingType: WritingType.kana,
+        kanjiEnabled: true,
+        partOfSpeech: ['n', 'adj-na'],
+      );
+
+      await entries.add(deckId, entry, materialiseCards(entry), now);
+
+      final stored = (await entries.all(deckId)).single.entry;
+      expect(stored.writingType, WritingType.kana);
+      expect(stored.kanjiEnabled, isTrue);
+      expect(stored.partOfSpeech, ['n', 'adj-na']);
+    },
+  );
+
+  test('three manual decoys make a ready Gloss pool', () async {
+    const entry = Entry(
+      id: 0,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+    );
+
+    final saved = await entries.add(
+      deckId,
+      entry,
+      materialiseCards(entry),
+      now,
+      manualDecoys: const ['anjing', 'burung', 'ikan'],
+    );
+
+    final pool = await (db.select(
+      db.decoyPools,
+    )..where((pool) => pool.entryId.equals(saved.id))).getSingle();
+    expect(pool.face, Face.gloss.name);
+    expect(pool.lang, GlossLanguage.id.name);
+    expect(pool.status, 'ready');
+    expect(pool.source, 'manual');
+    expect(jsonDecode(pool.items), ['anjing', 'burung', 'ikan']);
+
+    final job = await (db.select(
+      db.generationJobs,
+    )..where((job) => job.entryId.equals(saved.id))).getSingle();
+    expect(job.status, 'pending');
+    expect(job.faces.split(','), containsAll(['kanji', 'reading']));
+    expect(job.faces.split(','), isNot(contains('gloss')));
+  });
+
+  test('fewer than three manual decoys leave the Gloss pool pending', () async {
+    const entry = Entry(
+      id: 0,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+    );
+
+    final saved = await entries.add(
+      deckId,
+      entry,
+      materialiseCards(entry),
+      now,
+      manualDecoys: const ['anjing', 'anjing', 'kucing'],
+    );
+
+    final pool = await (db.select(
+      db.decoyPools,
+    )..where((pool) => pool.entryId.equals(saved.id))).getSingle();
+    expect(pool.status, 'pending');
+    expect(jsonDecode(pool.items), ['anjing']);
+    final job = await (db.select(
+      db.generationJobs,
+    )..where((job) => job.entryId.equals(saved.id))).getSingle();
+    expect(job.faces.split(','), contains('gloss'));
+  });
+
+  test('findByWord compares the spelling and the Reading', () async {
+    const entry = Entry(
+      id: 0,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+    );
+    await entries.add(deckId, entry, materialiseCards(entry), now);
+
+    expect((await entries.findByWord(deckId, '猫', 'ねこ'))?.gloss, 'kucing');
+    expect(await entries.findByWord(deckId, '猫', 'ねこちゃん'), isNull);
+  });
 
   test(
     'findByKanji finds the stored spelling in its Deck and ignores others',

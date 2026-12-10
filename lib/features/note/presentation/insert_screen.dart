@@ -8,15 +8,20 @@ import '../../../core/l10n/app_localizations.dart';
 import '../../deck/domain/deck.dart';
 import '../../dictionary/domain/dictionary.dart';
 import '../application/insert_entry.dart';
+import '../domain/entry.dart';
 import 'providers.dart';
 
 const _kanjiField = Key('entry.kanji');
 const _readingField = Key('entry.reading');
 const _glossField = Key('entry.gloss');
+const _writingTypeField = Key('entry.writingType');
+const _kanjiEnabledField = Key('entry.kanjiEnabled');
 const _saveButton = Key('entry.save');
 
-/// Looks words up in the bundled dictionary while the user types, then turns
-/// the form into an Entry with its six (or two) Cards.
+Key decoyField(int index) => Key('entry.decoy${index + 1}');
+
+/// Looks words up in the downloaded Dictionary Pack while the user types, then
+/// turns the form into an Entry with its Cards.
 class InsertScreen extends ConsumerStatefulWidget {
   const InsertScreen({super.key, required this.deck});
 
@@ -30,6 +35,7 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
   final _kanji = TextEditingController();
   final _reading = TextEditingController();
   final _gloss = TextEditingController();
+  final _decoys = List.generate(3, (_) => TextEditingController());
   Timer? _debounce;
   int _request = 0;
   List<DictionaryWord>? _matches;
@@ -37,6 +43,10 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
   bool _notReady = false;
   bool _readingEdited = false;
   bool _saving = false;
+  WritingType _writingType = WritingType.kana;
+  bool _kanjiEnabled = false;
+  List<String> _partOfSpeech = const [];
+  String? _hint;
 
   @override
   void dispose() {
@@ -44,15 +54,28 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
     _kanji.dispose();
     _reading.dispose();
     _gloss.dispose();
+    for (final decoy in _decoys) {
+      decoy.dispose();
+    }
     super.dispose();
   }
 
+  bool get _hasKanji => containsKanji(_kanji.text);
+
   void _onKanjiChanged(String text) {
     _debounce?.cancel();
+    if (_kanji.value.composing.isValid) {
+      _request++;
+      return;
+    }
     final request = ++_request;
     final query = text.trim();
     setState(() {
       _readingEdited = false;
+      _partOfSpeech = const [];
+      _writingType = writingTypeFor(query);
+      _kanjiEnabled = false;
+      _hint = null;
       if (query.isEmpty) {
         _matches = null;
         _failed = false;
@@ -63,15 +86,31 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
     });
     if (query.isEmpty) return;
     _debounce = Timer(
-      const Duration(milliseconds: 250),
+      const Duration(milliseconds: 200),
       () => _lookup(query, request),
     );
   }
 
   Future<void> _lookup(String query, int request) async {
     try {
-      final matches = await ref.read(readingSourceProvider).search(query);
+      final found = await ref.read(readingSourceProvider).search(query);
       if (!mounted || request != _request) return;
+      final matches =
+          ([...found]..sort((a, b) {
+                int rank(DictionaryWord word) => word.headword == query
+                    ? 0
+                    : word.reading == query
+                    ? 1
+                    : 2;
+                final byRank = rank(a).compareTo(rank(b));
+                if (byRank != 0) return byRank;
+                if (a.common != b.common) return a.common ? -1 : 1;
+                final byLevel = (b.jlptLevel ?? 0).compareTo(a.jlptLevel ?? 0);
+                if (byLevel != 0) return byLevel;
+                return a.headword.compareTo(b.headword);
+              }))
+              .take(10)
+              .toList(growable: false);
       final exact = matches.where((word) => word.headword == query).firstOrNull;
       final typedReading = matches
           .where((word) => word.reading == query)
@@ -81,8 +120,10 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
         _matches = matches;
         _failed = false;
         _notReady = false;
-        if (!_readingEdited) {
-          _reading.text = word?.reading ?? '';
+        if (!_readingEdited && word != null) {
+          _reading.text = word.reading;
+          _partOfSpeech = word.partOfSpeech;
+          _writingType = _typeFor(word);
         }
       });
     } on DictionaryNotReady {
@@ -102,6 +143,10 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
     }
   }
 
+  /// The dictionary's `uk` tag wins over the spelling's script.
+  WritingType _typeFor(DictionaryWord word) =>
+      word.uk ? WritingType.kana : writingTypeFor(word.headword);
+
   void _select(DictionaryWord word) {
     _debounce?.cancel();
     _request++;
@@ -109,6 +154,10 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
       _kanji.text = word.headword;
       _reading.text = word.reading;
       _readingEdited = false;
+      _partOfSpeech = word.partOfSpeech;
+      _writingType = _typeFor(word);
+      _kanjiEnabled = false;
+      _hint = word.definition.isEmpty ? null : word.definition;
       _matches = null;
       _failed = false;
     });
@@ -133,6 +182,13 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
         reading: _reading.text,
         gloss: gloss,
         now: DateTime.now(),
+        writingType: _writingType,
+        kanjiEnabled: _kanjiEnabled,
+        partOfSpeech: _partOfSpeech,
+        manualDecoys: [
+          for (final decoy in _decoys)
+            if (decoy.text.trim().isNotEmpty) decoy.text.trim(),
+        ],
       );
       if (!mounted) return;
       setState(() => _saving = false);
@@ -188,6 +244,18 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
                 border: const OutlineInputBorder(),
               ),
             ),
+            if (_notReady)
+              Text(l10n.dictionaryNotReady)
+            else if (_failed)
+              Text(
+                l10n.lookupError,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              )
+            else if (_matches case final matches? when matches.isEmpty)
+              Text(l10n.dictionaryNoMatch)
+            else if (_matches case final matches?)
+              for (final word in matches)
+                _Suggestion(word: word, onTap: () => _select(word)),
             const SizedBox(height: 16),
             TextField(
               key: _readingField,
@@ -202,32 +270,78 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
               ),
             ),
             const SizedBox(height: 16),
+            InputDecorator(
+              decoration: InputDecoration(
+                labelText: l10n.writingType,
+                border: const OutlineInputBorder(),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<WritingType>(
+                  key: _writingTypeField,
+                  value: _writingType,
+                  isExpanded: true,
+                  items: [
+                    for (final type in WritingType.values)
+                      DropdownMenuItem(
+                        value: type,
+                        child: Text(_writingTypeLabel(type, l10n)),
+                      ),
+                  ],
+                  onChanged: (type) {
+                    if (type != null) setState(() => _writingType = type);
+                  },
+                ),
+              ),
+            ),
+            if (_writingType != WritingType.kanji && _hasKanji)
+              SwitchListTile.adaptive(
+                key: _kanjiEnabledField,
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.kanjiDirections),
+                value: _kanjiEnabled,
+                onChanged: (enabled) => setState(() => _kanjiEnabled = enabled),
+              ),
+            if (_partOfSpeech.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Text(
+                  '${l10n.partOfSpeech}: '
+                  '${_partOfSpeechLabel(_partOfSpeech, l10n)}',
+                ),
+              ),
             TextField(
               key: _glossField,
               controller: _gloss,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: l10n.gloss,
-                helperText: switch (widget.deck.language) {
-                  GlossLanguage.id => l10n.languageIndonesian,
-                  GlossLanguage.en => l10n.languageEnglish,
-                },
+                helperText:
+                    _hint ??
+                    switch (widget.deck.language) {
+                      GlossLanguage.id => l10n.languageIndonesian,
+                      GlossLanguage.en => l10n.languageEnglish,
+                    },
                 border: const OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 16),
-            if (_notReady)
-              Text(l10n.dictionaryNotReady)
-            else if (_failed)
-              Text(
-                l10n.lookupError,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              )
-            else if (_matches case final matches? when matches.isEmpty)
-              Text(l10n.dictionaryNoMatch)
-            else if (_matches case final matches?)
-              for (final word in matches)
-                _Suggestion(word: word, onTap: () => _select(word)),
+            const SizedBox(height: 24),
+            Text(
+              l10n.meaningDecoys,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            for (var index = 0; index < _decoys.length; index++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: TextField(
+                  key: decoyField(index),
+                  controller: _decoys[index],
+                  decoration: InputDecoration(
+                    labelText: l10n.meaningDecoy(index + 1),
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -247,7 +361,7 @@ class _Suggestion extends StatelessWidget {
     final theme = Theme.of(context);
     final details = [
       if (word.headword != word.reading) word.reading,
-      _partOfSpeech(word.partOfSpeech, l10n),
+      _partOfSpeechLabel(word.partOfSpeech, l10n),
       if (word.jlptLevel case final level?) l10n.jlptLevel(level),
     ].join(' · ');
 
@@ -269,7 +383,7 @@ class _Suggestion extends StatelessWidget {
 }
 
 /// Groups JMdict tags into the vocabulary categories a learner recognises.
-String _partOfSpeech(List<String> tags, AppLocalizations l10n) {
+String _partOfSpeechLabel(List<String> tags, AppLocalizations l10n) {
   final labels = <String>{};
   for (final tag in tags) {
     if (tag == 'n' || tag.startsWith('n-') || tag == 'pn') {
@@ -296,3 +410,10 @@ String _partOfSpeech(List<String> tags, AppLocalizations l10n) {
   }
   return labels.isEmpty ? l10n.posOther : labels.join(', ');
 }
+
+String _writingTypeLabel(WritingType type, AppLocalizations l10n) =>
+    switch (type) {
+      WritingType.kanji => l10n.writingTypeKanji,
+      WritingType.kana => l10n.writingTypeKana,
+      WritingType.katakana => l10n.writingTypeKatakana,
+    };

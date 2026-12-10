@@ -119,7 +119,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reading => 'Reading';
 
   @override
+  String get writingType => 'Writing type';
+
+  @override
+  String get writingTypeKanji => 'Kanji';
+
+  @override
+  String get writingTypeKana => 'Usually kana';
+
+  @override
+  String get writingTypeKatakana => 'Katakana';
+
+  @override
+  String get kanjiDirections => 'Also study kanji directions';
+
+  @override
+  String get partOfSpeech => 'Part of speech';
+
+  @override
   String get gloss => 'Meaning';
+
+  @override
+  String get meaningDecoys => 'Meaning decoys (optional)';
+
+  @override
+  String meaningDecoy(int number) {
+    return 'Decoy $number';
+  }
 
   @override
   String get save => 'Save';

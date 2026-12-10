@@ -10,6 +10,9 @@ class Entry {
     required this.reading,
     required this.gloss,
     required this.glossLanguage,
+    this.writingType = WritingType.kanji,
+    this.kanjiEnabled = false,
+    this.partOfSpeech = const [],
   });
 
   final int id;
@@ -19,6 +22,14 @@ class Entry {
 
   /// Read through from the Entry's Deck; Entries never store a language.
   final GlossLanguage glossLanguage;
+
+  final WritingType writingType;
+
+  /// Whether a usually-kana Entry also studies its kanji spelling.
+  final bool kanjiEnabled;
+
+  /// JMdict part-of-speech tags when the word came from the dictionary.
+  final List<String> partOfSpeech;
 
   /// A word the dictionary or the user left without kana, or a kana-only word
   /// whose spelling is already its Reading, has no separate Reading Face.
@@ -31,6 +42,9 @@ class Entry {
     reading: reading,
     gloss: gloss,
     glossLanguage: glossLanguage,
+    writingType: writingType,
+    kanjiEnabled: kanjiEnabled,
+    partOfSpeech: partOfSpeech,
   );
 
   String valueFor(Face face) => switch (face) {
@@ -42,13 +56,16 @@ class Entry {
 
 /// How a spelling is written, guessed from its script so a hand-typed word
 /// still records something sensible before the Dictionary Pack arrives.
+/// [kana] is also the type the dictionary marks as usually kana.
 enum WritingType { kanji, kana, katakana }
 
 final _kanjiScript = RegExp(r'[\u3400-\u9fff]');
 final _katakanaScript = RegExp(r'[\u30a0-\u30ff]');
 
 WritingType writingTypeFor(String spelling) {
-  if (_kanjiScript.hasMatch(spelling)) return WritingType.kanji;
+  if (containsKanji(spelling)) return WritingType.kanji;
   if (_katakanaScript.hasMatch(spelling)) return WritingType.katakana;
   return WritingType.kana;
 }
+
+bool containsKanji(String spelling) => _kanjiScript.hasMatch(spelling);

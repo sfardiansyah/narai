@@ -19,8 +19,6 @@ import 'package:seikai/core/di/providers.dart';
 
 import '../../../support/seed.dart';
 
-import 'package:seikai/features/deck/domain/gloss_language.dart';
-
 void main() {
   late AppDatabase db;
 

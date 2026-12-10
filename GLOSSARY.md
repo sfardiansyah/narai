@@ -15,7 +15,7 @@ A set of Entries the user studies together, with one Gloss Language.
 _Avoid_: Collection, folder, list
 
 **Card**:
-One review direction over an Entry, pairing a prompt Face with an answer Face. An Entry with a Reading has six Cards; one without a Reading has two.
+One review direction over an Entry, pairing a prompt Face with an answer Face. A kanji Entry with a Reading has six Cards; a usually-kana or katakana Entry has two unless its kanji directions are enabled; an Entry without a separate Reading has two.
 _Avoid_: Question, item, note
 
 **Card Direction**:
@@ -91,7 +91,7 @@ A candidate word in the Dictionary Pack: its spelling, Reading, part of speech, 
 _Avoid_: JMdict entry, lookup result
 
 **Writing Type**:
-How an Entry's spelling is written: kanji, kana, or katakana. Guessed from the script for a hand-typed word and editable once the Insert flow exposes it.
+How an Entry's spelling is normally written: kanji, usually kana, or katakana. The Dictionary Pack marks usually-kana words; a hand-typed word is guessed from its script. Usually-kana words get two Cards unless the user enables kanji directions.
 _Avoid_: Script, character type
 
 **Dictionary Pack**:

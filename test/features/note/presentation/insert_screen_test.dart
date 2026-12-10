@@ -12,11 +12,10 @@ import 'package:seikai/core/di/providers.dart';
 
 import '../../../support/fake_entry_repository.dart';
 
-import 'package:seikai/features/deck/domain/gloss_language.dart';
-
 const _kanjiField = Key('entry.kanji');
 const _readingField = Key('entry.reading');
 const _glossField = Key('entry.gloss');
+const _kanjiEnabledField = Key('entry.kanjiEnabled');
 const _saveButton = Key('entry.save');
 
 void main() {
@@ -278,6 +277,128 @@ void main() {
     expect(textOf(tester, _readingField), 'ねこ');
   });
 
+  testWidgets('lookup waits 200 ms after typing stops', (tester) async {
+    final source = CountingReadingSource();
+    await tester.pumpWidget(app(source: source));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(_kanjiField), '猫');
+    await tester.pump(const Duration(milliseconds: 199));
+    expect(source.calls, 0);
+
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(source.calls, 1);
+  });
+
+  testWidgets('a composing IME does not trigger a lookup', (tester) async {
+    final source = CountingReadingSource();
+    await tester.pumpWidget(app(source: source));
+    await tester.pumpAndSettle();
+
+    await tester.showKeyboard(find.byKey(_kanjiField));
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'ねこ',
+        selection: TextSelection.collapsed(offset: 2),
+        composing: TextRange(start: 0, end: 2),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(source.calls, 0);
+
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '猫',
+        selection: TextSelection.collapsed(offset: 1),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(source.calls, 1);
+  });
+
+  testWidgets(
+    'picking a candidate fills POS, writing type and the gloss hint',
+    (tester) async {
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(_kanjiField), 'た');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('沢山'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Kelas kata: kata benda, kata sifat'), findsOneWidget);
+      expect(find.text('Biasanya kana'), findsOneWidget);
+      expect(find.text('a lot'), findsOneWidget);
+    },
+  );
+
+  testWidgets('a usually-kana word saves two Cards and can add kanji', (
+    tester,
+  ) async {
+    final entries = FakeEntryRepository();
+    await tester.pumpWidget(app(entries: entries));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(_kanjiField), 'た');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('沢山'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(_glossField), 'banyak');
+    await tester.tap(find.byKey(_kanjiEnabledField));
+    await tester.pump();
+    await tester.tap(find.byKey(_saveButton));
+    await tester.pumpAndSettle();
+
+    final saved = entries.entries.single;
+    expect(entries.cardsFor(saved.id), hasLength(6));
+  });
+
+  testWidgets('manual meaning decoys are saved with the Entry', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final entries = FakeEntryRepository();
+    await tester.pumpWidget(app(entries: entries));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(_kanjiField), '猫');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(_glossField), 'kucing');
+    for (var index = 0; index < 3; index++) {
+      await tester.enterText(find.byKey(decoyField(index)), 'pengecoh $index');
+    }
+    await tester.tap(find.byKey(_saveButton));
+    await tester.pumpAndSettle();
+
+    expect(entries.decoys[entries.entries.single.id], [
+      'pengecoh 0',
+      'pengecoh 1',
+      'pengecoh 2',
+    ]);
+  });
+
+  testWidgets('at most ten candidates are shown and exact matches come first', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(app(source: ManyReadingSource()));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(_kanjiField), '猫');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    final suggestions = tester
+        .widgetList<ListTile>(find.byType(ListTile))
+        .toList();
+    expect(suggestions, hasLength(10));
+    expect((suggestions.first.title! as Text).data, '猫');
+  });
+
   testWidgets('a duplicate word shows a message and is not saved', (
     tester,
   ) async {
@@ -330,11 +451,22 @@ class FakeReadingSource implements ReadingSource {
     common: true,
   );
 
+  static const _lots = DictionaryWord(
+    headword: '沢山',
+    reading: 'たくさん',
+    partOfSpeech: ['n', 'adj-na'],
+    jlptLevel: 5,
+    common: true,
+    definition: 'a lot',
+    uk: true,
+  );
+
   @override
   Future<List<DictionaryWord>> search(String text) async => switch (text) {
     '猫' => const [_cat],
     'ねこ' => const [_cat],
     '食べる' => const [_eat],
+    'た' => const [_lots],
     _ => const [],
   };
 
@@ -396,6 +528,42 @@ class PendingReadingSource implements ReadingSource {
     }
     return text == '猫' ? const [_cat] : const [];
   }
+
+  @override
+  Future<List<DictionaryWord>> homophones(String reading) async => const [];
+}
+
+class CountingReadingSource implements ReadingSource {
+  int calls = 0;
+
+  @override
+  Future<List<DictionaryWord>> search(String text) async {
+    calls++;
+    return const [];
+  }
+
+  @override
+  Future<List<DictionaryWord>> homophones(String reading) async => const [];
+}
+
+class ManyReadingSource implements ReadingSource {
+  const ManyReadingSource();
+
+  @override
+  Future<List<DictionaryWord>> search(String text) async => [
+    for (var index = 0; index < 11; index++)
+      DictionaryWord(
+        headword: '猫$index',
+        reading: 'ねこ$index',
+        partOfSpeech: const ['n'],
+      ),
+    const DictionaryWord(
+      headword: '猫',
+      reading: 'ねこ',
+      partOfSpeech: ['n'],
+      common: true,
+    ),
+  ];
 
   @override
   Future<List<DictionaryWord>> homophones(String reading) async => const [];

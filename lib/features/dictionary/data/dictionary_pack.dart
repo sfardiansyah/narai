@@ -26,7 +26,8 @@ class SqliteDictionarySource implements ReadingSource {
     'definition, frequency_tags, uk '
     'FROM words WHERE headword = ? OR reading = ? '
     'ORDER BY CASE WHEN headword = ? THEN 0 ELSE 1 END, '
-    'common DESC, jlpt_level DESC, headword',
+    'common DESC, jlpt_level DESC, headword '
+    'LIMIT 10',
     [text, text, text],
   );
 

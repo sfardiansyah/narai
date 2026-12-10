@@ -34,7 +34,22 @@
   "addEntry": "Add entry",
   "japaneseSpelling": "Japanese spelling",
   "reading": "Reading",
+  "writingType": "Writing type",
+  "writingTypeKanji": "Kanji",
+  "writingTypeKana": "Usually kana",
+  "writingTypeKatakana": "Katakana",
+  "kanjiDirections": "Also study kanji directions",
+  "partOfSpeech": "Part of speech",
   "gloss": "Meaning",
+  "meaningDecoys": "Meaning decoys (optional)",
+  "meaningDecoy": "Decoy {number}",
+  "@meaningDecoy": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "save": "Save",
   "saveError": "Could not save the entry.",
   "duplicateEntry": "This word is already in your deck.",

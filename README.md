@@ -13,7 +13,8 @@ been added; reviews are graded from correctness and response time and scheduled
 with FSRS.
 
 Decoy generation is the next product slice, so newly inserted Cards stay out
-of the review queue until they have a Decoy Set.
+of the review queue until they have a Decoy Set; three manual meaning decoys
+make the meaning pool ready immediately.
 
 The v1 direction is settled in the ADRs: Decoys come from local rules and the
 user's own LLM key, with a local Fallback pool so review works offline

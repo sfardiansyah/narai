@@ -22,9 +22,16 @@ class CardDirection {
 }
 
 /// Every direction between distinct Faces: six Cards, or two when the Entry
-/// has no Reading, so no Card asks about a Face that does not exist.
+/// is normally written in kana, so no Card asks about a Face that does not
+/// exist. A usually-kana Entry studies its stored kanji only when asked to.
 List<CardDirection> materialiseCards(Entry entry) {
-  final faces = entry.hasReading ? Face.values : const [Face.kanji, Face.gloss];
+  final faces = !entry.hasReading
+      ? const [Face.kanji, Face.gloss]
+      : switch (entry.writingType) {
+          WritingType.kanji => Face.values,
+          WritingType.kana || WritingType.katakana =>
+            entry.kanjiEnabled ? Face.values : const [Face.reading, Face.gloss],
+        };
   return [
     for (final prompt in faces)
       for (final answer in faces)

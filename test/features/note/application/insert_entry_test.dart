@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:seikai/features/deck/domain/deck.dart';
 import 'package:seikai/features/note/application/insert_entry.dart';
 import 'package:seikai/features/note/domain/card.dart';
+import 'package:seikai/features/note/domain/entry.dart';
 import 'package:seikai/features/note/domain/face.dart';
 
 import '../../../support/fake_entry_repository.dart';
@@ -97,6 +98,86 @@ void main() {
 
     expect(result, isA<DuplicateEntry>());
     expect(entries.entries, hasLength(1));
+  });
+
+  test(
+    'the same spelling with a different Reading is not a duplicate',
+    () async {
+      await insertEntry(
+        deck: deck,
+        kanji: '猫',
+        reading: 'ねこ',
+        gloss: 'kucing',
+        now: now,
+      );
+
+      final result = await insertEntry(
+        deck: deck,
+        kanji: '猫',
+        reading: 'ねこちゃん',
+        gloss: 'kucing',
+        now: now,
+      );
+
+      expect(result, isA<EntryInserted>());
+      expect(entries.entries, hasLength(2));
+    },
+  );
+
+  test(
+    'a usually-kana word gets two Cards until kanji directions are on',
+    () async {
+      final two = await insertEntry(
+        deck: deck,
+        kanji: '沢山',
+        reading: 'たくさん',
+        gloss: 'banyak',
+        now: now,
+        writingType: WritingType.kana,
+      );
+      final six = await insertEntry(
+        deck: deck,
+        kanji: '大丈夫',
+        reading: 'だいじょうぶ',
+        gloss: 'baik-baik saja',
+        now: now,
+        writingType: WritingType.kana,
+        kanjiEnabled: true,
+      );
+
+      expect(entries.cardsFor((two as EntryInserted).entry.id), hasLength(2));
+      expect(entries.cardsFor((six as EntryInserted).entry.id), hasLength(6));
+    },
+  );
+
+  test('part of speech and manual decoys reach the Entry repository', () async {
+    final result = await insertEntry(
+      deck: deck,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      now: now,
+      partOfSpeech: const ['n'],
+      manualDecoys: const ['anjing', 'burung', 'ikan'],
+    );
+
+    final saved = (result as EntryInserted).entry;
+    expect(saved.partOfSpeech, ['n']);
+    expect(entries.decoys[saved.id], ['anjing', 'burung', 'ikan']);
+  });
+
+  test('a hand-typed word records its script-guessed writing type', () async {
+    final result = await insertEntry(
+      deck: deck,
+      kanji: 'コーヒー',
+      reading: 'こーひー',
+      gloss: 'kopi',
+      now: now,
+    );
+
+    final saved = (result as EntryInserted).entry;
+    expect(saved.writingType, WritingType.katakana);
+    expect(entries.cardsFor(saved.id), hasLength(2));
   });
 
   test('the same spelling can be added in another Deck', () async {
