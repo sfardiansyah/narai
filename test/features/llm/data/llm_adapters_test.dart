@@ -108,6 +108,33 @@ void main() {
     },
   );
 
+  test('DeepSeek retries empty content outside JSON mode too', () async {
+    final transport = _FakeTransport([
+      const LlmHttpResponse(
+        200,
+        '{"choices":[{"message":{"content":""}}],"usage":{}}',
+      ),
+      const LlmHttpResponse(
+        200,
+        '{"model":"deepseek-flash",'
+        '"choices":[{"message":{"content":"OK"}}],'
+        '"usage":{"prompt_tokens":5,"completion_tokens":1}}',
+      ),
+    ]);
+
+    final response =
+        await adapterFor(
+          _provider(LlmProviderType.deepseek),
+          'sk-deepseek',
+          transport: transport,
+        ).complete(
+          const LlmRequest(task: LlmTask.verify, prompt: 'Reply with OK.'),
+        );
+
+    expect(transport.calls, 2);
+    expect(response.text, 'OK');
+  });
+
   test('Anthropic uses the Messages API and counts cached input', () async {
     final transport = _FakeTransport([
       const LlmHttpResponse(200, '''

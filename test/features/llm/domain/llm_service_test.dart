@@ -405,7 +405,7 @@ void main() {
 
       expect(response.text, 'OK');
       expect(adapter.requests.single.prompt, 'Reply with OK.');
-      expect(adapter.requests.single.maxTokens, 8);
+      expect(adapter.requests.single.maxTokens, 16);
       expect(repo.recorded, isEmpty);
     },
   );

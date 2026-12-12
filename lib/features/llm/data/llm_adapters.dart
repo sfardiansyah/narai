@@ -165,8 +165,9 @@ class OpenAiCompatibleAdapter extends _Adapter implements LlmClient {
           usage: _usage(json),
         );
       }
-      final retryEmpty =
-          provider.type == LlmProviderType.deepseek && request.json;
+      // DeepSeek intermittently answers with empty content, including the
+      // minimal connection test, so give it one extra try.
+      final retryEmpty = provider.type == LlmProviderType.deepseek;
       if (!retryEmpty || attempt > 0) {
         throw emptyResponse();
       }

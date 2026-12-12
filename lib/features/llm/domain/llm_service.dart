@@ -141,7 +141,7 @@ class LlmService implements LlmClient, LlmConnectionTester {
       const LlmRequest(
         task: LlmTask.verify,
         prompt: 'Reply with OK.',
-        maxTokens: 8,
+        maxTokens: 16,
       ),
     );
   }
