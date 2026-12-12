@@ -47,6 +47,31 @@ class Entry {
     partOfSpeech: partOfSpeech,
   );
 
+  /// Rebuilds an Entry from its persisted columns. The Gloss Language is read
+  /// through from the Entry's Deck; data layers map Drift rows onto this.
+  factory Entry.fromStored({
+    required int id,
+    required String kanji,
+    required String reading,
+    required String gloss,
+    required GlossLanguage glossLanguage,
+    required String writing,
+    bool kanjiEnabled = false,
+    String? pos,
+  }) => Entry(
+    id: id,
+    kanji: kanji,
+    reading: reading,
+    gloss: gloss,
+    glossLanguage: glossLanguage,
+    writingType: WritingType.values.asNameMap()[writing] ?? WritingType.kanji,
+    kanjiEnabled: kanjiEnabled,
+    partOfSpeech: switch (pos) {
+      null || '' => const [],
+      final tags => tags.split(','),
+    },
+  );
+
   String valueFor(Face face) => switch (face) {
     Face.kanji => kanji,
     Face.reading => reading,

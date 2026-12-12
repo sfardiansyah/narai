@@ -17,12 +17,22 @@ final class DuplicateEntry extends InsertResult {
   const DuplicateEntry();
 }
 
+/// Called after an Entry and its Cards are stored, so Fallback Decoy Pools can
+/// be attempted without making a save fail.
+typedef EntrySaved = Future<void> Function(
+  Entry entry,
+  int deckId,
+  List<CardDirection> directions,
+  DateTime now,
+);
+
 /// Turns user input into an Entry and its Cards. A word missing from the
 /// dictionary is normal input, not an error.
 class InsertEntry {
-  const InsertEntry(this.entries);
+  const InsertEntry(this.entries, {this.onSaved});
 
   final EntryRepository entries;
+  final EntrySaved? onSaved;
 
   Future<InsertResult> call({
     required Deck deck,
@@ -73,6 +83,12 @@ class InsertEntry {
       now,
       manualDecoys: manualDecoys,
     );
+    try {
+      await onSaved?.call(saved, deck.id, directions, now);
+    } catch (_) {
+      // Fallback pools are best-effort; the Entry and its Cards are already
+      // saved, so a pool failure must not turn the save into an error.
+    }
     return EntryInserted(saved);
   }
 }

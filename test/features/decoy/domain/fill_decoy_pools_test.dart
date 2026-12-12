@@ -1,0 +1,503 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:seikai/core/database/database.dart';
+import 'package:seikai/features/deck/domain/gloss_language.dart';
+import 'package:seikai/features/decoy/domain/fill_decoy_pools.dart';
+import 'package:seikai/features/decoy/data/decoy_repository.dart';
+import 'package:seikai/features/decoy/domain/decoy_pool.dart';
+import 'package:seikai/features/dictionary/domain/dictionary.dart';
+import 'package:seikai/features/note/data/entry_repository.dart';
+import 'package:seikai/features/note/domain/card.dart';
+import 'package:seikai/features/note/domain/entry.dart';
+import 'package:seikai/features/note/domain/face.dart';
+import 'package:seikai/features/review/data/study_repository.dart';
+
+import '../../../support/seed.dart';
+
+void main() {
+  late AppDatabase db;
+  late DriftEntryRepository entries;
+  late DriftDecoyRepository decoys;
+  late FillDecoyPools fill;
+  late int deckId;
+  final now = DateTime.utc(2026, 12, 12, 10);
+
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    entries = DriftEntryRepository(db);
+    decoys = DriftDecoyRepository(db);
+    fill = FillDecoyPools(
+      decoys: decoys,
+      readings: const _EmptyReadingSource(),
+    );
+    deckId = (await seedDeck(db)).id;
+  });
+
+  tearDown(() => db.close());
+
+  Future<Entry> add(Entry entry, {List<String> manualDecoys = const []}) async {
+    final saved = await entries.add(
+      deckId,
+      entry,
+      materialiseCards(entry),
+      now,
+      manualDecoys: manualDecoys,
+    );
+    await fill.forEntry(
+      saved,
+      deckId: deckId,
+      answerFaces: {
+        for (final direction in materialiseCards(entry)) direction.answer,
+      },
+      now: now,
+    );
+    return saved;
+  }
+
+  test(
+    'reading and kanji pools fill without a key, gloss stays pending',
+    () async {
+      const entry = Entry(
+        id: 0,
+        kanji: '猫',
+        reading: 'ねこ',
+        gloss: 'kucing',
+        glossLanguage: GlossLanguage.id,
+        partOfSpeech: ['n'],
+      );
+      final saved = await add(entry);
+
+      final reading = await decoys.poolFor(saved.id, Face.reading);
+      final kanji = await decoys.poolFor(saved.id, Face.kanji);
+      final gloss = await decoys.poolFor(saved.id, Face.gloss);
+
+      expect(reading?.status, DecoyPoolStatus.ready);
+      expect(reading?.decoys, hasLength(3));
+      expect(reading?.source, DecoySources.deterministic);
+      expect(kanji?.status, DecoyPoolStatus.ready);
+      expect(kanji?.decoys, hasLength(3));
+      expect(gloss?.status, DecoyPoolStatus.pending);
+
+      final job = await decoys.jobFor(saved.id);
+      expect(job?.status, 'pending');
+      expect(job?.faces, [Face.gloss]);
+
+      final due = await DriftStudyRepository(db).nextDueCard(now);
+      expect(due, isNotNull);
+      expect(due!.answerFace, isNot(Face.gloss));
+    },
+  );
+
+  test('manual meaning Decoys make a ready gloss pool', () async {
+    const entry = Entry(
+      id: 0,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+    );
+    final saved = await add(
+      entry,
+      manualDecoys: const ['anjing', 'burung', 'ikan'],
+    );
+
+    final gloss = await decoys.poolFor(saved.id, Face.gloss);
+    expect(gloss?.status, DecoyPoolStatus.ready);
+    expect(gloss?.decoys, ['anjing', 'burung', 'ikan']);
+    expect(gloss?.source, DecoySources.manual);
+  });
+
+  test(
+    'meaning pools fill from other Entries in the same Deck and POS',
+    () async {
+      final first = await add(
+        const Entry(
+          id: 0,
+          kanji: '猫',
+          reading: 'ねこ',
+          gloss: 'kucing',
+          glossLanguage: GlossLanguage.id,
+          partOfSpeech: ['n'],
+        ),
+      );
+      await add(
+        const Entry(
+          id: 0,
+          kanji: '犬',
+          reading: 'いぬ',
+          gloss: 'anjing',
+          glossLanguage: GlossLanguage.id,
+          partOfSpeech: ['n'],
+        ),
+      );
+      await add(
+        const Entry(
+          id: 0,
+          kanji: '鳥',
+          reading: 'とり',
+          gloss: 'burung',
+          glossLanguage: GlossLanguage.id,
+          partOfSpeech: ['n'],
+        ),
+      );
+      final fourth = await add(
+        const Entry(
+          id: 0,
+          kanji: '魚',
+          reading: 'さかな',
+          gloss: 'ikan',
+          glossLanguage: GlossLanguage.id,
+          partOfSpeech: ['n'],
+        ),
+      );
+
+      expect(
+        (await decoys.poolFor(first.id, Face.gloss))?.status,
+        DecoyPoolStatus.pending,
+      );
+      final gloss = await decoys.poolFor(fourth.id, Face.gloss);
+      expect(gloss?.status, DecoyPoolStatus.ready);
+      expect(gloss?.decoys, hasLength(3));
+      expect(gloss?.decoys, containsAll(['kucing', 'anjing', 'burung']));
+      expect(gloss?.source, DecoySources.fallback);
+    },
+  );
+
+  test(
+    'kanji and reading pools wait while the JMdict guard is unavailable',
+    () async {
+      const entry = Entry(
+        id: 0,
+        kanji: '猫',
+        reading: 'ねこ',
+        gloss: 'kucing',
+        glossLanguage: GlossLanguage.id,
+      );
+      final saved = await entries.add(
+        deckId,
+        entry,
+        materialiseCards(entry),
+        now,
+      );
+      await FillDecoyPools(
+        decoys: decoys,
+        readings: const _NotReadyReadingSource(),
+      ).forEntry(saved, deckId: deckId, now: now);
+
+      expect(
+        (await decoys.poolFor(saved.id, Face.reading))?.status,
+        DecoyPoolStatus.pending,
+      );
+      expect(
+        (await decoys.poolFor(saved.id, Face.kanji))?.status,
+        DecoyPoolStatus.pending,
+      );
+    },
+  );
+
+  test(
+    'retrying a pending job fills an earlier Entry after new Glosses arrive',
+    () async {
+      final first = await add(
+        const Entry(
+          id: 0,
+          kanji: '猫',
+          reading: 'ねこ',
+          gloss: 'kucing',
+          glossLanguage: GlossLanguage.id,
+          partOfSpeech: ['n'],
+        ),
+      );
+      expect(
+        (await decoys.poolFor(first.id, Face.gloss))?.status,
+        DecoyPoolStatus.pending,
+      );
+
+      for (final (kanji, reading, gloss) in const [
+        ('犬', 'いぬ', 'anjing'),
+        ('鳥', 'とり', 'burung'),
+        ('魚', 'さかな', 'ikan'),
+      ]) {
+        await add(
+          Entry(
+            id: 0,
+            kanji: kanji,
+            reading: reading,
+            gloss: gloss,
+            glossLanguage: GlossLanguage.id,
+            partOfSpeech: const ['n'],
+          ),
+        );
+      }
+      await fill.retryDue(now);
+
+      final gloss = await decoys.poolFor(first.id, Face.gloss);
+      expect(gloss?.status, DecoyPoolStatus.ready);
+      expect(gloss?.decoys, hasLength(3));
+    },
+  );
+
+  test('a pool failure is stored as failed with a backoff retry', () async {
+    const entry = Entry(
+      id: 0,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+    );
+    final saved = await entries.add(
+      deckId,
+      entry,
+      materialiseCards(entry),
+      now,
+    );
+    await FillDecoyPools(
+      decoys: decoys,
+      readings: const _FailingReadingSource(),
+    ).forEntry(
+      saved,
+      deckId: deckId,
+      answerFaces: const {Face.kanji},
+      now: now,
+    );
+
+    expect(
+      (await decoys.poolFor(saved.id, Face.kanji))?.status,
+      DecoyPoolStatus.failed,
+    );
+    final job = await decoys.jobFor(saved.id);
+    expect(job?.status, 'pending');
+    expect(job?.attempts, 1);
+    expect(job?.nextRetryAt, isNotNull);
+  });
+
+  test('a dictionary homophone is rejected as a kanji Decoy', () async {
+    const entry = Entry(
+      id: 0,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+    );
+    final saved = await entries.add(
+      deckId,
+      entry,
+      materialiseCards(entry),
+      now,
+    );
+    await FillDecoyPools(
+      decoys: decoys,
+      readings: const _HomophoneReadingSource(),
+    ).forEntry(saved, deckId: deckId, now: now);
+
+    final kanji = (await decoys.poolFor(saved.id, Face.kanji))!;
+    expect(kanji.decoys, isNot(contains('描')));
+    expect(kanji.status, DecoyPoolStatus.pending);
+  });
+
+  test(
+    'a first Entry with no table match and no meaning stays out of review',
+    () async {
+      const entry = Entry(
+        id: 0,
+        kanji: 'きりん',
+        reading: 'きりん',
+        gloss: 'jerapah',
+        glossLanguage: GlossLanguage.id,
+      );
+      final saved = await add(entry);
+
+      expect(
+        (await decoys.poolFor(saved.id, Face.kanji))?.status,
+        DecoyPoolStatus.pending,
+      );
+      expect(
+        (await decoys.poolFor(saved.id, Face.gloss))?.status,
+        DecoyPoolStatus.pending,
+      );
+      expect(await DriftStudyRepository(db).nextDueCard(now), isNull);
+    },
+  );
+
+  test(
+    'a bad Decoy report removes it, refills, and keeps Review history',
+    () async {
+      const entry = Entry(
+        id: 0,
+        kanji: '猫',
+        reading: 'ねこ',
+        gloss: 'kucing',
+        glossLanguage: GlossLanguage.id,
+      );
+      final saved = await add(entry);
+      final pool = (await decoys.poolFor(saved.id, Face.reading))!;
+      final reported = pool.decoys.first;
+
+      final card = (await (db.select(
+        db.cards,
+      )..where((card) => card.entryId.equals(saved.id))).get()).first;
+      await db
+          .into(db.reviewLogs)
+          .insert(
+            ReviewLogsCompanion.insert(
+              cardId: card.id,
+              grade: 'good',
+              correct: true,
+              chosenOption: 'ねこ',
+              responseMs: 900,
+              reviewedAt: now,
+            ),
+          );
+
+      await fill.reportBad(
+        entry: saved,
+        deckId: deckId,
+        answerFace: Face.reading,
+        item: reported,
+        now: now,
+      );
+
+      final refilled = (await decoys.poolFor(saved.id, Face.reading))!;
+      expect(refilled.status, DecoyPoolStatus.ready);
+      expect(refilled.decoys, hasLength(3));
+      expect(refilled.decoys, isNot(contains(reported)));
+      expect(await decoys.reportedItems(pool.id), [reported]);
+      expect(await db.select(db.reviewLogs).get(), hasLength(1));
+    },
+  );
+
+  test(
+    'a 20-word sample fills reading and kanji pools without a key',
+    () async {
+      const sample = [
+        ('猫', 'ねこ', 'kucing'),
+        ('学校', 'がっこう', 'sekolah'),
+        ('高校', 'こうこう', 'SMA'),
+        ('日本', 'にほん', 'Jepang'),
+        ('時間', 'じかん', 'waktu'),
+        ('電車', 'でんしゃ', 'kereta'),
+        ('毎日', 'まいにち', 'setiap hari'),
+        ('花火', 'はなび', 'kembang api'),
+        ('海水', 'かいすい', 'air laut'),
+        ('山田', 'やまだ', 'Yamada'),
+        ('木村', 'きむら', 'Kimura'),
+        ('友人', 'ゆうじん', 'teman'),
+        ('男女', 'だんじょ', 'pria dan wanita'),
+        ('子犬', 'こいぬ', 'anak anjing'),
+        ('安心', 'あんしん', 'tenang'),
+        ('早口', 'はやくち', 'bicara cepat'),
+        ('雨天', 'うてん', 'cuaca hujan'),
+        ('空気', 'くうき', 'udara'),
+        ('電気', 'でんき', 'listrik'),
+        ('食べる', 'たべる', 'makan'),
+      ];
+
+      for (final (kanji, reading, gloss) in sample) {
+        final saved = await add(
+          Entry(
+            id: 0,
+            kanji: kanji,
+            reading: reading,
+            gloss: gloss,
+            glossLanguage: GlossLanguage.id,
+            partOfSpeech: const ['n'],
+          ),
+        );
+        expect(
+          (await decoys.poolFor(saved.id, Face.reading))?.isReady,
+          isTrue,
+          reason: '$kanji reading pool',
+        );
+        expect(
+          (await decoys.poolFor(saved.id, Face.kanji))?.isReady,
+          isTrue,
+          reason: '$kanji kanji pool',
+        );
+      }
+    },
+  );
+
+  test('explicit regeneration keeps Review history', () async {
+    const entry = Entry(
+      id: 0,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+    );
+    final saved = await add(entry);
+    final card = (await (db.select(
+      db.cards,
+    )..where((card) => card.entryId.equals(saved.id))).get()).first;
+    await db
+        .into(db.reviewLogs)
+        .insert(
+          ReviewLogsCompanion.insert(
+            cardId: card.id,
+            grade: 'good',
+            correct: true,
+            chosenOption: 'ねこ',
+            responseMs: 900,
+            reviewedAt: now,
+          ),
+        );
+
+    await fill.regenerateDeck(deckId, now);
+
+    expect(
+      (await decoys.poolFor(saved.id, Face.reading))?.status,
+      DecoyPoolStatus.ready,
+    );
+    expect(
+      (await decoys.poolFor(saved.id, Face.kanji))?.status,
+      DecoyPoolStatus.ready,
+    );
+    expect(await db.select(db.reviewLogs).get(), hasLength(1));
+  });
+}
+
+class _EmptyReadingSource implements ReadingSource {
+  const _EmptyReadingSource();
+
+  @override
+  Future<List<DictionaryWord>> search(String text) async => const [];
+
+  @override
+  Future<List<DictionaryWord>> homophones(String reading) async => const [];
+}
+
+class _HomophoneReadingSource implements ReadingSource {
+  const _HomophoneReadingSource();
+
+  @override
+  Future<List<DictionaryWord>> search(String text) async => const [];
+
+  @override
+  Future<List<DictionaryWord>> homophones(String reading) async => const [
+    DictionaryWord(headword: '描', reading: 'ねこ', partOfSpeech: ['n']),
+  ];
+}
+
+class _NotReadyReadingSource implements ReadingSource {
+  const _NotReadyReadingSource();
+
+  @override
+  Future<List<DictionaryWord>> search(String text) async =>
+      throw const DictionaryNotReady();
+
+  @override
+  Future<List<DictionaryWord>> homophones(String reading) async =>
+      throw const DictionaryNotReady();
+}
+
+class _FailingReadingSource implements ReadingSource {
+  const _FailingReadingSource();
+
+  @override
+  Future<List<DictionaryWord>> search(String text) async =>
+      throw StateError('unreadable');
+
+  @override
+  Future<List<DictionaryWord>> homophones(String reading) async =>
+      throw StateError('unreadable');
+}

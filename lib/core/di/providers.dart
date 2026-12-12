@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/deck/domain/repositories.dart';
+import '../../features/decoy/domain/fill_decoy_pools.dart';
+import '../../features/decoy/domain/repositories.dart';
 import '../../features/dictionary/domain/dictionary.dart';
 import '../../features/dictionary/domain/dictionary_status.dart';
 import '../../features/note/domain/repositories.dart';
@@ -27,6 +29,20 @@ final studyRepositoryProvider = Provider<StudyRepository>(
   (ref) =>
       throw UnimplementedError('studyRepositoryProvider must be overridden'),
 );
+
+/// Null when a preview or widget test runs without a database; startup
+/// overrides it with the Drift repository.
+final decoyRepositoryProvider = Provider<DecoyRepository?>((ref) => null);
+
+/// Null in previews and tests that do not wire a database.
+final fillDecoyPoolsProvider = Provider<FillDecoyPools?>((ref) {
+  final decoys = ref.watch(decoyRepositoryProvider);
+  if (decoys == null) return null;
+  return FillDecoyPools(
+    decoys: decoys,
+    readings: ref.watch(readingSourceProvider),
+  );
+});
 
 final readingSourceProvider = Provider<ReadingSource>(
   (ref) => throw UnimplementedError('readingSourceProvider must be overridden'),

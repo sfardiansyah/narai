@@ -99,6 +99,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noCardsDue => 'No cards are due.';
 
   @override
+  String get reportDecoy => 'Report bad decoy';
+
+  @override
+  String get decoyReported => 'Decoy removed and the pool refilled.';
+
+  @override
+  String get decoyReportError => 'Could not report the decoy.';
+
+  @override
+  String get regenerateDecoys => 'Regenerate decoys';
+
+  @override
+  String get decoyPoolFailed =>
+      'Some decoy pools failed. Tap refresh to retry.';
+
+  @override
+  String get decoysRegenerated => 'Decoy pools regenerated.';
+
+  @override
+  String get regenerateError => 'Could not regenerate decoys.';
+
+  @override
   String reviewCount(int count) {
     return 'Reviews saved: $count';
   }

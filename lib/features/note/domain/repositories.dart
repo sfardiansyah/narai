@@ -1,12 +1,20 @@
 import 'card.dart';
 import 'entry.dart';
+import 'face.dart';
 
 /// An Entry together with the Cards it was materialised into.
 class EntryWithCards {
-  const EntryWithCards({required this.entry, required this.cards});
+  const EntryWithCards({
+    required this.entry,
+    required this.cards,
+    this.failedPools = const {},
+  });
 
   final Entry entry;
   final List<Card> cards;
+
+  /// Answer Faces whose Decoy Pool is `failed` and needs a manual retry.
+  final Set<Face> failedPools;
 }
 
 abstract interface class EntryRepository {

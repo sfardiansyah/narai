@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../../../core/database/database.dart';
 import '../../deck/domain/gloss_language.dart';
+import '../../decoy/domain/decoy_validator.dart';
 import '../domain/card.dart';
 import '../domain/entry.dart';
 import '../domain/face.dart';
@@ -24,7 +25,16 @@ class DriftEntryRepository implements EntryRepository {
             .getSingleOrNull();
     if (row == null) return null;
 
-    return _toEntry(row, await _languageFor(deckId));
+    return Entry.fromStored(
+      id: row.id,
+      kanji: row.kanji,
+      reading: row.reading,
+      gloss: row.gloss,
+      glossLanguage: await _languageFor(deckId),
+      writing: row.writing,
+      kanjiEnabled: row.kanjiEnabled,
+      pos: row.pos,
+    );
   }
 
   @override
@@ -39,7 +49,16 @@ class DriftEntryRepository implements EntryRepository {
             .getSingleOrNull();
     if (row == null) return null;
 
-    return _toEntry(row, await _languageFor(deckId));
+    return Entry.fromStored(
+      id: row.id,
+      kanji: row.kanji,
+      reading: row.reading,
+      gloss: row.gloss,
+      glossLanguage: await _languageFor(deckId),
+      writing: row.writing,
+      kanjiEnabled: row.kanjiEnabled,
+      pos: row.pos,
+    );
   }
 
   @override
@@ -122,17 +141,12 @@ class DriftEntryRepository implements EntryRepository {
     });
   }
 
-  List<String> _cleanDecoys(List<String> decoys, String gloss) {
-    final seen = <String>{gloss.trim()};
-    final cleaned = <String>[];
-    for (final raw in decoys) {
-      final decoy = raw.trim();
-      if (decoy.isEmpty || !seen.add(decoy)) continue;
-      cleaned.add(decoy);
-      if (cleaned.length == 3) break;
-    }
-    return cleaned;
-  }
+  List<String> _cleanDecoys(List<String> decoys, String gloss) =>
+      const DecoyValidator().valid(
+        face: Face.gloss,
+        answer: gloss,
+        candidates: decoys,
+      );
 
   @override
   Future<List<EntryWithCards>> all(int deckId) async {
@@ -145,6 +159,9 @@ class DriftEntryRepository implements EntryRepository {
     final cardRows = await (db.select(
       db.cards,
     )..orderBy([(card) => OrderingTerm.asc(card.id)])).get();
+    final failedRows = await (db.select(
+      db.decoyPools,
+    )..where((pool) => pool.status.equals('failed'))).get();
 
     final cardsByEntry = <int, List<Card>>{};
     for (final row in cardRows) {
@@ -159,12 +176,28 @@ class DriftEntryRepository implements EntryRepository {
             ),
           );
     }
+    final failedByEntry = <int, Set<Face>>{};
+    for (final row in failedRows) {
+      failedByEntry
+          .putIfAbsent(row.entryId, () => <Face>{})
+          .add(Face.values.byName(row.face));
+    }
 
     return [
       for (final row in entryRows)
         EntryWithCards(
-          entry: _toEntry(row, language),
+          entry: Entry.fromStored(
+            id: row.id,
+            kanji: row.kanji,
+            reading: row.reading,
+            gloss: row.gloss,
+            glossLanguage: language,
+            writing: row.writing,
+            kanjiEnabled: row.kanjiEnabled,
+            pos: row.pos,
+          ),
           cards: cardsByEntry[row.id] ?? const [],
+          failedPools: failedByEntry[row.id] ?? const {},
         ),
     ];
   }
@@ -175,19 +208,4 @@ class DriftEntryRepository implements EntryRepository {
     )..where((deck) => deck.id.equals(deckId))).getSingle();
     return GlossLanguage.values.byName(deck.glossLang);
   }
-
-  Entry _toEntry(EntryRow row, GlossLanguage language) => Entry(
-    id: row.id,
-    kanji: row.kanji,
-    reading: row.reading,
-    gloss: row.gloss,
-    glossLanguage: language,
-    writingType:
-        WritingType.values.asNameMap()[row.writing] ?? WritingType.kanji,
-    kanjiEnabled: row.kanjiEnabled,
-    partOfSpeech: switch (row.pos) {
-      null || '' => const [],
-      final tags => tags.split(','),
-    },
-  );
 }

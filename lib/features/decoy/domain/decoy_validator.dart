@@ -1,0 +1,84 @@
+import 'dart:math';
+
+import '../../note/domain/face.dart';
+
+/// The local hard guard: a Decoy is stored only when it normalizes to a new
+/// value, uses the Answer Face's script, sits in the face's length band, and is
+/// not a valid alternative answer.
+class DecoyValidator {
+  const DecoyValidator();
+
+  /// Returns at most three valid, de-duplicated candidates in [candidates]'
+  /// order. [forbidden] holds values that would also be valid answers, such as
+  /// a homophone or another Reading of the same spelling.
+  List<String> valid({
+    required Face face,
+    required String answer,
+    required Iterable<String> candidates,
+    Iterable<String> forbidden = const [],
+  }) {
+    final correct = _normalize(answer);
+    final seen = <String>{
+      correct,
+      for (final value in forbidden)
+        if (_normalize(value).isNotEmpty) _normalize(value),
+    };
+    final result = <String>[];
+    for (final raw in candidates) {
+      final candidate = _clean(raw);
+      if (candidate.isEmpty) continue;
+      final key = _normalize(candidate);
+      if (!seen.add(key)) continue;
+      if (!_scriptOk(face, candidate)) continue;
+      if (!_lengthOk(face, answer, candidate)) continue;
+      if (face == Face.gloss && _overlaps(answer, candidate)) continue;
+      result.add(candidate);
+      if (result.length == 3) break;
+    }
+    return result;
+  }
+
+  static String _clean(String value) =>
+      value.trim().replaceAll(RegExp(r'\s+'), ' ');
+
+  static String _normalize(String value) =>
+      _clean(value).toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+  static final _kana = RegExp(r'^[\u3040-\u30ff\u31f0-\u31ffー]+$');
+  static final _kanjiChar = RegExp(r'[\u3400-\u9fff々]');
+  static final _japanese = RegExp(r'[\u3040-\u30ff\u3400-\u9fff]');
+  static final _latin = RegExp(r'[A-Za-z]');
+
+  static bool _scriptOk(Face face, String value) => switch (face) {
+    Face.reading => _kana.hasMatch(value),
+    Face.kanji => _kanjiChar.hasMatch(value) && !_latin.hasMatch(value),
+    Face.gloss => !_japanese.hasMatch(value),
+  };
+
+  static bool _lengthOk(Face face, String answer, String value) =>
+      switch (face) {
+        Face.reading =>
+          value.length >= max(1, answer.length - 1) &&
+              value.length <= answer.length + 1,
+        Face.kanji => value.length == answer.length,
+        Face.gloss => value.length <= min(48, max(12, answer.length * 3)),
+      };
+
+  /// Character-bigram containment catches Indonesian affixation, where word
+  /// tokens do not overlap: `kucing` and `kucingan` share every `kucing` gram.
+  static bool _overlaps(String answer, String candidate) {
+    final left = _bigrams(_core(answer));
+    final right = _bigrams(_core(candidate));
+    if (left.isEmpty || right.isEmpty) return _core(answer) == _core(candidate);
+    final shared = left.intersection(right).length;
+    return shared / min(left.length, right.length) > 0.5;
+  }
+
+  static String _core(String value) =>
+      _normalize(value).replaceAll(RegExp(r'[^a-z0-9]+'), '');
+
+  static Set<String> _bigrams(String value) => {
+    for (var index = 0; index + 1 < value.length; index++)
+      value.substring(index, index + 2),
+  };
+}

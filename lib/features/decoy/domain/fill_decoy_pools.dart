@@ -1,0 +1,307 @@
+import 'dart:math';
+
+import '../../dictionary/domain/dictionary.dart';
+import '../../note/domain/entry.dart';
+import '../../note/domain/face.dart';
+import 'decoy_pool.dart';
+import 'decoy_validator.dart';
+import 'kanji_look_alikes.dart';
+import 'reading_mutator.dart';
+import 'repositories.dart';
+
+/// Fills Decoy Pools without an LLM and refills them when a Decoy is reported.
+/// Reading and kanji pools are deterministic; gloss pools use the user's own
+/// Decoys and other Entries in the same Deck, Gloss Language and part of speech.
+class FillDecoyPools {
+  const FillDecoyPools({
+    required this.decoys,
+    required this.readings,
+    this.mutator = const ReadingMutator(),
+    this.validator = const DecoyValidator(),
+  });
+
+  final DecoyRepository decoys;
+  final ReadingSource readings;
+  final ReadingMutator mutator;
+  final DecoyValidator validator;
+
+  static const promptVersion = 'fallback-v1';
+
+  Future<void> forEntry(
+    Entry entry, {
+    required int deckId,
+    Iterable<Face>? answerFaces,
+    DateTime? now,
+    bool regenerate = false,
+  }) async {
+    final at = now ?? DateTime.now();
+    final faces = (answerFaces ?? await decoys.answerFacesFor(entry.id))
+        .toSet();
+    var failed = false;
+
+    for (final face in faces) {
+      try {
+        final pool = await decoys.poolFor(entry.id, face);
+        if (!regenerate && pool?.isReady == true) continue;
+
+        final attempt = await _attempt(
+          entry,
+          deckId,
+          face,
+          pool: pool,
+          regenerate: regenerate,
+        );
+        await _save(entry, face, attempt, pool: pool, now: at);
+      } catch (_) {
+        failed = true;
+        final pool = await decoys.poolFor(entry.id, face);
+        await decoys.savePool(
+          entryId: entry.id,
+          answerFace: face,
+          lang: _lang(entry, face),
+          decoys: pool?.decoys ?? const [],
+          status: DecoyPoolStatus.failed,
+          source: pool?.source ?? DecoySources.fallback,
+          promptVersion: promptVersion,
+          now: at,
+        );
+      }
+    }
+
+    await _updateJob(entry.id, at, faces: faces, failed: failed);
+  }
+
+  /// Re-runs a job that failed or is due after backoff. Best effort: startup
+  /// must not fail because a pool retry did.
+  Future<void> retryDue(DateTime now) async {
+    for (final job in await decoys.dueJobs(now)) {
+      try {
+        final context = await decoys.entryContext(job.entryId);
+        if (context == null) continue;
+        await forEntry(
+          context.entry,
+          deckId: context.deckId,
+          answerFaces: job.faces,
+          now: now,
+        );
+      } catch (_) {
+        // The job keeps its status and is retried on the next launch.
+      }
+    }
+  }
+
+  /// Explicit regeneration of every Entry in a Deck. Review history is left
+  /// untouched; manual pools are preserved.
+  Future<void> regenerateDeck(int deckId, DateTime now) async {
+    for (final entry in await decoys.entriesInDeck(deckId)) {
+      await forEntry(entry, deckId: deckId, now: now, regenerate: true);
+    }
+  }
+
+  Future<void> reportBad({
+    required Entry entry,
+    required int deckId,
+    required Face answerFace,
+    required String item,
+    DateTime? now,
+  }) async {
+    final at = now ?? DateTime.now();
+    final pool = await decoys.poolFor(entry.id, answerFace);
+    if (pool == null) return;
+    await decoys.report(pool.id, item, at);
+    try {
+      final attempt = await _attempt(
+        entry,
+        deckId,
+        answerFace,
+        pool: pool,
+        regenerate: false,
+      );
+      await _save(entry, answerFace, attempt, pool: pool, now: at);
+    } catch (_) {
+      await decoys.savePool(
+        entryId: entry.id,
+        answerFace: answerFace,
+        lang: _lang(entry, answerFace),
+        decoys: pool.decoys.where((value) => value != item).toList(),
+        status: DecoyPoolStatus.failed,
+        source: pool.source,
+        promptVersion: promptVersion,
+        now: at,
+      );
+      await _updateJob(entry.id, at, faces: {answerFace}, failed: true);
+      rethrow;
+    }
+    await _updateJob(entry.id, at, faces: {answerFace}, failed: false);
+  }
+
+  Future<_Attempt> _attempt(
+    Entry entry,
+    int deckId,
+    Face face, {
+    required DecoyPool? pool,
+    required bool regenerate,
+  }) async {
+    final reported = pool == null
+        ? const <String>[]
+        : await decoys.reportedItems(pool.id);
+    final forbidden = <String>{...reported};
+
+    switch (face) {
+      case Face.reading:
+        final otherReadings = await _otherReadings(entry);
+        if (otherReadings == null) {
+          return _Attempt(const [], DecoySources.deterministic);
+        }
+        forbidden.addAll(
+          otherReadings.where((value) => value != entry.reading),
+        );
+        return _Attempt(
+          validator.valid(
+            face: face,
+            answer: entry.reading,
+            candidates: mutator.mutate(entry.reading),
+            forbidden: forbidden,
+          ),
+          DecoySources.deterministic,
+        );
+
+      case Face.kanji:
+        final homophones = await _homophones(entry);
+        if (homophones == null) {
+          return _Attempt(const [], DecoySources.dictionary);
+        }
+        forbidden.addAll(homophones);
+        return _Attempt(
+          validator.valid(
+            face: face,
+            answer: entry.kanji,
+            candidates: kanjiCandidates(entry.kanji),
+            forbidden: forbidden,
+          ),
+          DecoySources.dictionary,
+        );
+
+      case Face.gloss:
+        final seeds = regenerate
+            ? const <String>[]
+            : (pool?.decoys ?? const []);
+        final others = await decoys.entriesInDeck(deckId);
+        final candidates = [
+          ...seeds,
+          for (final other in others)
+            if (other.id != entry.id && _sharesPartOfSpeech(entry, other))
+              other.gloss,
+        ];
+        final items = validator.valid(
+          face: face,
+          answer: entry.gloss,
+          candidates: candidates,
+          forbidden: forbidden,
+        );
+        final seedKeys = {for (final seed in seeds) seed.toLowerCase().trim()};
+        final usesManual = items.any(
+          (item) => seedKeys.contains(item.toLowerCase().trim()),
+        );
+        return _Attempt(
+          items,
+          usesManual ? DecoySources.manual : DecoySources.fallback,
+        );
+    }
+  }
+
+  Future<void> _save(
+    Entry entry,
+    Face face,
+    _Attempt attempt, {
+    required DecoyPool? pool,
+    required DateTime now,
+  }) => decoys.savePool(
+    entryId: entry.id,
+    answerFace: face,
+    lang: _lang(entry, face),
+    decoys: attempt.decoys,
+    status: attempt.decoys.length == 3
+        ? DecoyPoolStatus.ready
+        : DecoyPoolStatus.pending,
+    source: attempt.source,
+    promptVersion: promptVersion,
+    now: now,
+  );
+
+  Future<Set<String>?> _otherReadings(Entry entry) async {
+    try {
+      final words = await readings.search(entry.kanji);
+      return {for (final word in words) word.reading};
+    } on DictionaryNotReady {
+      return null;
+    }
+  }
+
+  Future<Set<String>?> _homophones(Entry entry) async {
+    try {
+      final words = await readings.homophones(entry.reading);
+      return {
+        for (final word in words)
+          if (word.headword != entry.kanji) word.headword,
+      };
+    } on DictionaryNotReady {
+      return null;
+    }
+  }
+
+  Future<void> _updateJob(
+    int entryId,
+    DateTime now, {
+    required Set<Face> faces,
+    required bool failed,
+  }) async {
+    final job = await decoys.jobFor(entryId);
+    final tracked = {...(job?.faces ?? const <Face>[]), ...faces};
+    final pending = <Face>[];
+    for (final face in tracked) {
+      final pool = await decoys.poolFor(entryId, face);
+      if (pool?.isReady != true) pending.add(face);
+    }
+    if (job == null) {
+      if (pending.isNotEmpty) await decoys.enqueueJob(entryId, pending);
+      return;
+    }
+    if (pending.isEmpty) {
+      await decoys.updateJob(
+        id: job.id,
+        faces: const [],
+        status: 'done',
+        attempts: 0,
+      );
+      return;
+    }
+
+    final attempts = failed ? job.attempts + 1 : job.attempts;
+    await decoys.updateJob(
+      id: job.id,
+      faces: pending,
+      status: failed && attempts >= 3 ? 'failed' : 'pending',
+      attempts: attempts,
+      nextRetryAt: failed
+          ? now.add(Duration(minutes: pow(2, max(0, attempts - 1)).toInt()))
+          : null,
+    );
+  }
+
+  static String _lang(Entry entry, Face face) =>
+      face == Face.gloss ? entry.glossLanguage.name : '';
+
+  static bool _sharesPartOfSpeech(Entry a, Entry b) {
+    if (a.partOfSpeech.isEmpty && b.partOfSpeech.isEmpty) return true;
+    if (a.partOfSpeech.isEmpty || b.partOfSpeech.isEmpty) return false;
+    return a.partOfSpeech.any(b.partOfSpeech.contains);
+  }
+}
+
+class _Attempt {
+  const _Attempt(this.decoys, this.source);
+
+  final List<String> decoys;
+  final String source;
+}

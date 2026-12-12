@@ -45,6 +45,13 @@
     }
   },
   "noCardsDue": "Tidak ada kartu yang jatuh tempo.",
+  "reportDecoy": "Laporkan pengecoh yang buruk",
+  "decoyReported": "Pengecoh dihapus dan kumpulan diisi ulang.",
+  "decoyReportError": "Pengecoh gagal dilaporkan.",
+  "regenerateDecoys": "Buat ulang pengecoh",
+  "decoyPoolFailed": "Sebagian kumpulan pengecoh gagal. Ketuk segarkan untuk mencoba lagi.",
+  "decoysRegenerated": "Kumpulan pengecoh dibuat ulang.",
+  "regenerateError": "Pengecoh gagal dibuat ulang.",
   "reviewCount": "Ulasan tersimpan: {count}",
   "@reviewCount": {
     "placeholders": {

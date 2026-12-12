@@ -263,6 +263,48 @@ abstract class AppLocalizations {
   /// **'Tidak ada kartu yang jatuh tempo.'**
   String get noCardsDue;
 
+  /// No description provided for @reportDecoy.
+  ///
+  /// In id, this message translates to:
+  /// **'Laporkan pengecoh yang buruk'**
+  String get reportDecoy;
+
+  /// No description provided for @decoyReported.
+  ///
+  /// In id, this message translates to:
+  /// **'Pengecoh dihapus dan kumpulan diisi ulang.'**
+  String get decoyReported;
+
+  /// No description provided for @decoyReportError.
+  ///
+  /// In id, this message translates to:
+  /// **'Pengecoh gagal dilaporkan.'**
+  String get decoyReportError;
+
+  /// No description provided for @regenerateDecoys.
+  ///
+  /// In id, this message translates to:
+  /// **'Buat ulang pengecoh'**
+  String get regenerateDecoys;
+
+  /// No description provided for @decoyPoolFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Sebagian kumpulan pengecoh gagal. Ketuk segarkan untuk mencoba lagi.'**
+  String get decoyPoolFailed;
+
+  /// No description provided for @decoysRegenerated.
+  ///
+  /// In id, this message translates to:
+  /// **'Kumpulan pengecoh dibuat ulang.'**
+  String get decoysRegenerated;
+
+  /// No description provided for @regenerateError.
+  ///
+  /// In id, this message translates to:
+  /// **'Pengecoh gagal dibuat ulang.'**
+  String get regenerateError;
+
   /// No description provided for @reviewCount.
   ///
   /// In id, this message translates to:

@@ -99,6 +99,28 @@ class AppLocalizationsId extends AppLocalizations {
   String get noCardsDue => 'Tidak ada kartu yang jatuh tempo.';
 
   @override
+  String get reportDecoy => 'Laporkan pengecoh yang buruk';
+
+  @override
+  String get decoyReported => 'Pengecoh dihapus dan kumpulan diisi ulang.';
+
+  @override
+  String get decoyReportError => 'Pengecoh gagal dilaporkan.';
+
+  @override
+  String get regenerateDecoys => 'Buat ulang pengecoh';
+
+  @override
+  String get decoyPoolFailed =>
+      'Sebagian kumpulan pengecoh gagal. Ketuk segarkan untuk mencoba lagi.';
+
+  @override
+  String get decoysRegenerated => 'Kumpulan pengecoh dibuat ulang.';
+
+  @override
+  String get regenerateError => 'Pengecoh gagal dibuat ulang.';
+
+  @override
   String reviewCount(int count) {
     return 'Ulasan tersimpan: $count';
   }

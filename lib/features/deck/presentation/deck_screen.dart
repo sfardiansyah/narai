@@ -2,11 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/widgets/load_error.dart';
 import '../../note/domain/card.dart' as domain;
 import '../../note/domain/entry.dart';
+import '../../note/domain/face.dart';
 import 'labels.dart';
 import 'providers.dart';
 import '../domain/deck.dart';
@@ -40,6 +42,11 @@ class DeckScreen extends ConsumerWidget {
                   .pushNamed(Routes.deckSettings, arguments: current);
               ref.invalidate(deckProvider(deck.id));
             },
+          ),
+          IconButton(
+            tooltip: l10n.regenerateDecoys,
+            icon: const Icon(Icons.refresh),
+            onPressed: () => _regenerateDeck(context, ref, current),
           ),
           IconButton(
             tooltip: l10n.startReview,
@@ -91,19 +98,86 @@ class DeckScreen extends ConsumerWidget {
                   itemBuilder: (context, index) => _EntryTile(
                     entry: entries[index].entry,
                     cards: entries[index].cards,
+                    failedPools: entries[index].failedPools,
+                    onRegenerate: () => _regenerateEntry(
+                      context,
+                      ref,
+                      current,
+                      entries[index].entry,
+                    ),
                   ),
                 ),
         ),
       ),
     );
   }
+
+  Future<void> _regenerateDeck(
+    BuildContext context,
+    WidgetRef ref,
+    Deck deck,
+  ) async {
+    final fill = ref.read(fillDecoyPoolsProvider);
+    if (fill == null) return;
+    final l10n = AppLocalizations.of(context);
+    try {
+      await fill.regenerateDeck(deck.id, DateTime.now());
+      ref.invalidate(entriesProvider(deck.id));
+      ref.invalidate(deckProvider(deck.id));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l10n.decoysRegenerated)));
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l10n.regenerateError)));
+      }
+    }
+  }
+
+  Future<void> _regenerateEntry(
+    BuildContext context,
+    WidgetRef ref,
+    Deck deck,
+    Entry entry,
+  ) async {
+    final fill = ref.read(fillDecoyPoolsProvider);
+    if (fill == null) return;
+    final l10n = AppLocalizations.of(context);
+    try {
+      await fill.forEntry(
+        entry,
+        deckId: deck.id,
+        now: DateTime.now(),
+        regenerate: true,
+      );
+      ref.invalidate(entriesProvider(deck.id));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l10n.decoysRegenerated)));
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l10n.regenerateError)));
+      }
+    }
+  }
 }
 
 class _EntryTile extends StatelessWidget {
-  const _EntryTile({required this.entry, required this.cards});
+  const _EntryTile({
+    required this.entry,
+    required this.cards,
+    required this.failedPools,
+    required this.onRegenerate,
+  });
 
   final Entry entry;
   final List<domain.Card> cards;
+  final Set<Face> failedPools;
+  final VoidCallback onRegenerate;
 
   @override
   Widget build(BuildContext context) {
@@ -129,6 +203,20 @@ class _EntryTile extends StatelessWidget {
                 Text(
                   l10n.cardsCount(cards.length),
                   style: theme.textTheme.bodySmall,
+                ),
+                if (failedPools.isNotEmpty)
+                  Tooltip(
+                    message: l10n.decoyPoolFailed,
+                    child: Icon(
+                      Icons.error_outline,
+                      size: 20,
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
+                IconButton(
+                  tooltip: l10n.regenerateDecoys,
+                  icon: const Icon(Icons.refresh, size: 20),
+                  onPressed: onRegenerate,
                 ),
               ],
             ),

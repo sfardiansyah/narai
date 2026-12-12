@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/widgets/load_error.dart';
 import '../domain/build_session.dart';
@@ -90,9 +91,38 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
       _review = null;
       _chosen = null;
       _shownCardId = null;
+      _submitting = false;
     });
     ref.invalidate(sessionProvider(widget.deckId));
     ref.invalidate(reviewCountProvider);
+  }
+
+  Future<void> _report(SessionCard sessionCard, String option) async {
+    if (_review != null || _submitting) return;
+    final fill = ref.read(fillDecoyPoolsProvider);
+    if (fill == null) return;
+
+    setState(() => _submitting = true);
+    try {
+      await fill.reportBad(
+        entry: sessionCard.entry,
+        deckId: widget.deckId,
+        answerFace: sessionCard.card.answerFace,
+        item: option,
+        now: DateTime.now(),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).decoyReported)),
+      );
+      _next();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).decoyReportError)),
+      );
+    }
   }
 
   @override
@@ -130,6 +160,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
                     chosen: _chosen,
                     submitting: _submitting,
                     onSelect: (option) => _select(sessionCard, option),
+                    onReport: (option) => _report(sessionCard, option),
                     onNext: _next,
                   ),
           ),
@@ -146,6 +177,7 @@ class _CardView extends StatelessWidget {
     required this.chosen,
     required this.submitting,
     required this.onSelect,
+    required this.onReport,
     required this.onNext,
   });
 
@@ -154,6 +186,7 @@ class _CardView extends StatelessWidget {
   final String? chosen;
   final bool submitting;
   final ValueChanged<String> onSelect;
+  final ValueChanged<String> onReport;
   final VoidCallback onNext;
 
   @override
@@ -179,13 +212,25 @@ class _CardView extends StatelessWidget {
         ),
         const Spacer(),
         for (final option in sessionCard.options) ...[
-          _OptionButton(
-            label: option,
-            isAnswer: option == sessionCard.answer,
-            isChosen: option == chosen,
-            answered: answered,
-            enabled: !answered && !submitting,
-            onPressed: () => onSelect(option),
+          Row(
+            children: [
+              Expanded(
+                child: _OptionButton(
+                  label: option,
+                  isAnswer: option == sessionCard.answer,
+                  isChosen: option == chosen,
+                  answered: answered,
+                  enabled: !answered && !submitting,
+                  onPressed: () => onSelect(option),
+                ),
+              ),
+              if (!answered && option != sessionCard.answer)
+                IconButton(
+                  tooltip: l10n.reportDecoy,
+                  icon: const Icon(Icons.flag_outlined),
+                  onPressed: submitting ? null : () => onReport(option),
+                ),
+            ],
           ),
           const SizedBox(height: 12),
         ],

@@ -12,9 +12,12 @@ import 'core/l10n/app_localizations.dart';
 import 'core/router/app.dart';
 import 'core/widgets/load_error.dart';
 import 'features/deck/data/deck_repository.dart';
+import 'features/decoy/domain/fill_decoy_pools.dart';
+import 'features/decoy/data/decoy_repository.dart';
 import 'features/dictionary/data/dictionary_service.dart';
 import 'features/dictionary/domain/dictionary.dart';
 import 'features/dictionary/domain/dictionary_release.dart';
+import 'features/dictionary/domain/dictionary_status.dart';
 import 'features/note/data/entry_repository.dart';
 import 'features/review/data/review_repository.dart';
 import 'features/review/data/study_repository.dart';
@@ -44,6 +47,16 @@ Future<AppServices> openAppServices() async {
     );
     await dictionary.start();
     unawaited(dictionary.refresh());
+    final fill = FillDecoyPools(
+      decoys: DriftDecoyRepository(db),
+      readings: dictionary,
+    );
+    unawaited(fill.retryDue(DateTime.now()));
+    dictionary.changes.listen((status) {
+      if (status is DictionaryReady) {
+        unawaited(fill.retryDue(DateTime.now()));
+      }
+    });
     return (db: db, reading: dictionary, dictionary: dictionary);
   } catch (_) {
     await db.close();
@@ -96,6 +109,9 @@ class _StartupAppState extends State<StartupApp> {
               ),
               studyRepositoryProvider.overrideWithValue(
                 DriftStudyRepository(services.db),
+              ),
+              decoyRepositoryProvider.overrideWithValue(
+                DriftDecoyRepository(services.db),
               ),
               reviewRepositoryProvider.overrideWithValue(
                 DriftReviewRepository(services.db),

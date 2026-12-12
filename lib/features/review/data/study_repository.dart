@@ -61,12 +61,15 @@ class DriftStudyRepository implements StudyRepository {
       db.decks,
     )..where((deck) => deck.id.equals(deckId))).getSingle();
 
-    return Entry(
+    return Entry.fromStored(
       id: row.id,
       kanji: row.kanji,
       reading: row.reading,
       gloss: row.gloss,
       glossLanguage: GlossLanguage.values.byName(deck.glossLang),
+      writing: row.writing,
+      kanjiEnabled: row.kanjiEnabled,
+      pos: row.pos,
     );
   }
 

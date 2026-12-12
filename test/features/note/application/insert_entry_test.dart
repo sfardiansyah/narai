@@ -150,6 +150,36 @@ void main() {
     },
   );
 
+  test('the save hook receives the stored Entry and its directions', () async {
+    Entry? saved;
+    int? savedDeck;
+    List<CardDirection>? savedDirections;
+    insertEntry = InsertEntry(
+      entries,
+      onSaved: (entry, deckId, directions, now) async {
+        saved = entry;
+        savedDeck = deckId;
+        savedDirections = directions;
+      },
+    );
+
+    final result = await insertEntry(
+      deck: deck,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      now: now,
+    );
+
+    expect(saved?.id, (result as EntryInserted).entry.id);
+    expect(savedDeck, deck.id);
+    expect(savedDirections, hasLength(6));
+    expect(
+      savedDirections,
+      contains(const CardDirection(Face.reading, Face.gloss)),
+    );
+  });
+
   test('part of speech and manual decoys reach the Entry repository', () async {
     final result = await insertEntry(
       deck: deck,
