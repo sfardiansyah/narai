@@ -18,6 +18,10 @@ class SubmitAnswer {
     required int responseMs,
     required DateTime now,
     bool guessed = false,
+    int? sessionId,
+    int roundNo = 0,
+    DateTime? buryUntil,
+    int leechThreshold = 8,
   }) async {
     final correct = chosen == sessionCard.answer;
     final cappedMs = min(responseMs, timerCapMs);
@@ -38,6 +42,8 @@ class SubmitAnswer {
       correct: correct,
       guessed: guessed,
       reviewedAt: now,
+      sessionId: sessionId,
+      roundNo: roundNo,
     );
     final schedule = scheduler.schedule(
       now: now,
@@ -45,7 +51,12 @@ class SubmitAnswer {
       card: sessionCard.card,
     );
 
-    await reviews.record(review, schedule);
+    await reviews.record(
+      review,
+      schedule,
+      buryUntil: buryUntil,
+      leechThreshold: leechThreshold,
+    );
     return review;
   }
 }

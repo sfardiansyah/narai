@@ -52,13 +52,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dailyLimits => 'Daily limits';
 
   @override
-  String get newEntriesPerDay => 'New notes per day';
+  String get newEntriesPerDay => 'New entries per day';
 
   @override
   String get reviewsPerDay => 'Reviews per day';
 
   @override
   String get roundSize => 'Round size';
+
+  @override
+  String get leechThreshold => 'Lapses before suspension';
+
+  @override
+  String get unlockStability => 'Unlock stability (days)';
+
+  @override
+  String get unlockStabilityHelp =>
+      'Gloss→kanji and Gloss→reading stay hidden until recognition directions reach this stability.';
 
   @override
   String get dayBoundary => 'Day starts at';
@@ -287,4 +297,50 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get posOther => 'other';
+
+  @override
+  String get undo => 'Undo';
+
+  @override
+  String roundRecap(int round) {
+    return 'Round $round';
+  }
+
+  @override
+  String roundScore(int correct, int size) {
+    return '$correct of $size correct';
+  }
+
+  @override
+  String averageResponse(String seconds) {
+    return 'Average response time: $seconds s';
+  }
+
+  @override
+  String remainingCards(int count) {
+    return '$count cards remaining';
+  }
+
+  @override
+  String sessionScore(int correct, int answers) {
+    return 'Session: $correct of $answers correct';
+  }
+
+  @override
+  String get nextRound => 'Next round';
+
+  @override
+  String get finishReview => 'Finish';
+
+  @override
+  String get gradeAgain => 'Again';
+
+  @override
+  String get gradeHard => 'Hard';
+
+  @override
+  String get gradeGood => 'Good';
+
+  @override
+  String get gradeEasy => 'Easy';
 }

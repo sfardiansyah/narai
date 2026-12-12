@@ -64,10 +64,15 @@ class Card {
     required this.entryId,
     required this.promptFace,
     required this.answerFace,
+    this.due,
     this.stability,
     this.difficulty,
     this.state = CardState.fresh,
     this.lastReviewedAt,
+    this.reps = 0,
+    this.lapses = 0,
+    this.buriedUntil,
+    this.suspended = false,
   });
 
   final int id;
@@ -75,9 +80,16 @@ class Card {
   final Face promptFace;
   final Face answerFace;
 
+  /// When the Card is next due; null on a Card built without storage.
+  final DateTime? due;
+
   /// FSRS memory state; null until the Card has been reviewed.
   final double? stability;
   final double? difficulty;
   final CardState state;
   final DateTime? lastReviewedAt;
+  final int reps;
+  final int lapses;
+  final DateTime? buriedUntil;
+  final bool suspended;
 }

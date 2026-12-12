@@ -15,11 +15,6 @@ final submitAnswerProvider = Provider<SubmitAnswer>(
   ),
 );
 
-final sessionProvider = FutureProvider.family<SessionCard?, int>(
-  (ref, deckId) =>
-      ref.watch(buildSessionProvider)(DateTime.now(), deckId: deckId),
-);
-
 final reviewCountProvider = FutureProvider<int>(
   (ref) => ref.watch(reviewRepositoryProvider).count(),
 );

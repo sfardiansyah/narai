@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,6 +14,8 @@ const _saveButton = Key('settings.save');
 const _roundSize = Key('settings.roundSize');
 const _dailyNewEntries = Key('settings.newEntries');
 const _dailyReviews = Key('settings.reviews');
+const _leechThreshold = Key('settings.leechThreshold');
+const _unlockStability = Key('settings.unlockStability');
 const _dayBoundary = Key('settings.dayBoundary');
 const _reminder = Key('settings.reminder');
 const _reminderTime = Key('settings.reminderTime');
@@ -29,6 +33,8 @@ class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
   final _round = TextEditingController();
   final _newNotes = TextEditingController();
   final _reviews = TextEditingController();
+  final _leech = TextEditingController();
+  final _unlock = TextEditingController();
   late Set<CardDirection> _directions;
   int _boundaryHour = 4;
   bool _reminderEnabled = false;
@@ -50,6 +56,8 @@ class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
       _round.text = '${settings.roundSize}';
       _newNotes.text = '${settings.dailyNewEntries}';
       _reviews.text = '${settings.dailyReviews}';
+      _leech.text = '${settings.leechThreshold}';
+      _unlock.text = '${settings.unlockStability}';
       _boundaryHour = settings.dayBoundaryHour;
       _reminderEnabled = settings.reminderEnabled;
       _reminderTimeOfDay = _parseTime(settings.reminderTime);
@@ -62,6 +70,8 @@ class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
     _round.dispose();
     _newNotes.dispose();
     _reviews.dispose();
+    _leech.dispose();
+    _unlock.dispose();
     super.dispose();
   }
 
@@ -70,12 +80,18 @@ class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
     final round = int.tryParse(_round.text);
     final newNotes = int.tryParse(_newNotes.text);
     final reviews = int.tryParse(_reviews.text);
+    final leech = int.tryParse(_leech.text);
+    final unlock = double.tryParse(_unlock.text);
     if (round == null ||
         newNotes == null ||
         reviews == null ||
+        leech == null ||
+        unlock == null ||
         round <= 0 ||
         newNotes <= 0 ||
-        reviews <= 0) {
+        reviews <= 0 ||
+        leech <= 0 ||
+        unlock <= 0) {
       _show(l10n.invalidSettings);
       return;
     }
@@ -84,18 +100,25 @@ class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
       await ref
           .read(deckRepositoryProvider)
           .saveEnabledDirections(widget.deck.id, _directions);
-      await ref
-          .read(settingsRepositoryProvider)
-          .save(
-            AppSettings(
-              roundSize: round,
-              dayBoundaryHour: _boundaryHour,
-              dailyNewEntries: newNotes,
-              dailyReviews: reviews,
-              reminderEnabled: _reminderEnabled,
-              reminderTime: _formatTime(_reminderTimeOfDay),
-            ),
-          );
+      final settings = AppSettings(
+        roundSize: round,
+        dayBoundaryHour: _boundaryHour,
+        dailyNewEntries: newNotes,
+        dailyReviews: reviews,
+        leechThreshold: leech,
+        unlockStability: unlock,
+        reminderEnabled: _reminderEnabled,
+        reminderTime: _formatTime(_reminderTimeOfDay),
+      );
+      await ref.read(settingsRepositoryProvider).save(settings);
+      final reminders = ref.read(reminderServiceProvider);
+      if (reminders != null) {
+        unawaited(
+          reminders
+              .sync(settings, requestPermission: settings.reminderEnabled)
+              .catchError((_) {}),
+        );
+      }
       if (!mounted) return;
       Navigator.of(context).maybePop();
     } catch (_) {
@@ -190,6 +213,24 @@ class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
               controller: _round,
               label: l10n.roundSize,
             ),
+            _NumberField(
+              fieldKey: _leechThreshold,
+              controller: _leech,
+              label: l10n.leechThreshold,
+            ),
+            TextField(
+              key: _unlockStability,
+              controller: _unlock,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: l10n.unlockStability,
+                helperText: l10n.unlockStabilityHelp,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
             const Divider(),
             DropdownButtonFormField<int>(
               key: _dayBoundary,

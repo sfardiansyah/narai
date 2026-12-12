@@ -16,7 +16,11 @@ class DriftStudyRepository implements StudyRepository {
   final AppDatabase db;
 
   @override
-  Future<Card?> nextDueCard(DateTime now, {int? deckId}) async {
+  Future<Card?> nextDueCard(
+    DateTime now, {
+    int? deckId,
+    Set<int> skip = const {},
+  }) async {
     final query =
         db.select(db.cards).join([
             innerJoin(
@@ -27,26 +31,80 @@ class DriftStudyRepository implements StudyRepository {
             ),
             innerJoin(db.entries, db.entries.id.equalsExp(db.cards.entryId)),
           ])
-          ..where(db.cards.due.isSmallerOrEqualValue(now))
+          ..where(
+            db.cards.due.isSmallerOrEqualValue(now) &
+                db.cards.suspended.equals(false) &
+                (db.cards.buriedUntil.isNull() |
+                    db.cards.buriedUntil.isSmallerOrEqualValue(now)),
+          )
           ..orderBy([OrderingTerm.asc(db.cards.due)])
           ..limit(1);
     if (deckId != null) {
       query.where(db.entries.deckId.equals(deckId));
     }
+    if (skip.isNotEmpty) {
+      query.where(db.cards.id.isNotIn(skip));
+    }
     final row = await query.getSingleOrNull();
-    if (row == null) return null;
+    return row == null ? null : _toCard(row.readTable(db.cards));
+  }
 
-    final card = row.readTable(db.cards);
-    return Card(
-      id: card.id,
-      entryId: card.entryId,
-      promptFace: Face.values.byName(card.promptFace),
-      answerFace: Face.values.byName(card.answerFace),
-      stability: card.stability,
-      difficulty: card.difficulty,
-      state: CardState.fromStored(card.state),
-      lastReviewedAt: card.lastReview,
-    );
+  @override
+  Future<List<Card>> cardsForEntry(int entryId) async {
+    final rows = await (db.select(
+      db.cards,
+    )..where((card) => card.entryId.equals(entryId))).get();
+    return [for (final row in rows) _toCard(row)];
+  }
+
+  @override
+  Future<int> dueCount(DateTime now, {int? deckId}) async {
+    final count = db.cards.id.count();
+    final query =
+        db.selectOnly(db.cards).join([
+            innerJoin(
+              db.decoyPools,
+              db.decoyPools.entryId.equalsExp(db.cards.entryId) &
+                  db.decoyPools.face.equalsExp(db.cards.answerFace) &
+                  db.decoyPools.status.equals('ready'),
+            ),
+            innerJoin(db.entries, db.entries.id.equalsExp(db.cards.entryId)),
+          ])
+          ..addColumns([count])
+          ..where(
+            db.cards.due.isSmallerOrEqualValue(now) &
+                db.cards.suspended.equals(false) &
+                (db.cards.buriedUntil.isNull() |
+                    db.cards.buriedUntil.isSmallerOrEqualValue(now)),
+          );
+    if (deckId != null) {
+      query.where(db.entries.deckId.equals(deckId));
+    }
+    final row = await query.getSingle();
+    return row.read(count) ?? 0;
+  }
+
+  @override
+  Future<bool> hasReviews(int entryId) async {
+    final row =
+        await (db.select(db.reviewLogs).join([
+                innerJoin(
+                  db.cards,
+                  db.cards.id.equalsExp(db.reviewLogs.cardId),
+                ),
+              ])
+              ..where(db.cards.entryId.equals(entryId))
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null;
+  }
+
+  @override
+  Future<Card?> cardById(int id) async {
+    final row = await (db.select(
+      db.cards,
+    )..where((card) => card.id.equals(id))).getSingleOrNull();
+    return row == null ? null : _toCard(row);
   }
 
   @override
@@ -95,4 +153,20 @@ class DriftStudyRepository implements StudyRepository {
       decoys: (jsonDecode(pool.items) as List).cast<String>(),
     );
   }
+
+  Card _toCard(CardRow row) => Card(
+    id: row.id,
+    entryId: row.entryId,
+    promptFace: Face.values.byName(row.promptFace),
+    answerFace: Face.values.byName(row.answerFace),
+    due: row.due,
+    stability: row.stability,
+    difficulty: row.difficulty,
+    state: CardState.fromStored(row.state),
+    lastReviewedAt: row.lastReview,
+    reps: row.reps,
+    lapses: row.lapses,
+    buriedUntil: row.buriedUntil,
+    suspended: row.suspended,
+  );
 }

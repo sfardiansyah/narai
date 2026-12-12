@@ -23,6 +23,7 @@ void main() {
             db: db,
             reading: const _EmptyReadingSource(),
             dictionary: null,
+            reminders: null,
           );
         },
       ),

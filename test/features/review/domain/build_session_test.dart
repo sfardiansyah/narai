@@ -1,0 +1,160 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:seikai/features/decoy/domain/decoy_set.dart';
+import 'package:seikai/features/deck/domain/gloss_language.dart';
+import 'package:seikai/features/note/domain/card.dart';
+import 'package:seikai/features/note/domain/entry.dart';
+import 'package:seikai/features/note/domain/face.dart';
+import 'package:seikai/features/review/domain/build_session.dart';
+import 'package:seikai/features/review/domain/repositories.dart';
+import 'package:seikai/features/settings/domain/settings.dart';
+
+void main() {
+  final now = DateTime.utc(2026, 12, 8, 10);
+
+  Card card(
+    Face prompt,
+    Face answer, {
+    double? stability,
+    int id = 10,
+    DateTime? due,
+  }) => Card(
+    id: id,
+    entryId: 1,
+    promptFace: prompt,
+    answerFace: answer,
+    due: due ?? now,
+    stability: stability,
+  );
+
+  test('Gloss→kanji waits for both recognition directions', () async {
+    final later = now.add(const Duration(days: 2));
+    final study = FakeStudy([
+      card(Face.gloss, Face.kanji, id: 1),
+      card(Face.kanji, Face.gloss, stability: 1, id: 2, due: later),
+      card(Face.reading, Face.gloss, stability: 0.5, id: 3, due: later),
+    ]);
+
+    final result = await BuildSession(study)(now);
+
+    expect(result, isNull);
+  });
+
+  test('Gloss→kanji unlocks once recognition directions are stable', () async {
+    final later = now.add(const Duration(days: 2));
+    final study = FakeStudy([
+      card(Face.gloss, Face.kanji, id: 1),
+      card(Face.kanji, Face.gloss, stability: 1, id: 2, due: later),
+      card(Face.reading, Face.gloss, stability: 2, id: 3, due: later),
+    ]);
+
+    final result = await BuildSession(study)(now);
+
+    expect(result?.card.id, 1);
+  });
+
+  test(
+    'a fresh Card is passed over when the daily new limit is used up',
+    () async {
+      final study = FakeStudy(
+        [
+          card(Face.kanji, Face.gloss, id: 1),
+          Card(
+            id: 2,
+            entryId: 2,
+            promptFace: Face.kanji,
+            answerFace: Face.gloss,
+            due: now,
+            state: CardState.review,
+            stability: 3,
+          ),
+        ],
+        entries: {
+          2: const Entry(
+            id: 2,
+            kanji: '犬',
+            reading: 'いぬ',
+            gloss: 'anjing',
+            glossLanguage: GlossLanguage.id,
+          ),
+        },
+        decoys: {
+          2: const DecoySet(
+            id: 2,
+            entryId: 2,
+            answerFace: Face.gloss,
+            decoys: ['kucing', 'burung', 'ikan'],
+          ),
+        },
+      );
+
+      final result = await BuildSession(study)(
+        now,
+        settings: const AppSettings(),
+        allowNew: false,
+      );
+
+      expect(result?.card.id, 2);
+    },
+  );
+}
+
+class FakeStudy implements StudyRepository {
+  FakeStudy(
+    this.cards, {
+    Map<int, Entry>? entries,
+    Map<int, DecoySet>? decoys,
+    this.presentEntry = const Entry(
+      id: 1,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+    ),
+    this.presentDecoys = const DecoySet(
+      id: 1,
+      entryId: 1,
+      answerFace: Face.gloss,
+      decoys: ['anjing', 'burung', 'ikan'],
+    ),
+  }) : entries = entries ?? {1: presentEntry},
+       decoys = decoys ?? {1: presentDecoys};
+
+  final List<Card> cards;
+  final Map<int, Entry> entries;
+  final Map<int, DecoySet> decoys;
+  final Entry presentEntry;
+  final DecoySet presentDecoys;
+
+  @override
+  Future<Card?> nextDueCard(
+    DateTime now, {
+    int? deckId,
+    Set<int> skip = const {},
+  }) async {
+    for (final card in cards) {
+      if (!skip.contains(card.id) && !card.due!.isAfter(now)) return card;
+    }
+    return null;
+  }
+
+  @override
+  Future<List<Card>> cardsForEntry(int entryId) async =>
+      cards.where((card) => card.entryId == entryId).toList();
+
+  @override
+  Future<Card?> cardById(int id) async =>
+      cards.where((card) => card.id == id).firstOrNull;
+
+  @override
+  Future<int> dueCount(DateTime now, {int? deckId}) async => cards.length;
+
+  @override
+  Future<bool> hasReviews(int entryId) async => false;
+
+  @override
+  Future<Entry?> entryById(int id) async => entries[id];
+
+  @override
+  Future<DecoySet?> decoySetFor(int entryId, Face answerFace) async =>
+      decoys[entryId];
+}

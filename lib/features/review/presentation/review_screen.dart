@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/widgets/load_error.dart';
+import '../../settings/domain/settings.dart';
 import '../domain/build_session.dart';
+import '../domain/grade.dart';
 import '../domain/review.dart';
+import '../domain/session.dart';
 import 'providers.dart';
 
 class ReviewScreen extends ConsumerStatefulWidget {
@@ -20,25 +25,93 @@ class ReviewScreen extends ConsumerStatefulWidget {
 class _ReviewScreenState extends ConsumerState<ReviewScreen>
     with WidgetsBindingObserver {
   final Stopwatch _responseTime = Stopwatch();
-  int? _shownCardId;
-  Review? _review;
-  String? _chosen;
-  bool _submitting = false;
+  ReviewSession? _session;
+  AppSettings _settings = const AppSettings();
+  Object? _error;
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // The provider outlives this screen; without this a cached session would
-    // replay a Card the user already answered.
-    ref.invalidate(sessionProvider(widget.deckId));
+    _start();
+  }
+
+  Future<void> _start() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      // Settings are an enhancement: a preview or a test without a database
+      // still reviews with the defaults.
+      final settings = await _loadSettings();
+      _settings = settings;
+      final session = ReviewSession(
+        deckId: widget.deckId,
+        settings: settings,
+        build: ref.read(buildSessionProvider),
+        study: ref.read(studyRepositoryProvider),
+        reviews: ref.read(reviewRepositoryProvider),
+        submitAnswer: ref.read(submitAnswerProvider),
+      );
+      await session.start();
+      if (!mounted) return;
+      setState(() {
+        _session = session;
+        _loading = false;
+      });
+      _startTimerAfterFrame();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<AppSettings> _loadSettings() async {
+    try {
+      return await ref.read(settingsRepositoryProvider).load();
+    } catch (_) {
+      return const AppSettings();
+    }
+  }
+
+  /// A reminder scheduled earlier no longer fits once Cards are answered.
+  void _syncReminder() {
+    final reminders = ref.read(reminderServiceProvider);
+    if (reminders == null) return;
+    unawaited(reminders.sync(_settings).catchError((_) {}));
+  }
+
+  void _startTimer() {
+    if (_session?.phase == ReviewPhase.card) {
+      _responseTime
+        ..reset()
+        ..start();
+    } else {
+      _responseTime
+        ..stop()
+        ..reset();
+    }
+  }
+
+  /// The timer starts once the options are laid out, not when data arrives.
+  void _startTimerAfterFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _startTimer();
+    });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
       case AppLifecycleState.resumed:
-        if (_review == null && !_submitting && _shownCardId != null) {
+        if (_session?.phase == ReviewPhase.card &&
+            _session?.lastReview == null &&
+            _session?.current != null) {
           _responseTime.start();
         }
       case AppLifecycleState.inactive:
@@ -58,51 +131,71 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
   }
 
   Future<void> _select(SessionCard sessionCard, String option) async {
-    if (_review != null || _submitting) return;
+    final session = _session;
+    if (session == null || session.lastReview != null) return;
 
     _responseTime.stop();
-    setState(() => _submitting = true);
 
     try {
-      final review = await ref.read(submitAnswerProvider)(
-        sessionCard: sessionCard,
-        chosen: option,
-        responseMs: _responseTime.elapsedMilliseconds,
-        now: DateTime.now(),
-      );
+      await session.submit(option, _responseTime.elapsedMilliseconds);
       if (!mounted) return;
-      setState(() {
-        _review = review;
-        _chosen = option;
-        _submitting = false;
-      });
+      setState(() {});
       ref.invalidate(reviewCountProvider);
+      _syncReminder();
     } catch (_) {
       if (!mounted) return;
-      setState(() => _submitting = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context).loadError)),
       );
     }
   }
 
-  void _next() {
-    setState(() {
-      _review = null;
-      _chosen = null;
-      _shownCardId = null;
-      _submitting = false;
-    });
-    ref.invalidate(sessionProvider(widget.deckId));
+  Future<void> _next() async {
+    final session = _session;
+    if (session == null) return;
+    await session.next();
+    if (!mounted) return;
+    setState(() {});
+    _startTimerAfterFrame();
     ref.invalidate(reviewCountProvider);
   }
 
+  Future<void> _nextRound() async {
+    final session = _session;
+    if (session == null) return;
+    await session.startNextRound();
+    if (!mounted) return;
+    setState(() {});
+    _startTimerAfterFrame();
+  }
+
+  Future<void> _finish() async {
+    final session = _session;
+    if (session == null) return;
+    await session.finish();
+    if (!mounted) return;
+    setState(() {});
+    ref.invalidate(reviewCountProvider);
+    _syncReminder();
+  }
+
+  Future<void> _undo() async {
+    final session = _session;
+    if (session == null) return;
+    await session.undo();
+    if (!mounted) return;
+    setState(() {});
+    ref.invalidate(reviewCountProvider);
+    _syncReminder();
+    _startTimerAfterFrame();
+  }
+
   Future<void> _report(SessionCard sessionCard, String option) async {
-    if (_review != null || _submitting) return;
+    final session = _session;
+    if (session == null || session.lastReview != null) return;
     final fill = ref.read(fillDecoyPoolsProvider);
     if (fill == null) return;
 
-    setState(() => _submitting = true);
     try {
       await fill.reportBad(
         entry: sessionCard.entry,
@@ -115,10 +208,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context).decoyReported)),
       );
-      _next();
+      await session.reshow();
+      if (!mounted) return;
+      setState(() {});
+      _startTimerAfterFrame();
     } catch (_) {
       if (!mounted) return;
-      setState(() => _submitting = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context).decoyReportError)),
       );
@@ -128,45 +223,42 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final session = ref.watch(sessionProvider(widget.deckId));
-
-    ref.listen(sessionProvider(widget.deckId), (previous, next) {
-      final card = next.value;
-      if (card != null && card.card.id != _shownCardId) {
-        setState(() {
-          _shownCardId = card.card.id;
-          _review = null;
-          _chosen = null;
-          _responseTime
-            ..reset()
-            ..start();
-        });
-      }
-    });
+    final session = _session;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.review)),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: session.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, stackTrace) => LoadError(onRetry: _next),
-            data: (sessionCard) => sessionCard == null
-                ? _EmptySession()
-                : _CardView(
-                    sessionCard: sessionCard,
-                    review: _review,
-                    chosen: _chosen,
-                    submitting: _submitting,
-                    onSelect: (option) => _select(sessionCard, option),
-                    onReport: (option) => _report(sessionCard, option),
-                    onNext: _next,
-                  ),
-          ),
+          child: _body(session),
         ),
       ),
     );
+  }
+
+  Widget _body(ReviewSession? session) {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_error != null) return LoadError(onRetry: _start);
+    if (session == null) return LoadError(onRetry: _start);
+
+    return switch (session.phase) {
+      ReviewPhase.card when session.current != null => _CardView(
+        sessionCard: session.current!,
+        review: session.lastReview,
+        submitting: false,
+        onSelect: (option) => _select(session.current!, option),
+        onReport: (option) => _report(session.current!, option),
+        onNext: _next,
+        onUndo: session.canUndo ? _undo : null,
+      ),
+      ReviewPhase.recap when session.recap != null => _RecapView(
+        recap: session.recap!,
+        totals: session.totals,
+        onNextRound: _nextRound,
+        onFinish: _finish,
+      ),
+      _ => _FinishedView(totals: session.totals),
+    };
   }
 }
 
@@ -174,20 +266,20 @@ class _CardView extends StatelessWidget {
   const _CardView({
     required this.sessionCard,
     required this.review,
-    required this.chosen,
     required this.submitting,
     required this.onSelect,
     required this.onReport,
     required this.onNext,
+    required this.onUndo,
   });
 
   final SessionCard sessionCard;
   final Review? review;
-  final String? chosen;
   final bool submitting;
   final ValueChanged<String> onSelect;
   final ValueChanged<String> onReport;
   final VoidCallback onNext;
+  final VoidCallback? onUndo;
 
   @override
   Widget build(BuildContext context) {
@@ -218,7 +310,7 @@ class _CardView extends StatelessWidget {
                 child: _OptionButton(
                   label: option,
                   isAnswer: option == sessionCard.answer,
-                  isChosen: option == chosen,
+                  isChosen: option == review?.chosen,
                   answered: answered,
                   enabled: !answered && !submitting,
                   onPressed: () => onSelect(option),
@@ -246,12 +338,141 @@ class _CardView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          FilledButton(onPressed: onNext, child: Text(l10n.next)),
+          Row(
+            children: [
+              if (onUndo != null)
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: onUndo,
+                    child: Text(l10n.undo),
+                  ),
+                ),
+              if (onUndo != null) const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(onPressed: onNext, child: Text(l10n.next)),
+              ),
+            ],
+          ),
         ],
       ],
     );
   }
 }
+
+class _RecapView extends ConsumerWidget {
+  const _RecapView({
+    required this.recap,
+    required this.totals,
+    required this.onNextRound,
+    required this.onFinish,
+  });
+
+  final RoundRecap recap;
+  final SessionTotals totals;
+  final VoidCallback onNextRound;
+  final VoidCallback onFinish;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final reviewCount = ref.watch(reviewCountProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          l10n.roundRecap(recap.roundNo),
+          style: theme.textTheme.headlineSmall,
+        ),
+        const SizedBox(height: 8),
+        Text(l10n.roundScore(recap.correct, recap.size)),
+        Text(l10n.averageResponse(_seconds(recap.averageMs))),
+        Text(l10n.remainingCards(recap.remaining)),
+        const SizedBox(height: 16),
+        Expanded(
+          child: ListView(
+            children: [
+              for (final answer in recap.answers)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('${answer.card.prompt} → ${answer.card.answer}'),
+                  subtitle: Text(_gradeLabel(l10n, answer.review.grade)),
+                ),
+            ],
+          ),
+        ),
+        if (recap.last) ...[
+          const Divider(),
+          Text(l10n.noCardsDue),
+          const SizedBox(height: 8),
+          reviewCount.when(
+            loading: () => const SizedBox.shrink(),
+            error: (error, stackTrace) => const SizedBox.shrink(),
+            data: (count) => Text(l10n.reviewCount(count)),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            l10n.sessionScore(totals.correct, totals.answers),
+            style: theme.textTheme.titleMedium,
+          ),
+          Text(l10n.averageResponse(_seconds(totals.averageMs))),
+          const SizedBox(height: 12),
+        ],
+        if (!recap.last)
+          FilledButton(onPressed: onNextRound, child: Text(l10n.nextRound)),
+        if (!recap.last) const SizedBox(height: 8),
+        OutlinedButton(onPressed: onFinish, child: Text(l10n.finishReview)),
+      ],
+    );
+  }
+}
+
+class _FinishedView extends ConsumerWidget {
+  const _FinishedView({required this.totals});
+
+  final SessionTotals totals;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final reviewCount = ref.watch(reviewCountProvider);
+
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(l10n.noCardsDue, textAlign: TextAlign.center),
+          const SizedBox(height: 8),
+          reviewCount.when(
+            loading: () => const SizedBox.shrink(),
+            error: (error, stackTrace) => const SizedBox.shrink(),
+            data: (count) => Text(l10n.reviewCount(count)),
+          ),
+          if (totals.answers > 0) ...[
+            const SizedBox(height: 16),
+            Text(
+              l10n.sessionScore(totals.correct, totals.answers),
+              style: theme.textTheme.titleMedium,
+            ),
+            Text(l10n.averageResponse(_seconds(totals.averageMs))),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+String _seconds(int milliseconds) => (milliseconds / 1000).toStringAsFixed(1);
+
+String _gradeLabel(AppLocalizations l10n, Grade grade) => switch (grade) {
+  Grade.again => l10n.gradeAgain,
+  Grade.hard => l10n.gradeHard,
+  Grade.good => l10n.gradeGood,
+  Grade.easy => l10n.gradeEasy,
+};
 
 class _OptionButton extends StatelessWidget {
   const _OptionButton({
@@ -289,31 +510,6 @@ class _OptionButton extends StatelessWidget {
           textStyle: theme.textTheme.titleMedium,
         ),
         child: Text(label),
-      ),
-    );
-  }
-}
-
-class _EmptySession extends ConsumerWidget {
-  const _EmptySession();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final reviewCount = ref.watch(reviewCountProvider);
-
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(l10n.noCardsDue, textAlign: TextAlign.center),
-          const SizedBox(height: 8),
-          reviewCount.when(
-            loading: () => const SizedBox.shrink(),
-            error: (error, stackTrace) => const SizedBox.shrink(),
-            data: (count) => Text(l10n.reviewCount(count)),
-          ),
-        ],
       ),
     );
   }

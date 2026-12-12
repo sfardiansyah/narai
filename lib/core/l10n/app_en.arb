@@ -13,9 +13,12 @@
   "deckSettings": "Deck settings",
   "enabledDirections": "Enabled directions",
   "dailyLimits": "Daily limits",
-  "newEntriesPerDay": "New notes per day",
+  "newEntriesPerDay": "New entries per day",
   "reviewsPerDay": "Reviews per day",
   "roundSize": "Round size",
+  "leechThreshold": "Lapses before suspension",
+  "unlockStability": "Unlock stability (days)",
+  "unlockStabilityHelp": "Gloss→kanji and Gloss→reading stay hidden until recognition directions reach this stability.",
   "dayBoundary": "Day starts at",
   "reminders": "Daily reminder",
   "reminderTime": "Reminder time",
@@ -93,5 +96,58 @@
   "posCounter": "counter",
   "posPrefix": "prefix",
   "posSuffix": "suffix",
-  "posOther": "other"
+  "posOther": "other",
+  "undo": "Undo",
+  "roundRecap": "Round {round}",
+  "@roundRecap": {
+    "placeholders": {
+      "round": {
+        "type": "int"
+      }
+    }
+  },
+  "roundScore": "{correct} of {size} correct",
+  "@roundScore": {
+    "placeholders": {
+      "correct": {
+        "type": "int"
+      },
+      "size": {
+        "type": "int"
+      }
+    }
+  },
+  "averageResponse": "Average response time: {seconds} s",
+  "@averageResponse": {
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "remainingCards": "{count} cards remaining",
+  "@remainingCards": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionScore": "Session: {correct} of {answers} correct",
+  "@sessionScore": {
+    "placeholders": {
+      "correct": {
+        "type": "int"
+      },
+      "answers": {
+        "type": "int"
+      }
+    }
+  },
+  "nextRound": "Next round",
+  "finishReview": "Finish",
+  "gradeAgain": "Again",
+  "gradeHard": "Hard",
+  "gradeGood": "Good",
+  "gradeEasy": "Easy"
 }

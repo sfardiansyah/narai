@@ -67,6 +67,73 @@ void main() {
     expect(card!.answerFace, Face.gloss);
   });
 
+  test('buried and suspended Cards are not offered', () async {
+    await seedReviewableEntry(db);
+    final card = (await db.select(db.cards).get()).single;
+    final at = DateTime.now();
+
+    await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
+      CardsCompanion(buriedUntil: Value(at.add(const Duration(hours: 2)))),
+    );
+    expect(await study.nextDueCard(at), isNull);
+    expect(await study.dueCount(at), 0);
+
+    await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
+      const CardsCompanion(buriedUntil: Value(null)),
+    );
+    await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
+      const CardsCompanion(suspended: Value(true)),
+    );
+    expect(await study.nextDueCard(at), isNull);
+
+    await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
+      const CardsCompanion(suspended: Value(false)),
+    );
+    expect(await study.nextDueCard(at), isNotNull);
+  });
+
+  test('skip excludes Cards already presented in the session', () async {
+    await seedReviewableEntry(db);
+    final card = (await db.select(db.cards).get()).single;
+
+    expect(await study.nextDueCard(DateTime.now(), skip: {card.id}), isNull);
+  });
+
+  test('cardsForEntry returns every Card with its memory state', () async {
+    await seedReviewableEntry(db);
+    final card = (await db.select(db.cards).get()).single;
+
+    await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
+      const CardsCompanion(stability: Value(2.5)),
+    );
+
+    final cards = await study.cardsForEntry(card.entryId);
+    expect(cards.single.stability, 2.5);
+    expect(cards.single.due, isNotNull);
+  });
+
+  test('hasReviews is false until a Review Log exists', () async {
+    await seedReviewableEntry(db);
+    final card = (await db.select(db.cards).get()).single;
+
+    expect(await study.hasReviews(card.entryId), isFalse);
+
+    await db
+        .into(db.reviewLogs)
+        .insert(
+          ReviewLogsCompanion.insert(
+            cardId: card.id,
+            grade: 'good',
+            correct: true,
+            chosenOption: 'kucing',
+            responseMs: 500,
+            reviewedAt: DateTime.now(),
+          ),
+        );
+
+    expect(await study.hasReviews(card.entryId), isTrue);
+  });
+
   test('a Deck id scopes the due Card to that Deck', () async {
     final indonesian = await seedDeck(db, name: 'Indonesian');
     final english = await seedDeck(

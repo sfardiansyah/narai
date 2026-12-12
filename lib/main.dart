@@ -21,7 +21,9 @@ import 'features/dictionary/domain/dictionary_status.dart';
 import 'features/note/data/entry_repository.dart';
 import 'features/review/data/review_repository.dart';
 import 'features/review/data/study_repository.dart';
+import 'features/settings/data/local_reminder_scheduler.dart';
 import 'features/settings/data/settings_repository.dart';
+import 'features/settings/domain/reminder.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,6 +34,7 @@ typedef AppServices = ({
   AppDatabase db,
   ReadingSource reading,
   DictionaryService? dictionary,
+  ReminderService? reminders,
 });
 
 /// Opens the local database and starts the background Dictionary Pack check.
@@ -57,10 +60,35 @@ Future<AppServices> openAppServices() async {
         unawaited(fill.retryDue(DateTime.now()));
       }
     });
-    return (db: db, reading: dictionary, dictionary: dictionary);
+    final reminders = await _startReminders(db);
+    return (
+      db: db,
+      reading: dictionary,
+      dictionary: dictionary,
+      reminders: reminders,
+    );
   } catch (_) {
     await db.close();
     rethrow;
+  }
+}
+
+/// Notifications are best effort: a platform that cannot schedule them must
+/// not stop the app from opening.
+Future<ReminderService?> _startReminders(AppDatabase db) async {
+  try {
+    final scheduler = LocalReminderScheduler();
+    await scheduler.initialize();
+    final reminders = ReminderService(
+      study: DriftStudyRepository(db),
+      scheduler: scheduler,
+    );
+    unawaited(
+      DriftSettingsRepository(db).load().then(reminders.sync, onError: (_) {}),
+    );
+    return reminders;
+  } catch (_) {
+    return null;
   }
 }
 
@@ -119,6 +147,8 @@ class _StartupAppState extends State<StartupApp> {
               readingSourceProvider.overrideWithValue(services.reading),
               if (services.dictionary case final dictionary?)
                 dictionaryServiceProvider.overrideWithValue(dictionary),
+              if (services.reminders case final reminders?)
+                reminderServiceProvider.overrideWithValue(reminders),
             ],
             child: const SeikaiApp(),
           );

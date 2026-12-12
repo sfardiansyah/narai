@@ -10,6 +10,8 @@ class Review {
     required this.correct,
     required this.reviewedAt,
     this.guessed = false,
+    this.sessionId,
+    this.roundNo = 0,
   });
 
   final int cardId;
@@ -19,4 +21,6 @@ class Review {
   final bool correct;
   final DateTime reviewedAt;
   final bool guessed;
+  final int? sessionId;
+  final int roundNo;
 }

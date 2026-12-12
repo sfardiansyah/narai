@@ -7,6 +7,8 @@ import 'package:seikai/features/deck/data/deck_repository.dart';
 import 'package:seikai/features/note/data/entry_repository.dart';
 import 'package:seikai/features/review/data/review_repository.dart';
 import 'package:seikai/features/review/data/study_repository.dart';
+import 'package:seikai/features/settings/data/settings_repository.dart';
+import 'package:seikai/features/settings/domain/settings.dart';
 import 'package:seikai/core/router/app.dart';
 import 'package:seikai/core/di/providers.dart';
 
@@ -30,6 +32,9 @@ void main() {
           entryRepositoryProvider.overrideWithValue(DriftEntryRepository(db)),
           studyRepositoryProvider.overrideWithValue(DriftStudyRepository(db)),
           reviewRepositoryProvider.overrideWithValue(DriftReviewRepository(db)),
+          settingsRepositoryProvider.overrideWithValue(
+            DriftSettingsRepository(db),
+          ),
         ],
         child: const SeikaiApp(),
       ),
@@ -71,6 +76,54 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await pumpApp(tester);
     await tester.tap(find.byTooltip('Mulai ulasan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tidak ada kartu yang jatuh tempo.'), findsOneWidget);
+    expect(find.text('Ulasan tersimpan: 1'), findsOneWidget);
+  });
+
+  testWidgets('undo restores the unanswered Card and removes the Review', (
+    tester,
+  ) async {
+    tester.binding.platformDispatcher.localesTestValue = const [Locale('id')];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+
+    await pumpApp(tester);
+    await tester.tap(find.byTooltip('Mulai ulasan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('kucing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Benar'), findsOneWidget);
+
+    await tester.tap(find.text('Urungkan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Benar'), findsNothing);
+    expect(await db.select(db.reviewLogs).get(), isEmpty);
+
+    await tester.tap(find.text('kucing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Benar'), findsOneWidget);
+  });
+
+  testWidgets('a Round recap ends the session with its totals', (tester) async {
+    tester.binding.platformDispatcher.localesTestValue = const [Locale('id')];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    await DriftSettingsRepository(db).save(const AppSettings(roundSize: 1));
+
+    await pumpApp(tester);
+    await tester.tap(find.byTooltip('Mulai ulasan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('kucing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Berikutnya'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ronde 1'), findsOneWidget);
+    expect(find.text('1 dari 1 benar'), findsOneWidget);
+    expect(find.text('Selesai'), findsOneWidget);
+
+    await tester.tap(find.text('Selesai'));
     await tester.pumpAndSettle();
 
     expect(find.text('Tidak ada kartu yang jatuh tempo.'), findsOneWidget);

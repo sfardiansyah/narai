@@ -191,6 +191,24 @@ abstract class AppLocalizations {
   /// **'Ukuran ronde'**
   String get roundSize;
 
+  /// No description provided for @leechThreshold.
+  ///
+  /// In id, this message translates to:
+  /// **'Lupa sebelum ditangguhkan'**
+  String get leechThreshold;
+
+  /// No description provided for @unlockStability.
+  ///
+  /// In id, this message translates to:
+  /// **'Stabilitas untuk membuka (hari)'**
+  String get unlockStability;
+
+  /// No description provided for @unlockStabilityHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Arti→kanji dan arti→bacaan tetap tersembunyi sampai arah mengenali mencapai stabilitas ini.'**
+  String get unlockStabilityHelp;
+
   /// No description provided for @dayBoundary.
   ///
   /// In id, this message translates to:
@@ -616,6 +634,78 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'lainnya'**
   String get posOther;
+
+  /// No description provided for @undo.
+  ///
+  /// In id, this message translates to:
+  /// **'Urungkan'**
+  String get undo;
+
+  /// No description provided for @roundRecap.
+  ///
+  /// In id, this message translates to:
+  /// **'Ronde {round}'**
+  String roundRecap(int round);
+
+  /// No description provided for @roundScore.
+  ///
+  /// In id, this message translates to:
+  /// **'{correct} dari {size} benar'**
+  String roundScore(int correct, int size);
+
+  /// No description provided for @averageResponse.
+  ///
+  /// In id, this message translates to:
+  /// **'Rata-rata waktu jawab: {seconds} detik'**
+  String averageResponse(String seconds);
+
+  /// No description provided for @remainingCards.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} kartu tersisa'**
+  String remainingCards(int count);
+
+  /// No description provided for @sessionScore.
+  ///
+  /// In id, this message translates to:
+  /// **'Sesi: {correct} dari {answers} benar'**
+  String sessionScore(int correct, int answers);
+
+  /// No description provided for @nextRound.
+  ///
+  /// In id, this message translates to:
+  /// **'Ronde berikutnya'**
+  String get nextRound;
+
+  /// No description provided for @finishReview.
+  ///
+  /// In id, this message translates to:
+  /// **'Selesai'**
+  String get finishReview;
+
+  /// No description provided for @gradeAgain.
+  ///
+  /// In id, this message translates to:
+  /// **'Ulangi'**
+  String get gradeAgain;
+
+  /// No description provided for @gradeHard.
+  ///
+  /// In id, this message translates to:
+  /// **'Sulit'**
+  String get gradeHard;
+
+  /// No description provided for @gradeGood.
+  ///
+  /// In id, this message translates to:
+  /// **'Baik'**
+  String get gradeGood;
+
+  /// No description provided for @gradeEasy.
+  ///
+  /// In id, this message translates to:
+  /// **'Mudah'**
+  String get gradeEasy;
 }
 
 class _AppLocalizationsDelegate

@@ -61,6 +61,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get roundSize => 'Ukuran ronde';
 
   @override
+  String get leechThreshold => 'Lupa sebelum ditangguhkan';
+
+  @override
+  String get unlockStability => 'Stabilitas untuk membuka (hari)';
+
+  @override
+  String get unlockStabilityHelp =>
+      'Arti→kanji dan arti→bacaan tetap tersembunyi sampai arah mengenali mencapai stabilitas ini.';
+
+  @override
   String get dayBoundary => 'Hari dimulai pukul';
 
   @override
@@ -287,4 +297,50 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get posOther => 'lainnya';
+
+  @override
+  String get undo => 'Urungkan';
+
+  @override
+  String roundRecap(int round) {
+    return 'Ronde $round';
+  }
+
+  @override
+  String roundScore(int correct, int size) {
+    return '$correct dari $size benar';
+  }
+
+  @override
+  String averageResponse(String seconds) {
+    return 'Rata-rata waktu jawab: $seconds detik';
+  }
+
+  @override
+  String remainingCards(int count) {
+    return '$count kartu tersisa';
+  }
+
+  @override
+  String sessionScore(int correct, int answers) {
+    return 'Sesi: $correct dari $answers benar';
+  }
+
+  @override
+  String get nextRound => 'Ronde berikutnya';
+
+  @override
+  String get finishReview => 'Selesai';
+
+  @override
+  String get gradeAgain => 'Ulangi';
+
+  @override
+  String get gradeHard => 'Sulit';
+
+  @override
+  String get gradeGood => 'Baik';
+
+  @override
+  String get gradeEasy => 'Mudah';
 }

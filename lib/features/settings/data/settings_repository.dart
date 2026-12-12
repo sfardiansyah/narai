@@ -29,6 +29,16 @@ class DriftSettingsRepository implements SettingsRepository {
         SettingsKeys.dailyReviews,
         defaults.dailyReviews,
       ),
+      leechThreshold: _int(
+        values,
+        SettingsKeys.leechThreshold,
+        defaults.leechThreshold,
+      ),
+      unlockStability: _double(
+        values,
+        SettingsKeys.unlockStability,
+        defaults.unlockStability,
+      ),
       reminderEnabled:
           values[SettingsKeys.reminderEnabled] == 'true' ||
           (values[SettingsKeys.reminderEnabled] == null &&
@@ -44,6 +54,8 @@ class DriftSettingsRepository implements SettingsRepository {
       await _put(SettingsKeys.dayBoundary, '${settings.dayBoundaryHour}');
       await _put(SettingsKeys.dailyNewEntries, '${settings.dailyNewEntries}');
       await _put(SettingsKeys.dailyReviews, '${settings.dailyReviews}');
+      await _put(SettingsKeys.leechThreshold, '${settings.leechThreshold}');
+      await _put(SettingsKeys.unlockStability, '${settings.unlockStability}');
       await _put(SettingsKeys.reminderEnabled, '${settings.reminderEnabled}');
       await _put(SettingsKeys.reminderTime, settings.reminderTime);
     });
@@ -55,6 +67,11 @@ class DriftSettingsRepository implements SettingsRepository {
 
   int _int(Map<String, String> values, String key, int fallback) {
     final value = int.tryParse(values[key] ?? '');
+    return value == null || value < 0 ? fallback : value;
+  }
+
+  double _double(Map<String, String> values, String key, double fallback) {
+    final value = double.tryParse(values[key] ?? '');
     return value == null || value < 0 ? fallback : value;
   }
 }

@@ -22,6 +22,8 @@ void main() {
     expect(stored.dayBoundaryHour, 4);
     expect(stored.dailyNewEntries, 20);
     expect(stored.dailyReviews, 200);
+    expect(stored.leechThreshold, 8);
+    expect(stored.unlockStability, 1);
     expect(stored.reminderEnabled, isFalse);
     expect(stored.reminderTime, '08:00');
   });
@@ -33,6 +35,8 @@ void main() {
         dayBoundaryHour: 3,
         dailyNewEntries: 12,
         dailyReviews: 150,
+        leechThreshold: 5,
+        unlockStability: 2.5,
         reminderEnabled: true,
         reminderTime: '19:30',
       ),
@@ -43,6 +47,8 @@ void main() {
     expect(stored.dayBoundaryHour, 3);
     expect(stored.dailyNewEntries, 12);
     expect(stored.dailyReviews, 150);
+    expect(stored.leechThreshold, 5);
+    expect(stored.unlockStability, 2.5);
     expect(stored.reminderEnabled, isTrue);
     expect(stored.reminderTime, '19:30');
   });

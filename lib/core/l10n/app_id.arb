@@ -26,6 +26,9 @@
   "newEntriesPerDay": "Entri baru per hari",
   "reviewsPerDay": "Ulasan per hari",
   "roundSize": "Ukuran ronde",
+  "leechThreshold": "Lupa sebelum ditangguhkan",
+  "unlockStability": "Stabilitas untuk membuka (hari)",
+  "unlockStabilityHelp": "Arti→kanji dan arti→bacaan tetap tersembunyi sampai arah mengenali mencapai stabilitas ini.",
   "dayBoundary": "Hari dimulai pukul",
   "reminders": "Pengingat harian",
   "reminderTime": "Waktu pengingat",
@@ -131,5 +134,58 @@
   "posCounter": "kata bantu bilangan",
   "posPrefix": "awalan",
   "posSuffix": "akhiran",
-  "posOther": "lainnya"
+  "posOther": "lainnya",
+  "undo": "Urungkan",
+  "roundRecap": "Ronde {round}",
+  "@roundRecap": {
+    "placeholders": {
+      "round": {
+        "type": "int"
+      }
+    }
+  },
+  "roundScore": "{correct} dari {size} benar",
+  "@roundScore": {
+    "placeholders": {
+      "correct": {
+        "type": "int"
+      },
+      "size": {
+        "type": "int"
+      }
+    }
+  },
+  "averageResponse": "Rata-rata waktu jawab: {seconds} detik",
+  "@averageResponse": {
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "remainingCards": "{count} kartu tersisa",
+  "@remainingCards": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionScore": "Sesi: {correct} dari {answers} benar",
+  "@sessionScore": {
+    "placeholders": {
+      "correct": {
+        "type": "int"
+      },
+      "answers": {
+        "type": "int"
+      }
+    }
+  },
+  "nextRound": "Ronde berikutnya",
+  "finishReview": "Selesai",
+  "gradeAgain": "Ulangi",
+  "gradeHard": "Sulit",
+  "gradeGood": "Baik",
+  "gradeEasy": "Mudah"
 }

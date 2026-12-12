@@ -108,6 +108,128 @@ void main() {
     expect(card.lapses, 0);
   });
 
+  test('recording an answer buries the Entry\'s other Cards', () async {
+    final dayEnd = now.add(const Duration(hours: 14));
+
+    await reviews.record(
+      review(Grade.good, correct: true),
+      schedule(),
+      buryUntil: dayEnd,
+    );
+
+    expect((await storedCard()).buriedUntil, isNull);
+    final siblings = await (db.select(
+      db.cards,
+    )..where((card) => card.id.isNotValue(cardRow.id))).get();
+    expect(siblings, isNotEmpty);
+    for (final sibling in siblings) {
+      expect(
+        sibling.buriedUntil!.isAtSameMomentAs(dayEnd),
+        isTrue,
+        reason: '${sibling.id}',
+      );
+    }
+  });
+
+  test(
+    'a leech is suspended at the threshold and unsuspends on edit',
+    () async {
+      await reviews.record(
+        review(Grade.again, correct: false),
+        schedule(),
+        leechThreshold: 2,
+      );
+      expect((await storedCard()).suspended, isFalse);
+
+      await reviews.record(
+        review(Grade.again, correct: false),
+        schedule(),
+        leechThreshold: 2,
+      );
+      expect((await storedCard()).suspended, isTrue);
+
+      await reviews.unsuspendForEntry(cardRow.entryId);
+      expect((await storedCard()).suspended, isFalse);
+    },
+  );
+
+  test(
+    'undo removes the Review and restores the previous Card state',
+    () async {
+      final previous = await storedCard();
+
+      await reviews.record(review(Grade.easy, correct: true), schedule());
+      expect((await storedCard()).reps, 1);
+
+      await reviews.undo(
+        Card(
+          id: previous.id,
+          entryId: previous.entryId,
+          promptFace: Face.values.byName(previous.promptFace),
+          answerFace: Face.values.byName(previous.answerFace),
+          due: previous.due,
+          stability: previous.stability,
+          difficulty: previous.difficulty,
+          state: CardState.fromStored(previous.state),
+          lastReviewedAt: previous.lastReview,
+          reps: previous.reps,
+          lapses: previous.lapses,
+          buriedUntil: previous.buriedUntil,
+          suspended: previous.suspended,
+        ),
+      );
+
+      final restored = await storedCard();
+      expect(restored.reps, previous.reps);
+      expect(restored.stability, previous.stability);
+      expect(restored.lastReview, previous.lastReview);
+      expect(await db.select(db.reviewLogs).get(), isEmpty);
+    },
+  );
+
+  test('a Review Log carries its Session and Round', () async {
+    final sessionId = await reviews.startSession(7, now);
+
+    await reviews.record(
+      Review(
+        cardId: cardRow.id,
+        grade: Grade.good,
+        responseMs: 900,
+        chosen: 'kucing',
+        correct: true,
+        reviewedAt: now,
+        sessionId: sessionId,
+        roundNo: 2,
+      ),
+      schedule(),
+    );
+    await reviews.endSession(sessionId, now);
+
+    final log = (await db.select(db.reviewLogs).get()).single;
+    expect(log.sessionId, sessionId);
+    expect(log.roundNo, 2);
+
+    final session = (await db.select(db.reviewSessions).get()).single;
+    expect(session.roundSize, 7);
+    expect(session.endedAt!.isAtSameMomentAs(now), isTrue);
+  });
+
+  test('new Entry counts only use first Reviews inside the window', () async {
+    await reviews.record(review(Grade.good, correct: true), schedule());
+
+    expect(await reviews.countSince(now.subtract(const Duration(hours: 1))), 1);
+    expect(
+      await reviews.countNewEntriesSince(
+        now.subtract(const Duration(hours: 1)),
+      ),
+      1,
+    );
+    expect(
+      await reviews.countNewEntriesSince(now.add(const Duration(hours: 1))),
+      0,
+    );
+  });
+
   test(
     'history returns the last 50 valid correct answers for a direction',
     () async {

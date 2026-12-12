@@ -18,6 +18,8 @@ class AppSettings {
     this.dayBoundaryHour = 4,
     this.dailyNewEntries = 20,
     this.dailyReviews = 200,
+    this.leechThreshold = 8,
+    this.unlockStability = 1,
     this.reminderEnabled = false,
     this.reminderTime = '08:00',
   });
@@ -26,6 +28,14 @@ class AppSettings {
   final int dayBoundaryHour;
   final int dailyNewEntries;
   final int dailyReviews;
+
+  /// Lapses that suspend a Card until its Entry is edited.
+  final int leechThreshold;
+
+  /// FSRS stability, in days, an Entry's recognition directions need before
+  /// its Gloss→kanji and Gloss→reading Cards unlock.
+  final double unlockStability;
+
   final bool reminderEnabled;
 
   /// `HH:mm`, 24-hour local time.

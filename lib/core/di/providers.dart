@@ -8,6 +8,7 @@ import '../../features/dictionary/domain/dictionary_status.dart';
 import '../../features/note/domain/repositories.dart';
 import '../../features/review/domain/repositories.dart';
 import '../../features/review/domain/scheduler.dart';
+import '../../features/settings/domain/reminder.dart';
 import '../../features/settings/domain/settings.dart';
 
 final deckRepositoryProvider = Provider<DeckRepository>(
@@ -58,3 +59,6 @@ final reviewRepositoryProvider = Provider<ReviewRepository>(
 );
 
 final schedulerProvider = Provider<Scheduler>((ref) => FsrsScheduler());
+
+/// Null when startup did not wire platform notifications.
+final reminderServiceProvider = Provider<ReminderService?>((ref) => null);

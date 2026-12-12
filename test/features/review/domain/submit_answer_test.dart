@@ -152,7 +152,12 @@ class FakeReviewRepository implements ReviewRepository {
   GradingHistory history = const GradingHistory([]);
 
   @override
-  Future<void> record(Review review, ScheduledCard schedule) async {
+  Future<void> record(
+    Review review,
+    ScheduledCard schedule, {
+    DateTime? buryUntil,
+    int leechThreshold = 8,
+  }) async {
     recorded = review;
     recordedSchedule = schedule;
   }
@@ -162,4 +167,22 @@ class FakeReviewRepository implements ReviewRepository {
 
   @override
   Future<int> count() async => recorded == null ? 0 : 1;
+
+  @override
+  Future<int> countSince(DateTime since) async => 0;
+
+  @override
+  Future<int> countNewEntriesSince(DateTime since) async => 0;
+
+  @override
+  Future<int> startSession(int roundSize, DateTime now) async => 1;
+
+  @override
+  Future<void> endSession(int id, DateTime now) async {}
+
+  @override
+  Future<void> undo(Card previous) async {}
+
+  @override
+  Future<void> unsuspendForEntry(int entryId) async {}
 }
