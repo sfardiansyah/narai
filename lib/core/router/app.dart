@@ -9,6 +9,7 @@ import '../../features/deck/presentation/deck_settings_screen.dart';
 import '../../features/decoy/presentation/bake_off_screen.dart';
 import '../../features/decoy/presentation/embedding_spike_screen.dart';
 import '../../features/dictionary/presentation/attribution_screen.dart';
+import '../../features/llm/presentation/llm_providers_screen.dart';
 import '../../features/note/presentation/insert_screen.dart';
 import '../../features/review/presentation/review_screen.dart';
 import '../l10n/app_localizations.dart';
@@ -50,6 +51,7 @@ Map<String, WidgetBuilder> seikaiRoutes() => {
   Routes.insert: (context) => InsertScreen(deck: _deckArgument(context)),
   Routes.review: (context) => ReviewScreen(deckId: _deckArgument(context).id),
   Routes.attribution: (_) => const AttributionScreen(),
+  Routes.llmProviders: (_) => const LlmProvidersScreen(),
   if (kDebugMode) Routes.bakeOff: (_) => const BakeOffScreen(),
   if (kDebugMode) Routes.embeddingSpike: (_) => const EmbeddingSpikeScreen(),
 };

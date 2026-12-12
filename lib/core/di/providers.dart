@@ -5,6 +5,8 @@ import '../../features/decoy/domain/fill_decoy_pools.dart';
 import '../../features/decoy/domain/repositories.dart';
 import '../../features/dictionary/domain/dictionary.dart';
 import '../../features/dictionary/domain/dictionary_status.dart';
+import '../../features/llm/domain/llm.dart';
+import '../../features/llm/domain/repositories.dart';
 import '../../features/note/domain/repositories.dart';
 import '../../features/review/domain/repositories.dart';
 import '../../features/review/domain/scheduler.dart';
@@ -62,3 +64,21 @@ final schedulerProvider = Provider<Scheduler>((ref) => FsrsScheduler());
 
 /// Null when startup did not wire platform notifications.
 final reminderServiceProvider = Provider<ReminderService?>((ref) => null);
+
+final llmRepositoryProvider = Provider<LlmRepository>(
+  (ref) => throw UnimplementedError('llmRepositoryProvider must be overridden'),
+);
+
+final llmKeyStoreProvider = Provider<LlmKeyStore>(
+  (ref) => throw UnimplementedError('llmKeyStoreProvider must be overridden'),
+);
+
+final llmClientProvider = Provider<LlmClient>(
+  (ref) => throw UnimplementedError('llmClientProvider must be overridden'),
+);
+
+final llmConnectionTesterProvider = Provider<LlmConnectionTester>(
+  (ref) => throw UnimplementedError(
+    'llmConnectionTesterProvider must be overridden',
+  ),
+);

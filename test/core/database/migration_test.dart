@@ -80,6 +80,8 @@ const _targetColumns = {
     'default_model',
     'priority',
     'enabled',
+    'daily_token_cap',
+    'daily_cost_cap',
   },
   'llm_usage': {
     'id',
@@ -90,6 +92,7 @@ const _targetColumns = {
     'output_tokens',
     'created_at',
   },
+  'llm_routes': {'task', 'provider_id', 'model'},
   'dictionary_meta': {'version', 'checksum', 'downloaded_at'},
   'settings': {'key', 'value'},
 };
@@ -199,6 +202,17 @@ void main() {
       ..execute(
         'CREATE TABLE generation_jobs (id INTEGER PRIMARY KEY, entry_id INTEGER, fields TEXT)',
       )
+      ..execute('''
+        CREATE TABLE llm_providers (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          type TEXT NOT NULL,
+          label TEXT NOT NULL,
+          base_url TEXT,
+          default_model TEXT,
+          priority INTEGER NOT NULL DEFAULT 0,
+          enabled INTEGER NOT NULL DEFAULT 1
+        )
+      ''')
       ..execute('PRAGMA user_version = 2')
       ..close();
 
@@ -208,6 +222,42 @@ void main() {
     addTearDown(db.close);
 
     expect(await _columns(db, 'cards'), contains('last_review'));
+  });
+
+  test('adds provider caps and routes to a version 4 database', () async {
+    final directory = await Directory.systemTemp.createTemp('seikai_migration');
+    addTearDown(() => directory.delete(recursive: true));
+
+    final legacy = sqlite3.open('${directory.path}/seikai.sqlite');
+    legacy
+      ..execute('''
+        CREATE TABLE llm_providers (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          type TEXT NOT NULL,
+          label TEXT NOT NULL,
+          base_url TEXT,
+          default_model TEXT,
+          priority INTEGER NOT NULL DEFAULT 0,
+          enabled INTEGER NOT NULL DEFAULT 1
+        )
+      ''')
+      ..execute(
+        "INSERT INTO llm_providers (type, label) VALUES ('deepseek', 'DeepSeek')",
+      )
+      ..execute('PRAGMA user_version = 4')
+      ..close();
+
+    final db = AppDatabase(
+      NativeDatabase(File('${directory.path}/seikai.sqlite')),
+    );
+    addTearDown(db.close);
+
+    expect(
+      await _columns(db, 'llm_providers'),
+      containsAll({'daily_token_cap', 'daily_cost_cap'}),
+    );
+    expect(await _columns(db, 'llm_routes'), {'task', 'provider_id', 'model'});
+    expect(await db.select(db.llmProviders).get(), hasLength(1));
   });
 
   test('moves kana-only Cards to their Reading face from version 3', () async {

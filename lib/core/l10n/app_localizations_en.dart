@@ -343,4 +343,129 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gradeEasy => 'Easy';
+
+  @override
+  String get llmProviders => 'LLM providers';
+
+  @override
+  String get llmProvidersEmpty =>
+      'No providers yet. Add one to generate meaning decoys.';
+
+  @override
+  String get addProvider => 'Add provider';
+
+  @override
+  String get editProvider => 'Edit provider';
+
+  @override
+  String get deleteProvider => 'Delete provider';
+
+  @override
+  String deleteProviderConfirm(String label) {
+    return 'Delete $label? Its API key and usage records are removed.';
+  }
+
+  @override
+  String get providerType => 'Provider';
+
+  @override
+  String get providerTypeCustom => 'Custom (OpenAI-compatible)';
+
+  @override
+  String get providerLabel => 'Label';
+
+  @override
+  String get providerBaseUrl => 'Base URL';
+
+  @override
+  String get providerModel => 'Default model';
+
+  @override
+  String get providerApiKey => 'API key';
+
+  @override
+  String get providerApiKeyHint => 'Stored in the system Keychain/Keystore.';
+
+  @override
+  String get providerApiKeySet => 'A key is saved. Leave blank to keep it.';
+
+  @override
+  String get providerDailyTokenCap => 'Daily token cap';
+
+  @override
+  String get providerDailyCostCap => 'Daily cost cap (USD)';
+
+  @override
+  String get providerPriority => 'Priority (lower first)';
+
+  @override
+  String get providerEnabled => 'Enabled';
+
+  @override
+  String get providerDisabled => 'disabled';
+
+  @override
+  String get providerSaveError => 'Could not save the provider.';
+
+  @override
+  String get invalidProvider =>
+      'Fill in the label, model and base URL. Caps must be greater than zero.';
+
+  @override
+  String get noApiKey => 'Add an API key first.';
+
+  @override
+  String get testConnection => 'Test connection';
+
+  @override
+  String connectionOk(String reply) {
+    return 'Connection OK: $reply';
+  }
+
+  @override
+  String connectionFailed(String error) {
+    return 'Connection failed: $error';
+  }
+
+  @override
+  String usageToday(String tokens, String cost) {
+    return 'Today: $tokens tokens · ~$cost';
+  }
+
+  @override
+  String usageTask(String task, int input, int cached, int output) {
+    return '$task: $input in · $cached cached · $output out';
+  }
+
+  @override
+  String get dailyCapReached =>
+      'Daily cap reached. Jobs are paused until tomorrow.';
+
+  @override
+  String get taskRouting => 'Task routing';
+
+  @override
+  String get taskRoutingHelp =>
+      'Choose a provider per task. Leave the model blank to use the provider\'s default; a cheaper verify model is a good idea.';
+
+  @override
+  String get routeAutomatic => 'Automatic (provider priority)';
+
+  @override
+  String get routeProvider => 'Provider';
+
+  @override
+  String get routeModel => 'Model (optional)';
+
+  @override
+  String get taskDecoys => 'Decoy generation';
+
+  @override
+  String get taskVerify => 'Verification';
+
+  @override
+  String get taskEnrich => 'Enrichment';
+
+  @override
+  String get taskSuggest => 'Suggestions';
 }

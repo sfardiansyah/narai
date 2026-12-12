@@ -343,4 +343,130 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get gradeEasy => 'Mudah';
+
+  @override
+  String get llmProviders => 'Penyedia LLM';
+
+  @override
+  String get llmProvidersEmpty =>
+      'Belum ada penyedia. Tambahkan satu untuk membuat pengecoh arti.';
+
+  @override
+  String get addProvider => 'Tambah penyedia';
+
+  @override
+  String get editProvider => 'Ubah penyedia';
+
+  @override
+  String get deleteProvider => 'Hapus penyedia';
+
+  @override
+  String deleteProviderConfirm(String label) {
+    return 'Hapus $label? Kunci API dan catatan penggunaannya ikut dihapus.';
+  }
+
+  @override
+  String get providerType => 'Penyedia';
+
+  @override
+  String get providerTypeCustom => 'Kustom (kompatibel OpenAI)';
+
+  @override
+  String get providerLabel => 'Label';
+
+  @override
+  String get providerBaseUrl => 'URL dasar';
+
+  @override
+  String get providerModel => 'Model bawaan';
+
+  @override
+  String get providerApiKey => 'Kunci API';
+
+  @override
+  String get providerApiKeyHint => 'Disimpan di Keychain/Keystore sistem.';
+
+  @override
+  String get providerApiKeySet =>
+      'Kunci tersimpan. Biarkan kosong untuk mempertahankannya.';
+
+  @override
+  String get providerDailyTokenCap => 'Batas token harian';
+
+  @override
+  String get providerDailyCostCap => 'Batas biaya harian (USD)';
+
+  @override
+  String get providerPriority => 'Prioritas (kecil lebih dulu)';
+
+  @override
+  String get providerEnabled => 'Aktif';
+
+  @override
+  String get providerDisabled => 'nonaktif';
+
+  @override
+  String get providerSaveError => 'Penyedia gagal disimpan.';
+
+  @override
+  String get invalidProvider =>
+      'Isi label, model, dan URL dasar. Batas harus lebih dari nol.';
+
+  @override
+  String get noApiKey => 'Tambahkan kunci API dulu.';
+
+  @override
+  String get testConnection => 'Uji koneksi';
+
+  @override
+  String connectionOk(String reply) {
+    return 'Koneksi berhasil: $reply';
+  }
+
+  @override
+  String connectionFailed(String error) {
+    return 'Koneksi gagal: $error';
+  }
+
+  @override
+  String usageToday(String tokens, String cost) {
+    return 'Hari ini: $tokens token · ~$cost';
+  }
+
+  @override
+  String usageTask(String task, int input, int cached, int output) {
+    return '$task: $input masuk · $cached cache · $output keluar';
+  }
+
+  @override
+  String get dailyCapReached =>
+      'Batas harian tercapai. Tugas dijeda sampai besok.';
+
+  @override
+  String get taskRouting => 'Perutean tugas';
+
+  @override
+  String get taskRoutingHelp =>
+      'Pilih penyedia untuk tiap tugas. Biarkan model kosong untuk memakai bawaan penyedia; model verifikasi yang lebih murah disarankan.';
+
+  @override
+  String get routeAutomatic => 'Otomatis (prioritas penyedia)';
+
+  @override
+  String get routeProvider => 'Penyedia';
+
+  @override
+  String get routeModel => 'Model (opsional)';
+
+  @override
+  String get taskDecoys => 'Pembuatan pengecoh';
+
+  @override
+  String get taskVerify => 'Verifikasi';
+
+  @override
+  String get taskEnrich => 'Pengayaan';
+
+  @override
+  String get taskSuggest => 'Saran';
 }

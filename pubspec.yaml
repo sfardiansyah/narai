@@ -56,6 +56,7 @@ dependencies:
   # The daily Review reminder fires at the device's local wall time.
   flutter_timezone: ^5.1.1
   timezone: ^0.11.2
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:

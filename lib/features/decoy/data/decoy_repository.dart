@@ -186,13 +186,24 @@ class DriftDecoyRepository implements DecoyRepository {
     final rows =
         await (db.select(db.generationJobs)..where(
               (job) =>
-                  job.status.isIn(const ['pending', 'failed']) &
+                  job.status.isIn(const ['pending', 'failed', 'paused']) &
                   (job.nextRetryAt.isNull() |
                       job.nextRetryAt.isSmallerOrEqualValue(now)),
             ))
             .get();
     return [for (final row in rows) _toJob(row)];
   }
+
+  @override
+  Future<void> pauseJobs(DateTime until) =>
+      (db.update(
+        db.generationJobs,
+      )..where((job) => job.status.isIn(const ['pending', 'failed']))).write(
+        GenerationJobsCompanion(
+          status: const Value('paused'),
+          nextRetryAt: Value(until),
+        ),
+      );
 
   Future<GlossLanguage> _languageFor(int deckId) async {
     final deck = await (db.select(

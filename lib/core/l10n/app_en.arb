@@ -149,5 +149,89 @@
   "gradeAgain": "Again",
   "gradeHard": "Hard",
   "gradeGood": "Good",
-  "gradeEasy": "Easy"
+  "gradeEasy": "Easy",
+  "llmProviders": "LLM providers",
+  "llmProvidersEmpty": "No providers yet. Add one to generate meaning decoys.",
+  "addProvider": "Add provider",
+  "editProvider": "Edit provider",
+  "deleteProvider": "Delete provider",
+  "deleteProviderConfirm": "Delete {label}? Its API key and usage records are removed.",
+  "@deleteProviderConfirm": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "providerType": "Provider",
+  "providerTypeCustom": "Custom (OpenAI-compatible)",
+  "providerLabel": "Label",
+  "providerBaseUrl": "Base URL",
+  "providerModel": "Default model",
+  "providerApiKey": "API key",
+  "providerApiKeyHint": "Stored in the system Keychain/Keystore.",
+  "providerApiKeySet": "A key is saved. Leave blank to keep it.",
+  "providerDailyTokenCap": "Daily token cap",
+  "providerDailyCostCap": "Daily cost cap (USD)",
+  "providerPriority": "Priority (lower first)",
+  "providerEnabled": "Enabled",
+  "providerDisabled": "disabled",
+  "providerSaveError": "Could not save the provider.",
+  "invalidProvider": "Fill in the label, model and base URL. Caps must be greater than zero.",
+  "noApiKey": "Add an API key first.",
+  "testConnection": "Test connection",
+  "connectionOk": "Connection OK: {reply}",
+  "@connectionOk": {
+    "placeholders": {
+      "reply": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionFailed": "Connection failed: {error}",
+  "@connectionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "usageToday": "Today: {tokens} tokens · ~{cost}",
+  "@usageToday": {
+    "placeholders": {
+      "tokens": {
+        "type": "String"
+      },
+      "cost": {
+        "type": "String"
+      }
+    }
+  },
+  "usageTask": "{task}: {input} in · {cached} cached · {output} out",
+  "@usageTask": {
+    "placeholders": {
+      "task": {
+        "type": "String"
+      },
+      "input": {
+        "type": "int"
+      },
+      "cached": {
+        "type": "int"
+      },
+      "output": {
+        "type": "int"
+      }
+    }
+  },
+  "dailyCapReached": "Daily cap reached. Jobs are paused until tomorrow.",
+  "taskRouting": "Task routing",
+  "taskRoutingHelp": "Choose a provider per task. Leave the model blank to use the provider's default; a cheaper verify model is a good idea.",
+  "routeAutomatic": "Automatic (provider priority)",
+  "routeProvider": "Provider",
+  "routeModel": "Model (optional)",
+  "taskDecoys": "Decoy generation",
+  "taskVerify": "Verification",
+  "taskEnrich": "Enrichment",
+  "taskSuggest": "Suggestions"
 }

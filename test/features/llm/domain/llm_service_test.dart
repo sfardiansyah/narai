@@ -1,0 +1,412 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:seikai/features/llm/domain/llm.dart';
+import 'package:seikai/features/llm/domain/llm_service.dart';
+import 'package:seikai/features/llm/domain/repositories.dart';
+
+class _FakeRepository implements LlmRepository {
+  _FakeRepository({
+    this.providerList = const [],
+    this.routeList = const [],
+    this.usage = const {},
+  });
+
+  List<LlmProvider> providerList;
+  List<LlmRoute> routeList;
+  Map<int, List<LlmTaskUsage>> usage;
+  final Map<LlmCacheKey, String> cacheMap = {};
+  final List<({int providerId, LlmTask task, LlmTokenUsage usage})> recorded =
+      [];
+  DateTime? lastSince;
+
+  @override
+  Future<List<LlmProvider>> providers() async => providerList;
+
+  @override
+  Future<LlmProvider> saveProvider(LlmProvider provider) async => provider;
+
+  @override
+  Future<void> deleteProvider(int id) async {}
+
+  @override
+  Future<List<LlmRoute>> routes() async => routeList;
+
+  @override
+  Future<void> saveRoute(LlmRoute route) async {}
+
+  @override
+  Future<void> clearRoute(LlmTask task) async {}
+
+  @override
+  Future<void> recordUsage({
+    required int providerId,
+    required LlmTask task,
+    required LlmTokenUsage usage,
+    required DateTime at,
+  }) async {
+    recorded.add((providerId: providerId, task: task, usage: usage));
+  }
+
+  @override
+  Future<List<LlmTaskUsage>> usageFor(
+    int providerId, {
+    required DateTime since,
+  }) async {
+    lastSince = since;
+    return usage[providerId] ?? const [];
+  }
+
+  @override
+  Future<String?> cached(LlmCacheKey key) async => cacheMap[key];
+
+  @override
+  Future<void> cache(LlmCacheKey key, String payload) async {
+    cacheMap[key] = payload;
+  }
+}
+
+class _FakeKeys implements LlmKeyStore {
+  _FakeKeys(this.values);
+
+  final Map<int, String> values;
+  final List<int> deleted = [];
+
+  @override
+  Future<String?> read(int providerId) async => values[providerId];
+
+  @override
+  Future<void> write(int providerId, String apiKey) async {
+    values[providerId] = apiKey;
+  }
+
+  @override
+  Future<void> delete(int providerId) async {
+    deleted.add(providerId);
+    values.remove(providerId);
+  }
+}
+
+class _FakeAdapter implements LlmClient {
+  _FakeAdapter(this.onComplete);
+
+  final Future<LlmResponse> Function(LlmRequest request) onComplete;
+  final List<LlmRequest> requests = [];
+
+  @override
+  Future<LlmResponse> complete(LlmRequest request) {
+    requests.add(request);
+    return onComplete(request);
+  }
+}
+
+LlmProvider _provider(
+  int id, {
+  int priority = 0,
+  int? tokenCap,
+  double? costCap,
+}) => LlmProvider(
+  id: id,
+  type: LlmProviderType.deepseek,
+  label: 'Provider $id',
+  defaultModel: 'model-$id',
+  priority: priority,
+  dailyTokenCap: tokenCap,
+  dailyCostCap: costCap,
+);
+
+const _response = LlmResponse(
+  text: '{"decoys":["犬","鳥","魚"]}',
+  model: 'model-2',
+  usage: LlmTokenUsage(input: 100, cached: 20, output: 30),
+);
+
+void main() {
+  const cacheKey = LlmCacheKey(word: '猫', reading: 'ねこ', lang: 'id');
+
+  _FakeRepository repository({
+    List<LlmProvider>? providers,
+    List<LlmRoute>? routes,
+    Map<int, List<LlmTaskUsage>>? usage,
+  }) => _FakeRepository(
+    providerList: providers ?? [_provider(1), _provider(2, priority: 1)],
+    routeList: routes ?? const [],
+    usage: usage ?? const {},
+  );
+
+  LlmService service(
+    _FakeRepository repository,
+    Map<int, LlmClient> adapters, {
+    Map<int, String>? keys,
+    List<Duration> retryDelays = const [],
+    Future<void> Function(Duration)? delay,
+    Future<void> Function()? onCapReached,
+  }) => LlmService(
+    repository: repository,
+    keys: _FakeKeys(keys ?? {1: 'key-1', 2: 'key-2'}),
+    adapterFor: (provider, apiKey) => adapters[provider.id]!,
+    clock: () => DateTime(2026, 12, 12, 10),
+    retryDelays: retryDelays,
+    delay: delay,
+    onCapReached: onCapReached,
+  );
+
+  const request = LlmRequest(
+    task: LlmTask.decoys,
+    prompt: 'Word: 猫',
+    cacheKey: cacheKey,
+  );
+
+  for (final kind in [
+    LlmFailureKind.auth,
+    LlmFailureKind.rateLimit,
+    LlmFailureKind.server,
+  ]) {
+    test('${kind.name} falls through to the next provider', () async {
+      final first = _FakeAdapter((_) async => throw LlmFailure(kind, 'nope'));
+      final second = _FakeAdapter((_) async => _response);
+      final repo = repository();
+
+      final response = await service(repo, {
+        1: first,
+        2: second,
+      }).complete(request);
+
+      expect(first.requests, hasLength(1));
+      expect(second.requests, hasLength(1));
+      expect(response.text, _response.text);
+      expect(repo.recorded.single.providerId, 2);
+      expect(repo.recorded.single.task, LlmTask.decoys);
+      expect(repo.recorded.single.usage.output, 30);
+    });
+  }
+
+  test(
+    'a chain of fallthrough failures backs off and retries the chain',
+    () async {
+      final first = _FakeAdapter(
+        (_) async => throw const LlmFailure(LlmFailureKind.rateLimit, 'slow'),
+      );
+      final second = _FakeAdapter(
+        (_) async => throw const LlmFailure(LlmFailureKind.server, 'down'),
+      );
+      final delays = <Duration>[];
+
+      await expectLater(
+        service(
+          repository(),
+          {1: first, 2: second},
+          retryDelays: const [Duration(milliseconds: 5)],
+          delay: (duration) async => delays.add(duration),
+        ).complete(request),
+        throwsA(
+          isA<LlmFailure>().having(
+            (failure) => failure.kind,
+            'kind',
+            LlmFailureKind.server,
+          ),
+        ),
+      );
+
+      expect(first.requests, hasLength(2));
+      expect(second.requests, hasLength(2));
+      expect(delays, [const Duration(milliseconds: 5)]);
+    },
+  );
+
+  test('other failures retry the same provider with backoff', () async {
+    var attempts = 0;
+    final first = _FakeAdapter((_) async {
+      attempts++;
+      if (attempts == 1) {
+        throw const LlmFailure(LlmFailureKind.network, 'offline');
+      }
+      return _response;
+    });
+    final second = _FakeAdapter((_) async => _response);
+    final delays = <Duration>[];
+
+    final response = await service(
+      repository(),
+      {1: first, 2: second},
+      retryDelays: const [Duration(milliseconds: 5)],
+      delay: (duration) async => delays.add(duration),
+    ).complete(request);
+
+    expect(attempts, 2);
+    expect(second.requests, isEmpty);
+    expect(delays, [const Duration(milliseconds: 5)]);
+    expect(response.text, _response.text);
+  });
+
+  test(
+    'a transient failure that keeps failing is not sent elsewhere',
+    () async {
+      final first = _FakeAdapter(
+        (_) async => throw const LlmFailure(LlmFailureKind.network, 'offline'),
+      );
+      final second = _FakeAdapter((_) async => _response);
+
+      await expectLater(
+        service(
+          repository(),
+          {1: first, 2: second},
+          retryDelays: const [Duration.zero],
+        ).complete(request),
+        throwsA(
+          isA<LlmFailure>().having(
+            (failure) => failure.kind,
+            'kind',
+            LlmFailureKind.network,
+          ),
+        ),
+      );
+      expect(first.requests, hasLength(2));
+      expect(second.requests, isEmpty);
+    },
+  );
+
+  test('a cached result is reused without calling a provider', () async {
+    final repo = repository()..cacheMap[cacheKey] = '{"cached":true}';
+
+    final response = await service(repo, {}).complete(request);
+
+    expect(response.text, '{"cached":true}');
+    expect(response.cached, isTrue);
+    expect(repo.recorded, isEmpty);
+  });
+
+  test('a successful result is written to the cache', () async {
+    final repo = repository();
+    final adapter = _FakeAdapter((_) async => _response);
+
+    await service(repo, {1: adapter, 2: adapter}).complete(request);
+
+    expect(repo.cacheMap[cacheKey], _response.text);
+  });
+
+  test('a provider over its daily token cap is skipped', () async {
+    final first = _FakeAdapter((_) async => _response);
+    final second = _FakeAdapter((_) async => _response);
+    final repo = repository(
+      providers: [_provider(1, tokenCap: 100), _provider(2, priority: 1)],
+      usage: {
+        1: const [
+          LlmTaskUsage(
+            task: LlmTask.decoys,
+            usage: LlmTokenUsage(input: 90, output: 20),
+          ),
+        ],
+      },
+    );
+
+    final response = await service(repo, {
+      1: first,
+      2: second,
+    }).complete(request);
+
+    expect(first.requests, isEmpty);
+    expect(second.requests, hasLength(1));
+    expect(response.text, _response.text);
+    expect(repo.lastSince, DateTime(2026, 12, 12));
+  });
+
+  test('all providers at their daily cap raise a cap failure', () async {
+    final repo = repository(
+      providers: [_provider(1, tokenCap: 10), _provider(2, costCap: 0.0001)],
+      usage: {
+        1: const [
+          LlmTaskUsage(task: LlmTask.decoys, usage: LlmTokenUsage(input: 10)),
+        ],
+        2: const [
+          LlmTaskUsage(
+            task: LlmTask.decoys,
+            usage: LlmTokenUsage(input: 1000, output: 1000),
+          ),
+        ],
+      },
+    );
+    var pauses = 0;
+
+    await expectLater(
+      service(repo, {}, onCapReached: () async => pauses++).complete(request),
+      throwsA(
+        isA<LlmFailure>()
+            .having((failure) => failure.kind, 'kind', LlmFailureKind.capped)
+            .having(
+              (failure) => failure.message,
+              'message',
+              contains('Provider 1'),
+            ),
+      ),
+    );
+    expect(pauses, 1);
+  });
+
+  test('a verify route picks its provider and cheaper model first', () async {
+    final first = _FakeAdapter((_) async => _response);
+    final second = _FakeAdapter((_) async => _response);
+    final repo = repository(
+      routes: const [
+        LlmRoute(task: LlmTask.verify, providerId: 2, model: 'cheap-model'),
+      ],
+    );
+
+    await service(repo, {
+      1: first,
+      2: second,
+    }).complete(const LlmRequest(task: LlmTask.verify, prompt: 'check'));
+
+    expect(first.requests, isEmpty);
+    expect(second.requests.single.model, 'cheap-model');
+  });
+
+  test('a request model overrides the route model', () async {
+    final adapter = _FakeAdapter((_) async => _response);
+    final repo = repository(
+      routes: const [
+        LlmRoute(task: LlmTask.verify, providerId: 1, model: 'route-model'),
+      ],
+    );
+
+    await service(repo, {1: adapter}).complete(
+      const LlmRequest(
+        task: LlmTask.verify,
+        prompt: 'check',
+        model: 'explicit-model',
+      ),
+    );
+
+    expect(adapter.requests.single.model, 'explicit-model');
+  });
+
+  test('no provider with a key raises noProvider', () async {
+    await expectLater(
+      service(repository(), {}, keys: {}).complete(request),
+      throwsA(
+        isA<LlmFailure>().having(
+          (failure) => failure.kind,
+          'kind',
+          LlmFailureKind.noProvider,
+        ),
+      ),
+    );
+  });
+
+  test(
+    'testing a connection sends a minimal request and records no usage',
+    () async {
+      final adapter = _FakeAdapter(
+        (_) async => const LlmResponse(text: 'OK', model: 'm'),
+      );
+      final repo = repository();
+
+      final response = await service(repo, {
+        1: adapter,
+      }).test(_provider(1), 'key-1');
+
+      expect(response.text, 'OK');
+      expect(adapter.requests.single.prompt, 'Reply with OK.');
+      expect(adapter.requests.single.maxTokens, 8);
+      expect(repo.recorded, isEmpty);
+    },
+  );
+}

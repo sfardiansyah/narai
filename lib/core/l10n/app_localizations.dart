@@ -706,6 +706,228 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Mudah'**
   String get gradeEasy;
+
+  /// No description provided for @llmProviders.
+  ///
+  /// In id, this message translates to:
+  /// **'Penyedia LLM'**
+  String get llmProviders;
+
+  /// No description provided for @llmProvidersEmpty.
+  ///
+  /// In id, this message translates to:
+  /// **'Belum ada penyedia. Tambahkan satu untuk membuat pengecoh arti.'**
+  String get llmProvidersEmpty;
+
+  /// No description provided for @addProvider.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambah penyedia'**
+  String get addProvider;
+
+  /// No description provided for @editProvider.
+  ///
+  /// In id, this message translates to:
+  /// **'Ubah penyedia'**
+  String get editProvider;
+
+  /// No description provided for @deleteProvider.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus penyedia'**
+  String get deleteProvider;
+
+  /// No description provided for @deleteProviderConfirm.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus {label}? Kunci API dan catatan penggunaannya ikut dihapus.'**
+  String deleteProviderConfirm(String label);
+
+  /// No description provided for @providerType.
+  ///
+  /// In id, this message translates to:
+  /// **'Penyedia'**
+  String get providerType;
+
+  /// No description provided for @providerTypeCustom.
+  ///
+  /// In id, this message translates to:
+  /// **'Kustom (kompatibel OpenAI)'**
+  String get providerTypeCustom;
+
+  /// No description provided for @providerLabel.
+  ///
+  /// In id, this message translates to:
+  /// **'Label'**
+  String get providerLabel;
+
+  /// No description provided for @providerBaseUrl.
+  ///
+  /// In id, this message translates to:
+  /// **'URL dasar'**
+  String get providerBaseUrl;
+
+  /// No description provided for @providerModel.
+  ///
+  /// In id, this message translates to:
+  /// **'Model bawaan'**
+  String get providerModel;
+
+  /// No description provided for @providerApiKey.
+  ///
+  /// In id, this message translates to:
+  /// **'Kunci API'**
+  String get providerApiKey;
+
+  /// No description provided for @providerApiKeyHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Disimpan di Keychain/Keystore sistem.'**
+  String get providerApiKeyHint;
+
+  /// No description provided for @providerApiKeySet.
+  ///
+  /// In id, this message translates to:
+  /// **'Kunci tersimpan. Biarkan kosong untuk mempertahankannya.'**
+  String get providerApiKeySet;
+
+  /// No description provided for @providerDailyTokenCap.
+  ///
+  /// In id, this message translates to:
+  /// **'Batas token harian'**
+  String get providerDailyTokenCap;
+
+  /// No description provided for @providerDailyCostCap.
+  ///
+  /// In id, this message translates to:
+  /// **'Batas biaya harian (USD)'**
+  String get providerDailyCostCap;
+
+  /// No description provided for @providerPriority.
+  ///
+  /// In id, this message translates to:
+  /// **'Prioritas (kecil lebih dulu)'**
+  String get providerPriority;
+
+  /// No description provided for @providerEnabled.
+  ///
+  /// In id, this message translates to:
+  /// **'Aktif'**
+  String get providerEnabled;
+
+  /// No description provided for @providerDisabled.
+  ///
+  /// In id, this message translates to:
+  /// **'nonaktif'**
+  String get providerDisabled;
+
+  /// No description provided for @providerSaveError.
+  ///
+  /// In id, this message translates to:
+  /// **'Penyedia gagal disimpan.'**
+  String get providerSaveError;
+
+  /// No description provided for @invalidProvider.
+  ///
+  /// In id, this message translates to:
+  /// **'Isi label, model, dan URL dasar. Batas harus lebih dari nol.'**
+  String get invalidProvider;
+
+  /// No description provided for @noApiKey.
+  ///
+  /// In id, this message translates to:
+  /// **'Tambahkan kunci API dulu.'**
+  String get noApiKey;
+
+  /// No description provided for @testConnection.
+  ///
+  /// In id, this message translates to:
+  /// **'Uji koneksi'**
+  String get testConnection;
+
+  /// No description provided for @connectionOk.
+  ///
+  /// In id, this message translates to:
+  /// **'Koneksi berhasil: {reply}'**
+  String connectionOk(String reply);
+
+  /// No description provided for @connectionFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Koneksi gagal: {error}'**
+  String connectionFailed(String error);
+
+  /// No description provided for @usageToday.
+  ///
+  /// In id, this message translates to:
+  /// **'Hari ini: {tokens} token · ~{cost}'**
+  String usageToday(String tokens, String cost);
+
+  /// No description provided for @usageTask.
+  ///
+  /// In id, this message translates to:
+  /// **'{task}: {input} masuk · {cached} cache · {output} keluar'**
+  String usageTask(String task, int input, int cached, int output);
+
+  /// No description provided for @dailyCapReached.
+  ///
+  /// In id, this message translates to:
+  /// **'Batas harian tercapai. Tugas dijeda sampai besok.'**
+  String get dailyCapReached;
+
+  /// No description provided for @taskRouting.
+  ///
+  /// In id, this message translates to:
+  /// **'Perutean tugas'**
+  String get taskRouting;
+
+  /// No description provided for @taskRoutingHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih penyedia untuk tiap tugas. Biarkan model kosong untuk memakai bawaan penyedia; model verifikasi yang lebih murah disarankan.'**
+  String get taskRoutingHelp;
+
+  /// No description provided for @routeAutomatic.
+  ///
+  /// In id, this message translates to:
+  /// **'Otomatis (prioritas penyedia)'**
+  String get routeAutomatic;
+
+  /// No description provided for @routeProvider.
+  ///
+  /// In id, this message translates to:
+  /// **'Penyedia'**
+  String get routeProvider;
+
+  /// No description provided for @routeModel.
+  ///
+  /// In id, this message translates to:
+  /// **'Model (opsional)'**
+  String get routeModel;
+
+  /// No description provided for @taskDecoys.
+  ///
+  /// In id, this message translates to:
+  /// **'Pembuatan pengecoh'**
+  String get taskDecoys;
+
+  /// No description provided for @taskVerify.
+  ///
+  /// In id, this message translates to:
+  /// **'Verifikasi'**
+  String get taskVerify;
+
+  /// No description provided for @taskEnrich.
+  ///
+  /// In id, this message translates to:
+  /// **'Pengayaan'**
+  String get taskEnrich;
+
+  /// No description provided for @taskSuggest.
+  ///
+  /// In id, this message translates to:
+  /// **'Saran'**
+  String get taskSuggest;
 }
 
 class _AppLocalizationsDelegate

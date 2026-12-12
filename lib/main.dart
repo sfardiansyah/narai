@@ -18,6 +18,11 @@ import 'features/dictionary/data/dictionary_service.dart';
 import 'features/dictionary/domain/dictionary.dart';
 import 'features/dictionary/domain/dictionary_release.dart';
 import 'features/dictionary/domain/dictionary_status.dart';
+import 'features/llm/data/llm_adapters.dart';
+import 'features/llm/data/llm_repository.dart';
+import 'features/llm/data/secure_key_store.dart';
+import 'features/llm/domain/llm.dart';
+import 'features/llm/domain/llm_service.dart';
 import 'features/note/data/entry_repository.dart';
 import 'features/review/data/review_repository.dart';
 import 'features/review/data/study_repository.dart';
@@ -124,6 +129,17 @@ class _StartupAppState extends State<StartupApp> {
       builder: (context, snapshot) {
         if (snapshot.hasData) {
           final services = snapshot.requireData;
+          final decoys = DriftDecoyRepository(services.db);
+          final llmRepository = DriftLlmRepository(services.db);
+          final llmKeys = SecureLlmKeyStore();
+          final llm = LlmService(
+            repository: llmRepository,
+            keys: llmKeys,
+            adapterFor: adapterFor,
+            onCapReached: () => decoys.pauseJobs(
+              startOfLocalDay(DateTime.now().add(const Duration(days: 1))),
+            ),
+          );
           return ProviderScope(
             overrides: [
               deckRepositoryProvider.overrideWithValue(
@@ -138,13 +154,15 @@ class _StartupAppState extends State<StartupApp> {
               studyRepositoryProvider.overrideWithValue(
                 DriftStudyRepository(services.db),
               ),
-              decoyRepositoryProvider.overrideWithValue(
-                DriftDecoyRepository(services.db),
-              ),
+              decoyRepositoryProvider.overrideWithValue(decoys),
               reviewRepositoryProvider.overrideWithValue(
                 DriftReviewRepository(services.db),
               ),
               readingSourceProvider.overrideWithValue(services.reading),
+              llmRepositoryProvider.overrideWithValue(llmRepository),
+              llmKeyStoreProvider.overrideWithValue(llmKeys),
+              llmClientProvider.overrideWithValue(llm),
+              llmConnectionTesterProvider.overrideWithValue(llm),
               if (services.dictionary case final dictionary?)
                 dictionaryServiceProvider.overrideWithValue(dictionary),
               if (services.reminders case final reminders?)

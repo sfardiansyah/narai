@@ -22,7 +22,18 @@ class DeckListScreen extends ConsumerWidget {
     final decks = ref.watch(decksProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.decksTitle)),
+      appBar: AppBar(
+        title: Text(l10n.decksTitle),
+        actions: [
+          IconButton(
+            key: const Key('deck.llmProviders'),
+            tooltip: l10n.llmProviders,
+            icon: const Icon(Icons.vpn_key_outlined),
+            onPressed: () =>
+                Navigator.of(context).pushNamed(Routes.llmProviders),
+          ),
+        ],
+      ),
       floatingActionButton: decks.value?.isNotEmpty ?? false
           ? FloatingActionButton.extended(
               key: _createDeckButton,

@@ -1,0 +1,185 @@
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:seikai/core/database/database.dart';
+import 'package:seikai/core/di/providers.dart';
+import 'package:seikai/core/l10n/app_localizations.dart';
+import 'package:seikai/features/llm/data/llm_repository.dart';
+import 'package:seikai/features/llm/domain/llm.dart';
+import 'package:seikai/features/llm/domain/repositories.dart';
+import 'package:seikai/features/llm/presentation/llm_providers_screen.dart';
+
+class _FakeKeys implements LlmKeyStore {
+  final Map<int, String> values = {};
+  final List<int> deleted = [];
+
+  @override
+  Future<String?> read(int providerId) async => values[providerId];
+
+  @override
+  Future<void> write(int providerId, String apiKey) async {
+    values[providerId] = apiKey;
+  }
+
+  @override
+  Future<void> delete(int providerId) async {
+    deleted.add(providerId);
+    values.remove(providerId);
+  }
+}
+
+class _FakeTester implements LlmConnectionTester {
+  final List<LlmProvider> tested = [];
+  final List<String> keys = [];
+
+  @override
+  Future<LlmResponse> test(LlmProvider provider, String apiKey) async {
+    tested.add(provider);
+    keys.add(apiKey);
+    return const LlmResponse(text: 'OK', model: 'test-model');
+  }
+}
+
+void main() {
+  late AppDatabase db;
+  late DriftLlmRepository repository;
+  late _FakeKeys keys;
+  late _FakeTester connection;
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    repository = DriftLlmRepository(db);
+    keys = _FakeKeys();
+    connection = _FakeTester();
+  });
+
+  tearDown(() => db.close());
+
+  Future<void> pumpScreen(WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          llmRepositoryProvider.overrideWithValue(repository),
+          llmKeyStoreProvider.overrideWithValue(keys),
+          llmConnectionTesterProvider.overrideWithValue(connection),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: const [Locale('id'), Locale('en')],
+          home: const LlmProvidersScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('adds, tests and deletes a provider', (tester) async {
+    await pumpScreen(tester);
+
+    expect(
+      find.text('No providers yet. Add one to generate meaning decoys.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('llm.add')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('llm.label')), 'My DeepSeek');
+    await tester.enterText(find.byKey(const Key('llm.key')), 'sk-secret');
+    await tester.ensureVisible(find.byKey(const Key('llm.test')));
+    await tester.tap(find.byKey(const Key('llm.test')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Connection OK: OK'), findsOneWidget);
+    expect(keys.values.containsValue('sk-secret'), isFalse);
+    expect(connection.tested.single.label, 'My DeepSeek');
+
+    await tester.tap(find.byKey(const Key('llm.save')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('My DeepSeek'), findsOneWidget);
+    final stored = (await repository.providers()).single;
+    expect(stored.label, 'My DeepSeek');
+    expect(stored.type, LlmProviderType.deepseek);
+    expect(keys.values[stored.id], 'sk-secret');
+    expect(await db.select(db.llmProviders).get(), hasLength(1));
+    final rows = await db.customSelect('SELECT * FROM llm_providers').get();
+    expect(
+      rows
+          .expand((row) => row.data.values)
+          .map((value) => '$value')
+          .any((value) => value.contains('sk-secret')),
+      isFalse,
+    );
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete provider').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete provider'));
+    await tester.pumpAndSettle();
+
+    expect(await repository.providers(), isEmpty);
+    expect(keys.deleted, [stored.id]);
+  });
+
+  testWidgets('edits a label without exposing the saved key', (tester) async {
+    final saved = await repository.saveProvider(
+      const LlmProvider(
+        type: LlmProviderType.anthropic,
+        label: 'Old label',
+        defaultModel: 'claude-3-5-haiku-latest',
+      ),
+    );
+    keys.values[saved.id!] = 'sk-stored';
+    await pumpScreen(tester);
+
+    expect(find.text('A key is saved. Leave blank to keep it.'), findsNothing);
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit provider'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('A key is saved. Leave blank to keep it.'),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byKey(const Key('llm.label')), 'New label');
+    await tester.tap(find.byKey(const Key('llm.save')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('New label'), findsOneWidget);
+    expect(keys.values[saved.id], 'sk-stored');
+    expect((await repository.providers()).single.label, 'New label');
+  });
+
+  testWidgets('shows today usage, estimated spend and a reached cap', (
+    tester,
+  ) async {
+    final saved = await repository.saveProvider(
+      const LlmProvider(
+        type: LlmProviderType.deepseek,
+        label: 'Capped',
+        dailyTokenCap: 10,
+      ),
+    );
+    await repository.recordUsage(
+      providerId: saved.id!,
+      task: LlmTask.decoys,
+      usage: const LlmTokenUsage(input: 100, cached: 20, output: 30),
+      at: DateTime.now(),
+    );
+
+    await pumpScreen(tester);
+
+    expect(find.textContaining('Today: 130 tokens'), findsOneWidget);
+    expect(find.textContaining('<\$0.01'), findsOneWidget);
+    expect(find.textContaining('Decoy generation'), findsOneWidget);
+    expect(
+      find.text('Daily cap reached. Jobs are paused until tomorrow.'),
+      findsOneWidget,
+    );
+  });
+}

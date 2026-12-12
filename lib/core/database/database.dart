@@ -128,6 +128,8 @@ class LlmProviders extends Table {
   TextColumn get defaultModel => text().nullable()();
   IntColumn get priority => integer().withDefault(const Constant(0))();
   BoolColumn get enabled => boolean().withDefault(const Constant(true))();
+  IntColumn get dailyTokenCap => integer().nullable()();
+  RealColumn get dailyCostCap => real().nullable()();
 }
 
 @DataClassName('LlmUsageRow')
@@ -139,6 +141,16 @@ class LlmUsage extends Table {
   IntColumn get cachedTokens => integer().withDefault(const Constant(0))();
   IntColumn get outputTokens => integer().withDefault(const Constant(0))();
   DateTimeColumn get createdAt => dateTime()();
+}
+
+@DataClassName('LlmRouteRow')
+class LlmRoutes extends Table {
+  TextColumn get task => text()();
+  IntColumn get providerId => integer().references(LlmProviders, #id)();
+  TextColumn get model => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {task};
 }
 
 @DataClassName('DictionaryMetaRow')
@@ -173,6 +185,7 @@ class Settings extends Table {
     ReviewLogs,
     LlmProviders,
     LlmUsage,
+    LlmRoutes,
     DictionaryMeta,
     Settings,
   ],
@@ -181,7 +194,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -200,6 +213,15 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 4) {
         await _migrateKanaCards();
+      }
+      if (from < 5) {
+        await _addColumnIfMissing(m, llmProviders, llmProviders.dailyTokenCap);
+        await _addColumnIfMissing(m, llmProviders, llmProviders.dailyCostCap);
+        final routes = await customSelect(
+          "SELECT name FROM sqlite_master "
+          "WHERE type = 'table' AND name = 'llm_routes'",
+        ).get();
+        if (routes.isEmpty) await m.createTable(llmRoutes);
       }
     },
     beforeOpen: (details) async {
@@ -233,6 +255,18 @@ class AppDatabase extends _$AppDatabase {
       "UPDATE generation_jobs SET fields = replace(fields, 'kanji', 'reading') "
       "WHERE entry_id IN ($kanaOnly)",
     );
+  }
+
+  Future<void> _addColumnIfMissing(
+    Migrator m,
+    TableInfo table,
+    GeneratedColumn<Object> column,
+  ) async {
+    final info = await customSelect(
+      'PRAGMA table_info(${table.actualTableName})',
+    ).get();
+    if (info.any((row) => row.read<String>('name') == column.name)) return;
+    await m.addColumn(table, column);
   }
 }
 

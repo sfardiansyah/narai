@@ -4356,6 +4356,28 @@ class $LlmProvidersTable extends LlmProviders
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _dailyTokenCapMeta = const VerificationMeta(
+    'dailyTokenCap',
+  );
+  @override
+  late final GeneratedColumn<int> dailyTokenCap = GeneratedColumn<int>(
+    'daily_token_cap',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _dailyCostCapMeta = const VerificationMeta(
+    'dailyCostCap',
+  );
+  @override
+  late final GeneratedColumn<double> dailyCostCap = GeneratedColumn<double>(
+    'daily_cost_cap',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4365,6 +4387,8 @@ class $LlmProvidersTable extends LlmProviders
     defaultModel,
     priority,
     enabled,
+    dailyTokenCap,
+    dailyCostCap,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4424,6 +4448,24 @@ class $LlmProvidersTable extends LlmProviders
         enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta),
       );
     }
+    if (data.containsKey('daily_token_cap')) {
+      context.handle(
+        _dailyTokenCapMeta,
+        dailyTokenCap.isAcceptableOrUnknown(
+          data['daily_token_cap']!,
+          _dailyTokenCapMeta,
+        ),
+      );
+    }
+    if (data.containsKey('daily_cost_cap')) {
+      context.handle(
+        _dailyCostCapMeta,
+        dailyCostCap.isAcceptableOrUnknown(
+          data['daily_cost_cap']!,
+          _dailyCostCapMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -4461,6 +4503,14 @@ class $LlmProvidersTable extends LlmProviders
         DriftSqlType.bool,
         data['${effectivePrefix}enabled'],
       )!,
+      dailyTokenCap: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}daily_token_cap'],
+      ),
+      dailyCostCap: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}daily_cost_cap'],
+      ),
     );
   }
 
@@ -4478,6 +4528,8 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
   final String? defaultModel;
   final int priority;
   final bool enabled;
+  final int? dailyTokenCap;
+  final double? dailyCostCap;
   const LlmProviderRow({
     required this.id,
     required this.type,
@@ -4486,6 +4538,8 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
     this.defaultModel,
     required this.priority,
     required this.enabled,
+    this.dailyTokenCap,
+    this.dailyCostCap,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4501,6 +4555,12 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
     }
     map['priority'] = Variable<int>(priority);
     map['enabled'] = Variable<bool>(enabled);
+    if (!nullToAbsent || dailyTokenCap != null) {
+      map['daily_token_cap'] = Variable<int>(dailyTokenCap);
+    }
+    if (!nullToAbsent || dailyCostCap != null) {
+      map['daily_cost_cap'] = Variable<double>(dailyCostCap);
+    }
     return map;
   }
 
@@ -4517,6 +4577,12 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
           : Value(defaultModel),
       priority: Value(priority),
       enabled: Value(enabled),
+      dailyTokenCap: dailyTokenCap == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dailyTokenCap),
+      dailyCostCap: dailyCostCap == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dailyCostCap),
     );
   }
 
@@ -4533,6 +4599,8 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
       defaultModel: serializer.fromJson<String?>(json['defaultModel']),
       priority: serializer.fromJson<int>(json['priority']),
       enabled: serializer.fromJson<bool>(json['enabled']),
+      dailyTokenCap: serializer.fromJson<int?>(json['dailyTokenCap']),
+      dailyCostCap: serializer.fromJson<double?>(json['dailyCostCap']),
     );
   }
   @override
@@ -4546,6 +4614,8 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
       'defaultModel': serializer.toJson<String?>(defaultModel),
       'priority': serializer.toJson<int>(priority),
       'enabled': serializer.toJson<bool>(enabled),
+      'dailyTokenCap': serializer.toJson<int?>(dailyTokenCap),
+      'dailyCostCap': serializer.toJson<double?>(dailyCostCap),
     };
   }
 
@@ -4557,6 +4627,8 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
     Value<String?> defaultModel = const Value.absent(),
     int? priority,
     bool? enabled,
+    Value<int?> dailyTokenCap = const Value.absent(),
+    Value<double?> dailyCostCap = const Value.absent(),
   }) => LlmProviderRow(
     id: id ?? this.id,
     type: type ?? this.type,
@@ -4565,6 +4637,10 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
     defaultModel: defaultModel.present ? defaultModel.value : this.defaultModel,
     priority: priority ?? this.priority,
     enabled: enabled ?? this.enabled,
+    dailyTokenCap: dailyTokenCap.present
+        ? dailyTokenCap.value
+        : this.dailyTokenCap,
+    dailyCostCap: dailyCostCap.present ? dailyCostCap.value : this.dailyCostCap,
   );
   LlmProviderRow copyWithCompanion(LlmProvidersCompanion data) {
     return LlmProviderRow(
@@ -4577,6 +4653,12 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
           : this.defaultModel,
       priority: data.priority.present ? data.priority.value : this.priority,
       enabled: data.enabled.present ? data.enabled.value : this.enabled,
+      dailyTokenCap: data.dailyTokenCap.present
+          ? data.dailyTokenCap.value
+          : this.dailyTokenCap,
+      dailyCostCap: data.dailyCostCap.present
+          ? data.dailyCostCap.value
+          : this.dailyCostCap,
     );
   }
 
@@ -4589,14 +4671,25 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
           ..write('baseUrl: $baseUrl, ')
           ..write('defaultModel: $defaultModel, ')
           ..write('priority: $priority, ')
-          ..write('enabled: $enabled')
+          ..write('enabled: $enabled, ')
+          ..write('dailyTokenCap: $dailyTokenCap, ')
+          ..write('dailyCostCap: $dailyCostCap')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, type, label, baseUrl, defaultModel, priority, enabled);
+  int get hashCode => Object.hash(
+    id,
+    type,
+    label,
+    baseUrl,
+    defaultModel,
+    priority,
+    enabled,
+    dailyTokenCap,
+    dailyCostCap,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4607,7 +4700,9 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
           other.baseUrl == this.baseUrl &&
           other.defaultModel == this.defaultModel &&
           other.priority == this.priority &&
-          other.enabled == this.enabled);
+          other.enabled == this.enabled &&
+          other.dailyTokenCap == this.dailyTokenCap &&
+          other.dailyCostCap == this.dailyCostCap);
 }
 
 class LlmProvidersCompanion extends UpdateCompanion<LlmProviderRow> {
@@ -4618,6 +4713,8 @@ class LlmProvidersCompanion extends UpdateCompanion<LlmProviderRow> {
   final Value<String?> defaultModel;
   final Value<int> priority;
   final Value<bool> enabled;
+  final Value<int?> dailyTokenCap;
+  final Value<double?> dailyCostCap;
   const LlmProvidersCompanion({
     this.id = const Value.absent(),
     this.type = const Value.absent(),
@@ -4626,6 +4723,8 @@ class LlmProvidersCompanion extends UpdateCompanion<LlmProviderRow> {
     this.defaultModel = const Value.absent(),
     this.priority = const Value.absent(),
     this.enabled = const Value.absent(),
+    this.dailyTokenCap = const Value.absent(),
+    this.dailyCostCap = const Value.absent(),
   });
   LlmProvidersCompanion.insert({
     this.id = const Value.absent(),
@@ -4635,6 +4734,8 @@ class LlmProvidersCompanion extends UpdateCompanion<LlmProviderRow> {
     this.defaultModel = const Value.absent(),
     this.priority = const Value.absent(),
     this.enabled = const Value.absent(),
+    this.dailyTokenCap = const Value.absent(),
+    this.dailyCostCap = const Value.absent(),
   }) : type = Value(type),
        label = Value(label);
   static Insertable<LlmProviderRow> custom({
@@ -4645,6 +4746,8 @@ class LlmProvidersCompanion extends UpdateCompanion<LlmProviderRow> {
     Expression<String>? defaultModel,
     Expression<int>? priority,
     Expression<bool>? enabled,
+    Expression<int>? dailyTokenCap,
+    Expression<double>? dailyCostCap,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4654,6 +4757,8 @@ class LlmProvidersCompanion extends UpdateCompanion<LlmProviderRow> {
       if (defaultModel != null) 'default_model': defaultModel,
       if (priority != null) 'priority': priority,
       if (enabled != null) 'enabled': enabled,
+      if (dailyTokenCap != null) 'daily_token_cap': dailyTokenCap,
+      if (dailyCostCap != null) 'daily_cost_cap': dailyCostCap,
     });
   }
 
@@ -4665,6 +4770,8 @@ class LlmProvidersCompanion extends UpdateCompanion<LlmProviderRow> {
     Value<String?>? defaultModel,
     Value<int>? priority,
     Value<bool>? enabled,
+    Value<int?>? dailyTokenCap,
+    Value<double?>? dailyCostCap,
   }) {
     return LlmProvidersCompanion(
       id: id ?? this.id,
@@ -4674,6 +4781,8 @@ class LlmProvidersCompanion extends UpdateCompanion<LlmProviderRow> {
       defaultModel: defaultModel ?? this.defaultModel,
       priority: priority ?? this.priority,
       enabled: enabled ?? this.enabled,
+      dailyTokenCap: dailyTokenCap ?? this.dailyTokenCap,
+      dailyCostCap: dailyCostCap ?? this.dailyCostCap,
     );
   }
 
@@ -4701,6 +4810,12 @@ class LlmProvidersCompanion extends UpdateCompanion<LlmProviderRow> {
     if (enabled.present) {
       map['enabled'] = Variable<bool>(enabled.value);
     }
+    if (dailyTokenCap.present) {
+      map['daily_token_cap'] = Variable<int>(dailyTokenCap.value);
+    }
+    if (dailyCostCap.present) {
+      map['daily_cost_cap'] = Variable<double>(dailyCostCap.value);
+    }
     return map;
   }
 
@@ -4713,7 +4828,9 @@ class LlmProvidersCompanion extends UpdateCompanion<LlmProviderRow> {
           ..write('baseUrl: $baseUrl, ')
           ..write('defaultModel: $defaultModel, ')
           ..write('priority: $priority, ')
-          ..write('enabled: $enabled')
+          ..write('enabled: $enabled, ')
+          ..write('dailyTokenCap: $dailyTokenCap, ')
+          ..write('dailyCostCap: $dailyCostCap')
           ..write(')'))
         .toString();
   }
@@ -5180,6 +5297,273 @@ class LlmUsageCompanion extends UpdateCompanion<LlmUsageRow> {
           ..write('cachedTokens: $cachedTokens, ')
           ..write('outputTokens: $outputTokens, ')
           ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LlmRoutesTable extends LlmRoutes
+    with TableInfo<$LlmRoutesTable, LlmRouteRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LlmRoutesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _taskMeta = const VerificationMeta('task');
+  @override
+  late final GeneratedColumn<String> task = GeneratedColumn<String>(
+    'task',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _providerIdMeta = const VerificationMeta(
+    'providerId',
+  );
+  @override
+  late final GeneratedColumn<int> providerId = GeneratedColumn<int>(
+    'provider_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES llm_providers (id)',
+    ),
+  );
+  static const VerificationMeta _modelMeta = const VerificationMeta('model');
+  @override
+  late final GeneratedColumn<String> model = GeneratedColumn<String>(
+    'model',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [task, providerId, model];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'llm_routes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LlmRouteRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('task')) {
+      context.handle(
+        _taskMeta,
+        task.isAcceptableOrUnknown(data['task']!, _taskMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_taskMeta);
+    }
+    if (data.containsKey('provider_id')) {
+      context.handle(
+        _providerIdMeta,
+        providerId.isAcceptableOrUnknown(data['provider_id']!, _providerIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_providerIdMeta);
+    }
+    if (data.containsKey('model')) {
+      context.handle(
+        _modelMeta,
+        model.isAcceptableOrUnknown(data['model']!, _modelMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {task};
+  @override
+  LlmRouteRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LlmRouteRow(
+      task: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}task'],
+      )!,
+      providerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}provider_id'],
+      )!,
+      model: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}model'],
+      ),
+    );
+  }
+
+  @override
+  $LlmRoutesTable createAlias(String alias) {
+    return $LlmRoutesTable(attachedDatabase, alias);
+  }
+}
+
+class LlmRouteRow extends DataClass implements Insertable<LlmRouteRow> {
+  final String task;
+  final int providerId;
+  final String? model;
+  const LlmRouteRow({required this.task, required this.providerId, this.model});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['task'] = Variable<String>(task);
+    map['provider_id'] = Variable<int>(providerId);
+    if (!nullToAbsent || model != null) {
+      map['model'] = Variable<String>(model);
+    }
+    return map;
+  }
+
+  LlmRoutesCompanion toCompanion(bool nullToAbsent) {
+    return LlmRoutesCompanion(
+      task: Value(task),
+      providerId: Value(providerId),
+      model: model == null && nullToAbsent
+          ? const Value.absent()
+          : Value(model),
+    );
+  }
+
+  factory LlmRouteRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LlmRouteRow(
+      task: serializer.fromJson<String>(json['task']),
+      providerId: serializer.fromJson<int>(json['providerId']),
+      model: serializer.fromJson<String?>(json['model']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'task': serializer.toJson<String>(task),
+      'providerId': serializer.toJson<int>(providerId),
+      'model': serializer.toJson<String?>(model),
+    };
+  }
+
+  LlmRouteRow copyWith({
+    String? task,
+    int? providerId,
+    Value<String?> model = const Value.absent(),
+  }) => LlmRouteRow(
+    task: task ?? this.task,
+    providerId: providerId ?? this.providerId,
+    model: model.present ? model.value : this.model,
+  );
+  LlmRouteRow copyWithCompanion(LlmRoutesCompanion data) {
+    return LlmRouteRow(
+      task: data.task.present ? data.task.value : this.task,
+      providerId: data.providerId.present
+          ? data.providerId.value
+          : this.providerId,
+      model: data.model.present ? data.model.value : this.model,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LlmRouteRow(')
+          ..write('task: $task, ')
+          ..write('providerId: $providerId, ')
+          ..write('model: $model')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(task, providerId, model);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LlmRouteRow &&
+          other.task == this.task &&
+          other.providerId == this.providerId &&
+          other.model == this.model);
+}
+
+class LlmRoutesCompanion extends UpdateCompanion<LlmRouteRow> {
+  final Value<String> task;
+  final Value<int> providerId;
+  final Value<String?> model;
+  final Value<int> rowid;
+  const LlmRoutesCompanion({
+    this.task = const Value.absent(),
+    this.providerId = const Value.absent(),
+    this.model = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LlmRoutesCompanion.insert({
+    required String task,
+    required int providerId,
+    this.model = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : task = Value(task),
+       providerId = Value(providerId);
+  static Insertable<LlmRouteRow> custom({
+    Expression<String>? task,
+    Expression<int>? providerId,
+    Expression<String>? model,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (task != null) 'task': task,
+      if (providerId != null) 'provider_id': providerId,
+      if (model != null) 'model': model,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LlmRoutesCompanion copyWith({
+    Value<String>? task,
+    Value<int>? providerId,
+    Value<String?>? model,
+    Value<int>? rowid,
+  }) {
+    return LlmRoutesCompanion(
+      task: task ?? this.task,
+      providerId: providerId ?? this.providerId,
+      model: model ?? this.model,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (task.present) {
+      map['task'] = Variable<String>(task.value);
+    }
+    if (providerId.present) {
+      map['provider_id'] = Variable<int>(providerId.value);
+    }
+    if (model.present) {
+      map['model'] = Variable<String>(model.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LlmRoutesCompanion(')
+          ..write('task: $task, ')
+          ..write('providerId: $providerId, ')
+          ..write('model: $model, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -5682,6 +6066,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ReviewLogsTable reviewLogs = $ReviewLogsTable(this);
   late final $LlmProvidersTable llmProviders = $LlmProvidersTable(this);
   late final $LlmUsageTable llmUsage = $LlmUsageTable(this);
+  late final $LlmRoutesTable llmRoutes = $LlmRoutesTable(this);
   late final $DictionaryMetaTable dictionaryMeta = $DictionaryMetaTable(this);
   late final $SettingsTable settings = $SettingsTable(this);
   late final Index cardsDue = Index(
@@ -5708,6 +6093,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     reviewLogs,
     llmProviders,
     llmUsage,
+    llmRoutes,
     dictionaryMeta,
     settings,
     cardsDue,
@@ -9363,6 +9749,8 @@ typedef $$LlmProvidersTableCreateCompanionBuilder =
       Value<String?> defaultModel,
       Value<int> priority,
       Value<bool> enabled,
+      Value<int?> dailyTokenCap,
+      Value<double?> dailyCostCap,
     });
 typedef $$LlmProvidersTableUpdateCompanionBuilder =
     LlmProvidersCompanion Function({
@@ -9373,6 +9761,8 @@ typedef $$LlmProvidersTableUpdateCompanionBuilder =
       Value<String?> defaultModel,
       Value<int> priority,
       Value<bool> enabled,
+      Value<int?> dailyTokenCap,
+      Value<double?> dailyCostCap,
     });
 
 final class $$LlmProvidersTableReferences
@@ -9392,6 +9782,24 @@ final class $$LlmProvidersTableReferences
     ).filter((f) => f.providerId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_llmUsageRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$LlmRoutesTable, List<LlmRouteRow>>
+  _llmRoutesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.llmRoutes,
+    aliasName: 'llm_providers__id__llm_routes__provider_id',
+  );
+
+  $$LlmRoutesTableProcessedTableManager get llmRoutesRefs {
+    final manager = $$LlmRoutesTableTableManager(
+      $_db,
+      $_db.llmRoutes,
+    ).filter((f) => f.providerId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_llmRoutesRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -9442,6 +9850,16 @@ class $$LlmProvidersTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get dailyTokenCap => $composableBuilder(
+    column: $table.dailyTokenCap,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get dailyCostCap => $composableBuilder(
+    column: $table.dailyCostCap,
+    builder: (column) => ColumnFilters(column),
+  );
+
   Expression<bool> llmUsageRefs(
     Expression<bool> Function($$LlmUsageTableFilterComposer f) f,
   ) {
@@ -9458,6 +9876,31 @@ class $$LlmProvidersTableFilterComposer
           }) => $$LlmUsageTableFilterComposer(
             $db: $db,
             $table: $db.llmUsage,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> llmRoutesRefs(
+    Expression<bool> Function($$LlmRoutesTableFilterComposer f) f,
+  ) {
+    final $$LlmRoutesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.llmRoutes,
+      getReferencedColumn: (t) => t.providerId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LlmRoutesTableFilterComposer(
+            $db: $db,
+            $table: $db.llmRoutes,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -9511,6 +9954,16 @@ class $$LlmProvidersTableOrderingComposer
     column: $table.enabled,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get dailyTokenCap => $composableBuilder(
+    column: $table.dailyTokenCap,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get dailyCostCap => $composableBuilder(
+    column: $table.dailyCostCap,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LlmProvidersTableAnnotationComposer
@@ -9545,6 +9998,16 @@ class $$LlmProvidersTableAnnotationComposer
   GeneratedColumn<bool> get enabled =>
       $composableBuilder(column: $table.enabled, builder: (column) => column);
 
+  GeneratedColumn<int> get dailyTokenCap => $composableBuilder(
+    column: $table.dailyTokenCap,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get dailyCostCap => $composableBuilder(
+    column: $table.dailyCostCap,
+    builder: (column) => column,
+  );
+
   Expression<T> llmUsageRefs<T extends Object>(
     Expression<T> Function($$LlmUsageTableAnnotationComposer a) f,
   ) {
@@ -9569,6 +10032,31 @@ class $$LlmProvidersTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> llmRoutesRefs<T extends Object>(
+    Expression<T> Function($$LlmRoutesTableAnnotationComposer a) f,
+  ) {
+    final $$LlmRoutesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.llmRoutes,
+      getReferencedColumn: (t) => t.providerId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LlmRoutesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.llmRoutes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$LlmProvidersTableTableManager
@@ -9584,7 +10072,7 @@ class $$LlmProvidersTableTableManager
           $$LlmProvidersTableUpdateCompanionBuilder,
           (LlmProviderRow, $$LlmProvidersTableReferences),
           LlmProviderRow,
-          PrefetchHooks Function({bool llmUsageRefs})
+          PrefetchHooks Function({bool llmUsageRefs, bool llmRoutesRefs})
         > {
   $$LlmProvidersTableTableManager(_$AppDatabase db, $LlmProvidersTable table)
     : super(
@@ -9606,6 +10094,8 @@ class $$LlmProvidersTableTableManager
                 Value<String?> defaultModel = const Value.absent(),
                 Value<int> priority = const Value.absent(),
                 Value<bool> enabled = const Value.absent(),
+                Value<int?> dailyTokenCap = const Value.absent(),
+                Value<double?> dailyCostCap = const Value.absent(),
               }) => LlmProvidersCompanion(
                 id: id,
                 type: type,
@@ -9614,6 +10104,8 @@ class $$LlmProvidersTableTableManager
                 defaultModel: defaultModel,
                 priority: priority,
                 enabled: enabled,
+                dailyTokenCap: dailyTokenCap,
+                dailyCostCap: dailyCostCap,
               ),
           createCompanionCallback:
               ({
@@ -9624,6 +10116,8 @@ class $$LlmProvidersTableTableManager
                 Value<String?> defaultModel = const Value.absent(),
                 Value<int> priority = const Value.absent(),
                 Value<bool> enabled = const Value.absent(),
+                Value<int?> dailyTokenCap = const Value.absent(),
+                Value<double?> dailyCostCap = const Value.absent(),
               }) => LlmProvidersCompanion.insert(
                 id: id,
                 type: type,
@@ -9632,6 +10126,8 @@ class $$LlmProvidersTableTableManager
                 defaultModel: defaultModel,
                 priority: priority,
                 enabled: enabled,
+                dailyTokenCap: dailyTokenCap,
+                dailyCostCap: dailyCostCap,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -9641,37 +10137,61 @@ class $$LlmProvidersTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({llmUsageRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [if (llmUsageRefs) db.llmUsage],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (llmUsageRefs)
-                    await $_getPrefetchedDataByColumns<
-                      LlmProviderRow,
-                      $LlmProvidersTable,
-                      LlmUsageRow,
-                      $LlmUsageTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$LlmProvidersTableReferences
-                          ._llmUsageRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $$LlmProvidersTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).llmUsageRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'provider_id',
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({llmUsageRefs = false, llmRoutesRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (llmUsageRefs) db.llmUsage,
+                    if (llmRoutesRefs) db.llmRoutes,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (llmUsageRefs)
+                        await $_getPrefetchedDataByColumns<
+                          LlmProviderRow,
+                          $LlmProvidersTable,
+                          LlmUsageRow,
+                          $LlmUsageTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$LlmProvidersTableReferences
+                              ._llmUsageRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$LlmProvidersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).llmUsageRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'provider_id',
+                          typedResults: items,
+                        ),
+                      if (llmRoutesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          LlmProviderRow,
+                          $LlmProvidersTable,
+                          LlmRouteRow,
+                          $LlmRoutesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$LlmProvidersTableReferences
+                              ._llmRoutesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$LlmProvidersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).llmRoutesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'provider_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -9688,7 +10208,7 @@ typedef $$LlmProvidersTableProcessedTableManager =
       $$LlmProvidersTableUpdateCompanionBuilder,
       (LlmProviderRow, $$LlmProvidersTableReferences),
       LlmProviderRow,
-      PrefetchHooks Function({bool llmUsageRefs})
+      PrefetchHooks Function({bool llmUsageRefs, bool llmRoutesRefs})
     >;
 typedef $$LlmUsageTableCreateCompanionBuilder = LlmUsageCompanion Function({
   Value<int> id,
@@ -10041,6 +10561,281 @@ typedef $$LlmUsageTableProcessedTableManager =
       LlmUsageRow,
       PrefetchHooks Function({bool providerId})
     >;
+typedef $$LlmRoutesTableCreateCompanionBuilder = LlmRoutesCompanion Function({
+  required String task,
+  required int providerId,
+  Value<String?> model,
+  Value<int> rowid,
+});
+typedef $$LlmRoutesTableUpdateCompanionBuilder = LlmRoutesCompanion Function({
+  Value<String> task,
+  Value<int> providerId,
+  Value<String?> model,
+  Value<int> rowid,
+});
+
+final class $$LlmRoutesTableReferences
+    extends BaseReferences<_$AppDatabase, $LlmRoutesTable, LlmRouteRow> {
+  $$LlmRoutesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $LlmProvidersTable _providerIdTable(_$AppDatabase db) =>
+      db.llmProviders.createAlias('llm_routes__provider_id__llm_providers__id');
+
+  $$LlmProvidersTableProcessedTableManager get providerId {
+    final $_column = $_itemColumn<int>('provider_id')!;
+
+    final manager = $$LlmProvidersTableTableManager(
+      $_db,
+      $_db.llmProviders,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_providerIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$LlmRoutesTableFilterComposer
+    extends Composer<_$AppDatabase, $LlmRoutesTable> {
+  $$LlmRoutesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get task => $composableBuilder(
+    column: $table.task,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$LlmProvidersTableFilterComposer get providerId {
+    final $$LlmProvidersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.providerId,
+      referencedTable: $db.llmProviders,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LlmProvidersTableFilterComposer(
+            $db: $db,
+            $table: $db.llmProviders,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LlmRoutesTableOrderingComposer
+    extends Composer<_$AppDatabase, $LlmRoutesTable> {
+  $$LlmRoutesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get task => $composableBuilder(
+    column: $table.task,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$LlmProvidersTableOrderingComposer get providerId {
+    final $$LlmProvidersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.providerId,
+      referencedTable: $db.llmProviders,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LlmProvidersTableOrderingComposer(
+            $db: $db,
+            $table: $db.llmProviders,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LlmRoutesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LlmRoutesTable> {
+  $$LlmRoutesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get task =>
+      $composableBuilder(column: $table.task, builder: (column) => column);
+
+  GeneratedColumn<String> get model =>
+      $composableBuilder(column: $table.model, builder: (column) => column);
+
+  $$LlmProvidersTableAnnotationComposer get providerId {
+    final $$LlmProvidersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.providerId,
+      referencedTable: $db.llmProviders,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LlmProvidersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.llmProviders,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LlmRoutesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LlmRoutesTable,
+          LlmRouteRow,
+          $$LlmRoutesTableFilterComposer,
+          $$LlmRoutesTableOrderingComposer,
+          $$LlmRoutesTableAnnotationComposer,
+          $$LlmRoutesTableCreateCompanionBuilder,
+          $$LlmRoutesTableUpdateCompanionBuilder,
+          (LlmRouteRow, $$LlmRoutesTableReferences),
+          LlmRouteRow,
+          PrefetchHooks Function({bool providerId})
+        > {
+  $$LlmRoutesTableTableManager(_$AppDatabase db, $LlmRoutesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LlmRoutesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LlmRoutesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LlmRoutesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> task = const Value.absent(),
+                Value<int> providerId = const Value.absent(),
+                Value<String?> model = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LlmRoutesCompanion(
+                task: task,
+                providerId: providerId,
+                model: model,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String task,
+                required int providerId,
+                Value<String?> model = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LlmRoutesCompanion.insert(
+                task: task,
+                providerId: providerId,
+                model: model,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LlmRoutesTable, LlmRouteRow>(table),
+                  $$LlmRoutesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({providerId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (providerId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.providerId,
+                        referencedTable: $$LlmRoutesTableReferences
+                            ._providerIdTable(db),
+                        referencedColumn: $$LlmRoutesTableReferences
+                            ._providerIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$LlmRoutesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LlmRoutesTable,
+      LlmRouteRow,
+      $$LlmRoutesTableFilterComposer,
+      $$LlmRoutesTableOrderingComposer,
+      $$LlmRoutesTableAnnotationComposer,
+      $$LlmRoutesTableCreateCompanionBuilder,
+      $$LlmRoutesTableUpdateCompanionBuilder,
+      (LlmRouteRow, $$LlmRoutesTableReferences),
+      LlmRouteRow,
+      PrefetchHooks Function({bool providerId})
+    >;
 typedef $$DictionaryMetaTableCreateCompanionBuilder =
     DictionaryMetaCompanion Function({
       required String version,
@@ -10383,6 +11178,8 @@ class $AppDatabaseManager {
       $$LlmProvidersTableTableManager(_db, _db.llmProviders);
   $$LlmUsageTableTableManager get llmUsage =>
       $$LlmUsageTableTableManager(_db, _db.llmUsage);
+  $$LlmRoutesTableTableManager get llmRoutes =>
+      $$LlmRoutesTableTableManager(_db, _db.llmRoutes);
   $$DictionaryMetaTableTableManager get dictionaryMeta =>
       $$DictionaryMetaTableTableManager(_db, _db.dictionaryMeta);
   $$SettingsTableTableManager get settings =>

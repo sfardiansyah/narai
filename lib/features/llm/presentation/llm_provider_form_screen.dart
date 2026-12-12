@@ -1,0 +1,363 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/di/providers.dart';
+import '../../../core/l10n/app_localizations.dart';
+import '../domain/llm.dart';
+import 'labels.dart';
+
+const _saveButton = Key('llm.save');
+const _testButton = Key('llm.test');
+const _labelField = Key('llm.label');
+const _keyField = Key('llm.key');
+const _modelField = Key('llm.model');
+const _baseUrlField = Key('llm.baseUrl');
+const _typeField = Key('llm.type');
+
+/// Adds or edits one provider. The API key goes to secure storage only after
+/// the provider row exists, so it never appears in the database.
+class LlmProviderFormScreen extends ConsumerStatefulWidget {
+  const LlmProviderFormScreen({super.key, this.provider});
+
+  final LlmProvider? provider;
+
+  @override
+  ConsumerState<LlmProviderFormScreen> createState() =>
+      _LlmProviderFormScreenState();
+}
+
+class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
+  late final TextEditingController _label;
+  late final TextEditingController _key;
+  late final TextEditingController _model;
+  late final TextEditingController _baseUrl;
+  late final TextEditingController _tokenCap;
+  late final TextEditingController _costCap;
+  late final TextEditingController _priority;
+  late LlmProviderType _type;
+  late bool _enabled;
+  bool _hasKey = false;
+  bool _saving = false;
+  bool _testing = false;
+  String? _testResult;
+  bool _testOk = false;
+
+  LlmProvider? get _editing => widget.provider;
+
+  @override
+  void initState() {
+    super.initState();
+    final provider = _editing;
+    _type = provider?.type ?? LlmProviderType.deepseek;
+    _label = TextEditingController(text: provider?.label ?? _type.label);
+    _key = TextEditingController();
+    _model = TextEditingController(
+      text: provider?.defaultModel ?? _type.defaultModel,
+    );
+    _baseUrl = TextEditingController(text: provider?.baseUrl ?? '');
+    _tokenCap = TextEditingController(
+      text: provider?.dailyTokenCap?.toString() ?? '',
+    );
+    _costCap = TextEditingController(
+      text: provider?.dailyCostCap?.toString() ?? '',
+    );
+    _priority = TextEditingController(text: '${provider?.priority ?? 0}');
+    _enabled = provider?.enabled ?? true;
+    _loadKeyState();
+  }
+
+  Future<void> _loadKeyState() async {
+    final id = _editing?.id;
+    if (id == null) return;
+    final key = await ref.read(llmKeyStoreProvider).read(id);
+    if (!mounted) return;
+    setState(() => _hasKey = key != null && key.trim().isNotEmpty);
+  }
+
+  @override
+  void dispose() {
+    _label.dispose();
+    _key.dispose();
+    _model.dispose();
+    _baseUrl.dispose();
+    _tokenCap.dispose();
+    _costCap.dispose();
+    _priority.dispose();
+    super.dispose();
+  }
+
+  LlmProvider _formProvider() => LlmProvider(
+    id: _editing?.id,
+    type: _type,
+    label: _label.text.trim(),
+    baseUrl: _type == LlmProviderType.custom ? _baseUrl.text.trim() : null,
+    defaultModel: _model.text.trim(),
+    priority: int.tryParse(_priority.text.trim()) ?? 0,
+    enabled: _enabled,
+    dailyTokenCap: _positiveInt(_tokenCap.text),
+    dailyCostCap: _positiveDouble(_costCap.text),
+  );
+
+  Future<String?> _enteredOrStoredKey() async {
+    final typed = _key.text.trim();
+    if (typed.isNotEmpty) return typed;
+    final id = _editing?.id;
+    if (id == null) return null;
+    final stored = await ref.read(llmKeyStoreProvider).read(id);
+    return stored != null && stored.trim().isNotEmpty ? stored : null;
+  }
+
+  Future<void> _test() async {
+    final l10n = AppLocalizations.of(context);
+    final key = await _enteredOrStoredKey();
+    if (key == null) {
+      _show(l10n.noApiKey);
+      return;
+    }
+    setState(() {
+      _testing = true;
+      _testResult = null;
+    });
+    try {
+      final response = await ref
+          .read(llmConnectionTesterProvider)
+          .test(_formProvider(), key);
+      if (!mounted) return;
+      setState(() {
+        _testing = false;
+        _testOk = true;
+        _testResult = l10n.connectionOk(response.text);
+      });
+    } on LlmFailure catch (failure) {
+      if (!mounted) return;
+      setState(() {
+        _testing = false;
+        _testOk = false;
+        _testResult = l10n.connectionFailed(failure.message);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _testing = false;
+        _testOk = false;
+        _testResult = l10n.connectionFailed(l10n.retry);
+      });
+    }
+  }
+
+  Future<void> _save() async {
+    final l10n = AppLocalizations.of(context);
+    if (_label.text.trim().isEmpty ||
+        (_type == LlmProviderType.custom && _baseUrl.text.trim().isEmpty) ||
+        _model.text.trim().isEmpty ||
+        ((_tokenCap.text.trim().isNotEmpty) &&
+            _positiveInt(_tokenCap.text) == null) ||
+        ((_costCap.text.trim().isNotEmpty) &&
+            _positiveDouble(_costCap.text) == null)) {
+      _show(l10n.invalidProvider);
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final draft = _formProvider();
+      final saved = await ref.read(llmRepositoryProvider).saveProvider(draft);
+      final id = saved.id;
+      final typedKey = _key.text.trim();
+      if (id != null && typedKey.isNotEmpty) {
+        try {
+          await ref.read(llmKeyStoreProvider).write(id, typedKey);
+        } catch (_) {
+          // A new provider without its key is unusable; do not leave it behind.
+          if (draft.id == null) {
+            await ref.read(llmRepositoryProvider).deleteProvider(id);
+          }
+          rethrow;
+        }
+      }
+      if (!mounted) return;
+      Navigator.of(context).pop();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      _show(l10n.providerSaveError);
+    }
+  }
+
+  void _show(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_editing == null ? l10n.addProvider : l10n.editProvider),
+        actions: [
+          TextButton(
+            key: _saveButton,
+            onPressed: _saving ? null : _save,
+            child: Text(l10n.save),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            DropdownButtonFormField<LlmProviderType>(
+              key: _typeField,
+              initialValue: _type,
+              decoration: InputDecoration(
+                labelText: l10n.providerType,
+                border: const OutlineInputBorder(),
+              ),
+              items: [
+                for (final type in LlmProviderType.values)
+                  DropdownMenuItem(
+                    value: type,
+                    child: Text(providerTypeLabel(type, l10n)),
+                  ),
+              ],
+              onChanged: (type) {
+                if (type == null) return;
+                setState(() {
+                  _type = type;
+                  if (_editing == null) {
+                    _label.text = type.label;
+                    _model.text = type.defaultModel;
+                    _baseUrl.clear();
+                  }
+                });
+              },
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: _labelField,
+              controller: _label,
+              decoration: InputDecoration(
+                labelText: l10n.providerLabel,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            if (_type == LlmProviderType.custom) ...[
+              const SizedBox(height: 12),
+              TextField(
+                key: _baseUrlField,
+                controller: _baseUrl,
+                keyboardType: TextInputType.url,
+                decoration: InputDecoration(
+                  labelText: l10n.providerBaseUrl,
+                  hintText: 'https://openrouter.ai/api/v1',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            TextField(
+              key: _modelField,
+              controller: _model,
+              decoration: InputDecoration(
+                labelText: l10n.providerModel,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: _keyField,
+              controller: _key,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: InputDecoration(
+                labelText: l10n.providerApiKey,
+                helperText: _hasKey
+                    ? l10n.providerApiKeySet
+                    : l10n.providerApiKeyHint,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _tokenCap,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: l10n.providerDailyTokenCap,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _costCap,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: l10n.providerDailyCostCap,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _priority,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: l10n.providerPriority,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.providerEnabled),
+              value: _enabled,
+              onChanged: (value) => setState(() => _enabled = value),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: _testButton,
+              onPressed: _testing ? null : _test,
+              icon: _testing
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.wifi_tethering),
+              label: Text(l10n.testConnection),
+            ),
+            if (_testResult case final result?) ...[
+              const SizedBox(height: 8),
+              Text(
+                result,
+                style: TextStyle(
+                  color: _testOk
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.error,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+int? _positiveInt(String text) {
+  final value = int.tryParse(text.trim());
+  return value == null || value <= 0 ? null : value;
+}
+
+double? _positiveDouble(String text) {
+  final value = double.tryParse(text.trim());
+  return value == null || value <= 0 ? null : value;
+}

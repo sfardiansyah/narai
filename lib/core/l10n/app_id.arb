@@ -187,5 +187,89 @@
   "gradeAgain": "Ulangi",
   "gradeHard": "Sulit",
   "gradeGood": "Baik",
-  "gradeEasy": "Mudah"
+  "gradeEasy": "Mudah",
+  "llmProviders": "Penyedia LLM",
+  "llmProvidersEmpty": "Belum ada penyedia. Tambahkan satu untuk membuat pengecoh arti.",
+  "addProvider": "Tambah penyedia",
+  "editProvider": "Ubah penyedia",
+  "deleteProvider": "Hapus penyedia",
+  "deleteProviderConfirm": "Hapus {label}? Kunci API dan catatan penggunaannya ikut dihapus.",
+  "@deleteProviderConfirm": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "providerType": "Penyedia",
+  "providerTypeCustom": "Kustom (kompatibel OpenAI)",
+  "providerLabel": "Label",
+  "providerBaseUrl": "URL dasar",
+  "providerModel": "Model bawaan",
+  "providerApiKey": "Kunci API",
+  "providerApiKeyHint": "Disimpan di Keychain/Keystore sistem.",
+  "providerApiKeySet": "Kunci tersimpan. Biarkan kosong untuk mempertahankannya.",
+  "providerDailyTokenCap": "Batas token harian",
+  "providerDailyCostCap": "Batas biaya harian (USD)",
+  "providerPriority": "Prioritas (kecil lebih dulu)",
+  "providerEnabled": "Aktif",
+  "providerDisabled": "nonaktif",
+  "providerSaveError": "Penyedia gagal disimpan.",
+  "invalidProvider": "Isi label, model, dan URL dasar. Batas harus lebih dari nol.",
+  "noApiKey": "Tambahkan kunci API dulu.",
+  "testConnection": "Uji koneksi",
+  "connectionOk": "Koneksi berhasil: {reply}",
+  "@connectionOk": {
+    "placeholders": {
+      "reply": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionFailed": "Koneksi gagal: {error}",
+  "@connectionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "usageToday": "Hari ini: {tokens} token · ~{cost}",
+  "@usageToday": {
+    "placeholders": {
+      "tokens": {
+        "type": "String"
+      },
+      "cost": {
+        "type": "String"
+      }
+    }
+  },
+  "usageTask": "{task}: {input} masuk · {cached} cache · {output} keluar",
+  "@usageTask": {
+    "placeholders": {
+      "task": {
+        "type": "String"
+      },
+      "input": {
+        "type": "int"
+      },
+      "cached": {
+        "type": "int"
+      },
+      "output": {
+        "type": "int"
+      }
+    }
+  },
+  "dailyCapReached": "Batas harian tercapai. Tugas dijeda sampai besok.",
+  "taskRouting": "Perutean tugas",
+  "taskRoutingHelp": "Pilih penyedia untuk tiap tugas. Biarkan model kosong untuk memakai bawaan penyedia; model verifikasi yang lebih murah disarankan.",
+  "routeAutomatic": "Otomatis (prioritas penyedia)",
+  "routeProvider": "Penyedia",
+  "routeModel": "Model (opsional)",
+  "taskDecoys": "Pembuatan pengecoh",
+  "taskVerify": "Verifikasi",
+  "taskEnrich": "Pengayaan",
+  "taskSuggest": "Saran"
 }

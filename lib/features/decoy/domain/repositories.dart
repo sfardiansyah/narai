@@ -42,4 +42,8 @@ abstract interface class DecoyRepository {
   });
 
   Future<List<GenerationJob>> dueJobs(DateTime now);
+
+  /// Holds pending and failed jobs until [until], when the provider's daily
+  /// cap has reset.
+  Future<void> pauseJobs(DateTime until);
 }
