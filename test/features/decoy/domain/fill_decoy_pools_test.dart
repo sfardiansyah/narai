@@ -107,6 +107,77 @@ void main() {
     expect(gloss?.source, DecoySources.manual);
   });
 
+  test('explicit regeneration keeps manually entered Decoys', () async {
+    const entry = Entry(
+      id: 0,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+    );
+    final saved = await add(
+      entry,
+      manualDecoys: const ['anjing', 'burung', 'ikan'],
+    );
+
+    await fill.regenerateDeck(deckId, now);
+
+    final gloss = await decoys.poolFor(saved.id, Face.gloss);
+    expect(gloss?.decoys, ['anjing', 'burung', 'ikan']);
+    expect(gloss?.source, DecoySources.manual);
+  });
+
+  test('a katakana-only word fills its reverse Reading pool', () async {
+    const entry = Entry(
+      id: 0,
+      kanji: 'コーヒー',
+      reading: 'コーヒー',
+      gloss: 'kopi',
+      glossLanguage: GlossLanguage.id,
+      writingType: WritingType.katakana,
+    );
+    final saved = await add(entry, manualDecoys: const ['teh', 'susu', 'jus']);
+
+    expect((await decoys.poolFor(saved.id, Face.reading))?.isReady, isTrue);
+    expect(await decoys.poolFor(saved.id, Face.kanji), isNull);
+    expect(await DriftStudyRepository(db).dueCount(now), 2);
+  });
+
+  test('meaning Decoys exclude an Entry read the same way', () async {
+    final first = await add(
+      const Entry(
+        id: 0,
+        kanji: '帰る',
+        reading: 'かえる',
+        gloss: 'pulang',
+        glossLanguage: GlossLanguage.id,
+        partOfSpeech: ['n'],
+      ),
+    );
+    for (final (kanji, reading, gloss) in const [
+      ('変える', 'かえる', 'mengubah'),
+      ('犬', 'いぬ', 'anjing'),
+      ('鳥', 'とり', 'burung'),
+      ('魚', 'さかな', 'ikan'),
+    ]) {
+      await add(
+        Entry(
+          id: 0,
+          kanji: kanji,
+          reading: reading,
+          gloss: gloss,
+          glossLanguage: GlossLanguage.id,
+          partOfSpeech: const ['n'],
+        ),
+      );
+    }
+    await fill.retryDue(now);
+
+    final gloss = await decoys.poolFor(first.id, Face.gloss);
+    expect(gloss?.decoys, isNot(contains('mengubah')));
+    expect(gloss?.status, DecoyPoolStatus.ready);
+  });
+
   test(
     'meaning pools fill from other Entries in the same Deck and POS',
     () async {

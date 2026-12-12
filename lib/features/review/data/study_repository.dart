@@ -21,6 +21,21 @@ class DriftStudyRepository implements StudyRepository {
     int? deckId,
     Set<int> skip = const {},
   }) async {
+    final cards = await _due(now, deckId: deckId, skip: skip, limit: 1);
+    return cards.firstOrNull;
+  }
+
+  @override
+  Future<List<Card>> dueCards(DateTime now, {int? deckId}) =>
+      _due(now, deckId: deckId);
+
+  /// The eligible due Cards in due order; [limit] keeps the earliest.
+  Future<List<Card>> _due(
+    DateTime now, {
+    int? deckId,
+    Set<int> skip = const {},
+    int? limit,
+  }) async {
     final query =
         db.select(db.cards).join([
             innerJoin(
@@ -37,16 +52,18 @@ class DriftStudyRepository implements StudyRepository {
                 (db.cards.buriedUntil.isNull() |
                     db.cards.buriedUntil.isSmallerOrEqualValue(now)),
           )
-          ..orderBy([OrderingTerm.asc(db.cards.due)])
-          ..limit(1);
+          ..orderBy([OrderingTerm.asc(db.cards.due)]);
     if (deckId != null) {
       query.where(db.entries.deckId.equals(deckId));
     }
     if (skip.isNotEmpty) {
       query.where(db.cards.id.isNotIn(skip));
     }
-    final row = await query.getSingleOrNull();
-    return row == null ? null : _toCard(row.readTable(db.cards));
+    if (limit != null) {
+      query.limit(limit);
+    }
+    final rows = await query.get();
+    return [for (final row in rows) _toCard(row.readTable(db.cards))];
   }
 
   @override

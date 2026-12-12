@@ -16,28 +16,6 @@ class DriftEntryRepository implements EntryRepository {
   final AppDatabase db;
 
   @override
-  Future<Entry?> findByKanji(int deckId, String kanji) async {
-    final row =
-        await (db.select(db.entries)..where(
-              (entry) =>
-                  entry.deckId.equals(deckId) & entry.kanji.equals(kanji),
-            ))
-            .getSingleOrNull();
-    if (row == null) return null;
-
-    return Entry.fromStored(
-      id: row.id,
-      kanji: row.kanji,
-      reading: row.reading,
-      gloss: row.gloss,
-      glossLanguage: await _languageFor(deckId),
-      writing: row.writing,
-      kanjiEnabled: row.kanjiEnabled,
-      pos: row.pos,
-    );
-  }
-
-  @override
   Future<Entry?> findByWord(int deckId, String kanji, String reading) async {
     final row =
         await (db.select(db.entries)..where(

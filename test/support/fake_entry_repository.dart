@@ -12,11 +12,6 @@ class FakeEntryRepository implements EntryRepository {
   List<CardDirection> cardsFor(int entryId) => _cards[entryId] ?? const [];
 
   @override
-  Future<Entry?> findByKanji(int deckId, String kanji) async => entries
-      .where((entry) => deckIds[entry.id] == deckId && entry.kanji == kanji)
-      .firstOrNull;
-
-  @override
   Future<Entry?> findByWord(int deckId, String kanji, String reading) async =>
       entries
           .where(

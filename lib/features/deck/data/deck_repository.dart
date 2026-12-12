@@ -44,9 +44,21 @@ class DriftDeckRepository implements DeckRepository {
   Future<List<DeckWithCounts>> all(DateTime now) async {
     final deckRows = await db.select(db.decks).get();
     final entryRows = await db.select(db.entries).get();
-    final dueRows = await (db.select(
-      db.cards,
-    )..where((card) => card.due.isSmallerOrEqualValue(now))).get();
+    final dueRows =
+        await (db.select(db.cards).join([
+              innerJoin(
+                db.decoyPools,
+                db.decoyPools.entryId.equalsExp(db.cards.entryId) &
+                    db.decoyPools.face.equalsExp(db.cards.answerFace) &
+                    db.decoyPools.status.equals('ready'),
+              ),
+            ])..where(
+              db.cards.due.isSmallerOrEqualValue(now) &
+                  db.cards.suspended.equals(false) &
+                  (db.cards.buriedUntil.isNull() |
+                      db.cards.buriedUntil.isSmallerOrEqualValue(now)),
+            ))
+            .get();
 
     final deckOfEntry = <int, int>{};
     final entriesPerDeck = <int, int>{};
@@ -58,8 +70,8 @@ class DriftDeckRepository implements DeckRepository {
     }
 
     final duePerDeck = <int, int>{};
-    for (final card in dueRows) {
-      final deckId = deckOfEntry[card.entryId];
+    for (final row in dueRows) {
+      final deckId = deckOfEntry[row.readTable(db.cards).entryId];
       if (deckId == null) continue;
       duePerDeck.update(deckId, (count) => count + 1, ifAbsent: () => 1);
     }

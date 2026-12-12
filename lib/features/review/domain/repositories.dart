@@ -16,6 +16,10 @@ abstract interface class StudyRepository {
     Set<int> skip = const {},
   });
 
+  /// Every ready Card due at or before [now], optionally in one Deck. The
+  /// recap count needs the whole set without one query per Card.
+  Future<List<Card>> dueCards(DateTime now, {int? deckId});
+
   /// Every stored Card of an Entry, used to decide whether a production
   /// direction has unlocked.
   Future<List<Card>> cardsForEntry(int entryId);

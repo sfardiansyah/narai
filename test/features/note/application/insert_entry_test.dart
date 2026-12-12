@@ -58,8 +58,8 @@ void main() {
 
       final saved = (result as EntryInserted).entry;
       expect(entries.cardsFor(saved.id), const [
-        CardDirection(Face.kanji, Face.gloss),
-        CardDirection(Face.gloss, Face.kanji),
+        CardDirection(Face.reading, Face.gloss),
+        CardDirection(Face.gloss, Face.reading),
       ]);
     },
   );

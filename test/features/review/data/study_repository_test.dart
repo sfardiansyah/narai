@@ -99,6 +99,16 @@ void main() {
     expect(await study.nextDueCard(DateTime.now(), skip: {card.id}), isNull);
   });
 
+  test('dueCards returns every ready Card due at or before now', () async {
+    await seedReviewableEntry(db);
+    await seedReviewableEntry(db);
+
+    final cards = await study.dueCards(DateTime.now());
+
+    expect(cards, hasLength(2));
+    expect(cards.every((card) => card.answerFace == Face.gloss), isTrue);
+  });
+
   test('cardsForEntry returns every Card with its memory state', () async {
     await seedReviewableEntry(db);
     final card = (await db.select(db.cards).get()).single;

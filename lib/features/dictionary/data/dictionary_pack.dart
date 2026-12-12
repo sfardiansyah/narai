@@ -20,6 +20,20 @@ class SqliteDictionarySource implements ReadingSource {
     return rows.isEmpty ? null : rows.first['version'] as String;
   }
 
+  /// Whether the pack has the columns the app queries. A matching checksum
+  /// proves the bytes arrived intact, not that they are a usable pack.
+  bool get isComplete {
+    try {
+      _db.select(
+        'SELECT headword, reading, part_of_speech, jlpt_level, common, '
+        'definition, frequency_tags, uk FROM words LIMIT 1',
+      );
+      return true;
+    } on SqliteException {
+      return false;
+    }
+  }
+
   @override
   Future<List<DictionaryWord>> search(String text) async => _query(
     'SELECT headword, reading, part_of_speech, jlpt_level, common, '

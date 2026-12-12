@@ -77,6 +77,14 @@ void main() {
     await tester.tap(find.byTooltip('Mulai ulasan'));
     await tester.pumpAndSettle();
 
+    // Unanswered options must look identical, or the missing report button
+    // gives the correct answer away.
+    expect(find.byTooltip('Laporkan pengecoh yang buruk'), findsNothing);
+
+    await tester.tap(find.text('anjing'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Laporkan pengecoh yang buruk'), findsWidgets);
+
     await tester.tap(find.byTooltip('Laporkan pengecoh yang buruk').first);
     await tester.pumpAndSettle();
 

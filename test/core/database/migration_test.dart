@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:seikai/core/database/database.dart';
+import 'package:seikai/features/deck/domain/gloss_language.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 const _targetColumns = {
@@ -182,6 +184,21 @@ void main() {
           suspended INTEGER NOT NULL DEFAULT 0
         )
       ''')
+      ..execute('''
+        CREATE TABLE entries (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          writing TEXT,
+          reading TEXT,
+          kanji TEXT,
+          kanji_enabled INTEGER NOT NULL DEFAULT 0
+        )
+      ''')
+      ..execute(
+        'CREATE TABLE decoy_pools (id INTEGER PRIMARY KEY, entry_id INTEGER, field TEXT)',
+      )
+      ..execute(
+        'CREATE TABLE generation_jobs (id INTEGER PRIMARY KEY, entry_id INTEGER, fields TEXT)',
+      )
       ..execute('PRAGMA user_version = 2')
       ..close();
 
@@ -191,5 +208,107 @@ void main() {
     addTearDown(db.close);
 
     expect(await _columns(db, 'cards'), contains('last_review'));
+  });
+
+  test('moves kana-only Cards to their Reading face from version 3', () async {
+    final directory = await Directory.systemTemp.createTemp('seikai_migration');
+    addTearDown(() => directory.delete(recursive: true));
+    final file = File('${directory.path}/seikai.sqlite');
+    final at = DateTime.now();
+
+    final created = AppDatabase(NativeDatabase(file));
+    final deckId = await created
+        .into(created.decks)
+        .insert(
+          DecksCompanion.insert(
+            name: 'Kana',
+            glossLang: GlossLanguage.id.name,
+            createdAt: at,
+          ),
+        );
+    final entryId = await created
+        .into(created.entries)
+        .insert(
+          EntriesCompanion.insert(
+            deckId: Value(deckId),
+            writing: 'kana',
+            kanji: 'する',
+            reading: 'する',
+            gloss: 'melakukan',
+            createdAt: at,
+          ),
+        );
+    final forward = await created
+        .into(created.cards)
+        .insert(
+          CardsCompanion.insert(
+            entryId: entryId,
+            promptFace: 'kanji',
+            answerFace: 'gloss',
+            due: at,
+          ),
+        );
+    await created
+        .into(created.cards)
+        .insert(
+          CardsCompanion.insert(
+            entryId: entryId,
+            promptFace: 'gloss',
+            answerFace: 'kanji',
+            due: at,
+          ),
+        );
+    await created
+        .into(created.decoyPools)
+        .insert(
+          DecoyPoolsCompanion.insert(
+            entryId: entryId,
+            face: 'kanji',
+            items: '[]',
+            updatedAt: at,
+          ),
+        );
+    await created
+        .into(created.generationJobs)
+        .insert(
+          GenerationJobsCompanion.insert(
+            entryId: entryId,
+            faces: 'kanji,gloss',
+          ),
+        );
+    await created
+        .into(created.reviewLogs)
+        .insert(
+          ReviewLogsCompanion.insert(
+            cardId: forward,
+            grade: 'good',
+            correct: true,
+            chosenOption: 'する',
+            responseMs: 500,
+            reviewedAt: at,
+          ),
+        );
+    await created.customStatement('PRAGMA user_version = 3');
+    await created.close();
+
+    final migrated = AppDatabase(NativeDatabase(file));
+    addTearDown(migrated.close);
+
+    final cards = await (migrated.select(
+      migrated.cards,
+    )..where((card) => card.entryId.equals(entryId))).get();
+    expect(
+      {for (final card in cards) (card.promptFace, card.answerFace)},
+      {('reading', 'gloss'), ('gloss', 'reading')},
+    );
+    final pool = await (migrated.select(
+      migrated.decoyPools,
+    )..where((pool) => pool.entryId.equals(entryId))).getSingle();
+    expect(pool.face, 'reading');
+    final job = await (migrated.select(
+      migrated.generationJobs,
+    )..where((job) => job.entryId.equals(entryId))).getSingle();
+    expect(job.faces, 'reading,gloss');
+    expect(await migrated.select(migrated.reviewLogs).get(), hasLength(1));
   });
 }

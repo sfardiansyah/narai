@@ -125,6 +125,30 @@ void main() {
     expect(session.phase, ReviewPhase.finished);
   });
 
+  test('the daily Review cap resets across the day boundary', () async {
+    final study = FakeStudy(3);
+    final reviews = FakeReviews(study);
+    var now = DateTime(2026, 12, 9, 3, 59);
+    final session = sessionFor(
+      study,
+      reviews,
+      dailyReviews: 2,
+      clock: () => now,
+    );
+
+    await session.start();
+    await session.submit('kucing', 500);
+    await session.next();
+    expect(session.current?.card.id, 2);
+
+    now = DateTime(2026, 12, 9, 4, 1);
+    await session.submit('kucing', 500);
+    await session.next();
+
+    expect(session.phase, ReviewPhase.card);
+    expect(session.current?.card.id, 3);
+  });
+
   test('the daily new-Entry limit leaves fresh Cards hidden', () async {
     final study = FakeStudy(1);
     final reviews = FakeReviews(study);
@@ -156,6 +180,45 @@ void main() {
     expect(session.totals.answers, 1);
   });
 
+  test('two undo calls remove only one answer', () async {
+    final study = FakeStudy(2);
+    final reviews = FakeReviews(study);
+    final session = sessionFor(study, reviews);
+
+    await session.start();
+    await session.submit('kucing', 500);
+    await session.next();
+    await session.submit('kucing', 500);
+    expect(reviews.logs, hasLength(2));
+
+    await Future.wait([session.undo(), session.undo()]);
+
+    expect(reviews.logs, hasLength(1));
+    expect(session.totals.answers, 1);
+  });
+
+  test('undo rebuilds options from the current Decoy pool', () async {
+    final study = FakeStudy(1);
+    final reviews = FakeReviews(study);
+    final session = sessionFor(study, reviews);
+
+    await session.start();
+    await session.submit('kucing', 500);
+    study.decoys[1] = const DecoySet(
+      id: 1,
+      entryId: 1,
+      answerFace: Face.gloss,
+      decoys: ['sapi', 'ayam', 'bebek'],
+    );
+
+    await session.undo();
+
+    expect(
+      session.current!.options,
+      containsAll(['kucing', 'sapi', 'ayam', 'bebek']),
+    );
+  });
+
   test('the study day starts at the configured boundary', () {
     final before = DateTime(2026, 12, 8, 2, 30);
     final after = DateTime(2026, 12, 8, 5);
@@ -174,6 +237,7 @@ ReviewSession sessionFor(
   int dailyReviews = 200,
   int dailyNewEntries = 20,
   int leechThreshold = 8,
+  DateTime Function()? clock,
 }) {
   final settings = AppSettings(
     roundSize: roundSize,
@@ -188,7 +252,7 @@ ReviewSession sessionFor(
     study: study,
     reviews: reviews,
     submitAnswer: SubmitAnswer(reviews: reviews, scheduler: FakeScheduler()),
-    clock: () => DateTime.utc(2026, 12, 8, 10),
+    clock: clock ?? () => DateTime.utc(2026, 12, 8, 10),
   );
 }
 
@@ -245,6 +309,12 @@ class FakeStudy implements StudyRepository {
     }
     return null;
   }
+
+  @override
+  Future<List<Card>> dueCards(DateTime now, {int? deckId}) async => [
+    for (final card in cards)
+      if (!answered.contains(card.id) && !card.due!.isAfter(now)) card,
+  ];
 
   @override
   Future<List<Card>> cardsForEntry(int entryId) async =>
@@ -319,7 +389,8 @@ class FakeReviews implements ReviewRepository {
   Future<int> count() async => logs.length;
 
   @override
-  Future<int> countSince(DateTime since) async => logs.length;
+  Future<int> countSince(DateTime since) async =>
+      logs.where((log) => !log.reviewedAt.isBefore(since)).length;
 
   @override
   Future<int> countNewEntriesSince(DateTime since) async => 0;

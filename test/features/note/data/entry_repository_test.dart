@@ -149,22 +149,8 @@ void main() {
     expect(job.faces.split(','), contains('gloss'));
   });
 
-  test('findByWord compares the spelling and the Reading', () async {
-    const entry = Entry(
-      id: 0,
-      kanji: '猫',
-      reading: 'ねこ',
-      gloss: 'kucing',
-      glossLanguage: GlossLanguage.id,
-    );
-    await entries.add(deckId, entry, materialiseCards(entry), now);
-
-    expect((await entries.findByWord(deckId, '猫', 'ねこ'))?.gloss, 'kucing');
-    expect(await entries.findByWord(deckId, '猫', 'ねこちゃん'), isNull);
-  });
-
   test(
-    'findByKanji finds the stored spelling in its Deck and ignores others',
+    'findByWord compares the spelling and the Reading in its Deck',
     () async {
       const entry = Entry(
         id: 0,
@@ -176,9 +162,10 @@ void main() {
       await entries.add(deckId, entry, materialiseCards(entry), now);
       final otherDeck = (await seedDeck(db, name: 'Other')).id;
 
-      expect((await entries.findByKanji(deckId, '猫'))?.gloss, 'kucing');
-      expect(await entries.findByKanji(deckId, '犬'), isNull);
-      expect(await entries.findByKanji(otherDeck, '猫'), isNull);
+      expect((await entries.findByWord(deckId, '猫', 'ねこ'))?.gloss, 'kucing');
+      expect(await entries.findByWord(deckId, '猫', 'ねこちゃん'), isNull);
+      expect(await entries.findByWord(deckId, '犬', 'ねこ'), isNull);
+      expect(await entries.findByWord(otherDeck, '猫', 'ねこ'), isNull);
     },
   );
 

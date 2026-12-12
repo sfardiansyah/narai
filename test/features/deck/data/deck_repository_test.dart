@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:seikai/core/database/database.dart';
@@ -81,8 +84,21 @@ void main() {
       gloss: 'kucing',
       glossLanguage: GlossLanguage.id,
     );
-    await DriftEntryRepository(db)
+    final saved = await DriftEntryRepository(db)
         .add(indonesian.id, entry, materialiseCards(entry), now);
+    for (final face in Face.values) {
+      await db
+          .into(db.decoyPools)
+          .insert(
+            DecoyPoolsCompanion.insert(
+              entryId: saved.id,
+              face: face.name,
+              items: jsonEncode(['a', 'b', 'c']),
+              status: const Value('ready'),
+              updatedAt: now,
+            ),
+          );
+    }
 
     final stored = await decks.all(now.add(const Duration(minutes: 1)));
     final byName = {for (final summary in stored) summary.deck.name: summary};
@@ -91,6 +107,20 @@ void main() {
     expect(byName['Indonesian']!.dueCount, 6);
     expect(byName['English']!.entryCount, 0);
     expect(byName['English']!.dueCount, 0);
+
+    final card = (await (db.select(
+      db.cards,
+    )..where((card) => card.entryId.equals(saved.id))).get()).first;
+    await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
+      const CardsCompanion(suspended: Value(true)),
+    );
+    final suspended = {
+      for (final summary in await decks.all(
+        now.add(const Duration(minutes: 1)),
+      ))
+        summary.deck.name: summary,
+    };
+    expect(suspended['Indonesian']!.dueCount, 5);
     expect(english.id, isNot(indonesian.id));
   });
 

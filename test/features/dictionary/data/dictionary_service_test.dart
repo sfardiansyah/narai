@@ -6,6 +6,7 @@ import 'package:seikai/core/database/database.dart';
 import 'package:seikai/features/dictionary/data/dictionary_service.dart';
 import 'package:seikai/features/dictionary/domain/dictionary_release.dart';
 import 'package:seikai/features/dictionary/domain/dictionary_status.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 import '../../../../tool/dictionary_builder.dart';
 import '../../../support/dictionary_server.dart';
@@ -133,6 +134,35 @@ void main() {
     expect(await db.select(db.dictionaryMeta).get(), isEmpty);
     expect(server.packRequests, 2);
   });
+
+  test(
+    'a pack with the right version but no words keeps the old pack',
+    () async {
+      final first = await installedService();
+      addTearDown(first.close);
+      await first.start();
+
+      final broken = File('${packDirectory.path}/broken-v2.sqlite');
+      sqlite3.open(broken.path)
+        ..execute('CREATE TABLE pack_meta (version TEXT)')
+        ..execute("INSERT INTO pack_meta VALUES ('v2')")
+        ..close();
+      server
+        ..packBytes = await broken.readAsBytes()
+        ..version = 'v2';
+
+      await first.refresh();
+
+      expect(first.status, isA<DictionaryReady>());
+      expect(await first.search('猫'), hasLength(1));
+      expect((await db.select(db.dictionaryMeta).getSingle()).version, 'v1');
+      expect(
+        await File('${directory.path}/${dictionaryFileName('v1')}').exists(),
+        isTrue,
+      );
+      expect(server.packRequests, 3);
+    },
+  );
 
   test('an installed pack still works when the manifest is offline', () async {
     final first = await installedService();

@@ -93,6 +93,7 @@ class ReviewSession {
   final List<SessionCard> _carry = [];
   final Set<int> _answeredCardIds = {};
   final Set<int> _newEntryIds = {};
+  DateTime? _dayStart;
   int _reviewsToday = 0;
   int _newToday = 0;
   SessionCard? _current;
@@ -100,6 +101,7 @@ class ReviewSession {
   RoundRecap? _recap;
   bool _started = false;
   bool _submitting = false;
+  bool _undoing = false;
 
   ReviewPhase get phase => _phase;
   SessionCard? get current => _current;
@@ -129,6 +131,7 @@ class ReviewSession {
 
     final now = _clock();
     final dayStart = studyDayStart(now, settings.dayBoundaryHour);
+    _dayStart = dayStart;
     _reviewsToday = await reviews.countSince(dayStart);
     _newToday = await reviews.countNewEntriesSince(dayStart);
     _sessionId = await reviews.startSession(settings.roundSize, now);
@@ -155,6 +158,7 @@ class ReviewSession {
 
     try {
       final now = _clock();
+      await _syncDay(now);
       final isNewEntry =
           card.card.state == CardState.fresh &&
           !_newEntryIds.contains(card.card.entryId) &&
@@ -197,22 +201,26 @@ class ReviewSession {
     if (_lastReview == null) return;
     _lastReview = null;
 
+    final now = _clock();
+    await _syncDay(now);
     if (_roundAnswers.length >= settings.roundSize ||
         _reviewsToday >= settings.dailyReviews) {
       await _enterRecap();
       return;
     }
-    await _advance(_clock());
+    await _advance(now);
   }
 
   /// Starts the next Round from the recap; a no-op outside a recap.
   Future<void> startNextRound() async {
     if (_phase != ReviewPhase.recap) return;
+    final now = _clock();
+    await _syncDay(now);
     _roundNo++;
     _roundAnswers.clear();
     _recap = null;
     _phase = ReviewPhase.card;
-    await _advance(_clock(), preferCarry: true);
+    await _advance(now, preferCarry: true);
   }
 
   Future<void> finish() async {
@@ -228,6 +236,18 @@ class ReviewSession {
     if (sessionId == null) return;
     _sessionId = null;
     await reviews.endSession(sessionId, _clock());
+  }
+
+  /// Moves the daily counters to the study day containing [now]. A session
+  /// left open across the day boundary must not keep yesterday's allowance.
+  Future<void> _syncDay(DateTime now) async {
+    final start = studyDayStart(now, settings.dayBoundaryHour);
+    final current = _dayStart;
+    if (current != null && !start.isAfter(current)) return;
+    _dayStart = start;
+    _reviewsToday = await reviews.countSince(start);
+    _newToday = await reviews.countNewEntriesSince(start);
+    _newEntryIds.clear();
   }
 
   /// Shows the current Card again with fresh options after a bad-Decoy report.
@@ -250,26 +270,50 @@ class ReviewSession {
   /// Restores the Card's previous SRS state and removes the answer from the
   /// current Round. Only the answer just given can be undone.
   Future<void> undo() async {
+    if (_undoing) return;
     final card = _current;
     final review = _lastReview;
     if (card == null || review == null) return;
 
-    await reviews.undo(card.card);
-    _roundAnswers.removeLast();
-    final answer = _allAnswers.removeLast();
-    if (answer.introducedNewEntry) {
-      _newEntryIds.remove(card.card.entryId);
+    _undoing = true;
+    try {
+      await reviews.undo(card.card);
+      _roundAnswers.removeLast();
+      final answer = _allAnswers.removeLast();
+      if (answer.introducedNewEntry) {
+        _newEntryIds.remove(card.card.entryId);
+      }
+      if (review.grade == Grade.again &&
+          _carry.isNotEmpty &&
+          _carry.last.card.id == card.card.id) {
+        _carry.removeLast();
+      }
+      _reviewsToday--;
+      _lastReview = null;
+
+      // A bad-Decoy report may have changed the pool while the answer showed;
+      // rebuild the options (or skip the Card) before it is answerable again.
+      final decoySet = await study.decoySetFor(
+        card.card.entryId,
+        card.card.answerFace,
+      );
+      if (decoySet == null) {
+        await _advance(_clock());
+      } else {
+        _current = SessionCard(
+          card: card.card,
+          entry: card.entry,
+          decoySet: decoySet,
+          random: _random,
+        );
+      }
+    } finally {
+      _undoing = false;
     }
-    if (review.grade == Grade.again &&
-        _carry.isNotEmpty &&
-        _carry.last.card.id == card.card.id) {
-      _carry.removeLast();
-    }
-    _reviewsToday--;
-    _lastReview = null;
   }
 
   Future<void> _advance(DateTime now, {bool preferCarry = false}) async {
+    await _syncDay(now);
     final next = await _nextPresentable(now, preferCarry: preferCarry);
     if (next == null) {
       await _enterRecap();

@@ -119,8 +119,8 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
     SqliteDictionarySource? source;
     try {
       source = SqliteDictionarySource.open(file);
-      if (source.packVersion != meta.version) {
-        throw const FormatException('pack version mismatch');
+      if (source.packVersion != meta.version || !source.isComplete) {
+        throw const FormatException('pack version or schema mismatch');
       }
       _source = source;
       source = null;
@@ -178,7 +178,9 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
   ) async {
     final source = SqliteDictionarySource.open(file);
     try {
-      if (source.packVersion == release.version) return source;
+      if (source.packVersion == release.version && source.isComplete) {
+        return source;
+      }
     } catch (_) {
       source.close();
       await file.delete();

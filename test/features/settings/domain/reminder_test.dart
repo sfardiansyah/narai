@@ -95,6 +95,10 @@ class FakeStudy implements StudyRepository {
   }) => throw UnimplementedError();
 
   @override
+  Future<List<Card>> dueCards(DateTime now, {int? deckId}) =>
+      throw UnimplementedError();
+
+  @override
   Future<List<Card>> cardsForEntry(int entryId) => throw UnimplementedError();
 
   @override

@@ -25,13 +25,16 @@ class CardDirection {
 /// is normally written in kana, so no Card asks about a Face that does not
 /// exist. A usually-kana Entry studies its stored kanji only when asked to.
 List<CardDirection> materialiseCards(Entry entry) {
-  final faces = !entry.hasReading
-      ? const [Face.kanji, Face.gloss]
-      : switch (entry.writingType) {
-          WritingType.kanji => Face.values,
-          WritingType.kana || WritingType.katakana =>
-            entry.kanjiEnabled ? Face.values : const [Face.reading, Face.gloss],
-        };
+  final faces = switch (entry.writingType) {
+    WritingType.kanji =>
+      entry.hasReading ? Face.values : const [Face.kanji, Face.gloss],
+    // A kana word studies its Reading, even when the stored spelling is the
+    // same text: only the Reading pool can fill with kana Decoys.
+    WritingType.kana || WritingType.katakana =>
+      entry.kanjiEnabled && containsKanji(entry.kanji)
+          ? Face.values
+          : const [Face.reading, Face.gloss],
+  };
   return [
     for (final prompt in faces)
       for (final answer in faces)

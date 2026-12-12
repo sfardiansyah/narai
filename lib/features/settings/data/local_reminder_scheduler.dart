@@ -102,6 +102,8 @@ class LocalReminderScheduler implements ReminderScheduler {
       scheduledDate: tz.TZDateTime.from(at, tz.local),
       notificationDetails: details,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      // One reminder per day until the app syncs and cancels or reschedules it.
+      matchDateTimeComponents: DateTimeComponents.time,
     );
   }
 }

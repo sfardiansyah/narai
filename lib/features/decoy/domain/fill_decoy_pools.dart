@@ -183,14 +183,16 @@ class FillDecoyPools {
         );
 
       case Face.gloss:
-        final seeds = regenerate
+        final seeds = regenerate && pool?.source != DecoySources.manual
             ? const <String>[]
             : (pool?.decoys ?? const []);
         final others = await decoys.entriesInDeck(deckId);
         final candidates = [
           ...seeds,
           for (final other in others)
-            if (other.id != entry.id && _sharesPartOfSpeech(entry, other))
+            if (other.id != entry.id &&
+                other.reading != entry.reading &&
+                _sharesPartOfSpeech(entry, other))
               other.gloss,
         ];
         final items = validator.valid(

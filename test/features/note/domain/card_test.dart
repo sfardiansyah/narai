@@ -53,8 +53,8 @@ void main() {
     );
 
     expect(materialiseCards(entry), const [
-      CardDirection(Face.kanji, Face.gloss),
-      CardDirection(Face.gloss, Face.kanji),
+      CardDirection(Face.reading, Face.gloss),
+      CardDirection(Face.gloss, Face.reading),
     ]);
   });
 

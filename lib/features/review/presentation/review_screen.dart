@@ -29,6 +29,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
   AppSettings _settings = const AppSettings();
   Object? _error;
   bool _loading = true;
+  bool _reporting = false;
 
   @override
   void initState() {
@@ -87,7 +88,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
   }
 
   void _startTimer() {
-    if (_session?.phase == ReviewPhase.card) {
+    if (_session?.phase == ReviewPhase.card && _session?.lastReview == null) {
       _responseTime
         ..reset()
         ..start();
@@ -192,10 +193,11 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
 
   Future<void> _report(SessionCard sessionCard, String option) async {
     final session = _session;
-    if (session == null || session.lastReview != null) return;
+    if (session == null || _reporting) return;
     final fill = ref.read(fillDecoyPoolsProvider);
     if (fill == null) return;
 
+    _reporting = true;
     try {
       await fill.reportBad(
         entry: sessionCard.entry,
@@ -217,6 +219,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context).decoyReportError)),
       );
+    } finally {
+      _reporting = false;
     }
   }
 
@@ -316,7 +320,7 @@ class _CardView extends StatelessWidget {
                   onPressed: () => onSelect(option),
                 ),
               ),
-              if (!answered && option != sessionCard.answer)
+              if (answered && option != sessionCard.answer)
                 IconButton(
                   tooltip: l10n.reportDecoy,
                   icon: const Icon(Icons.flag_outlined),

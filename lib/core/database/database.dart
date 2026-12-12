@@ -181,7 +181,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -193,14 +193,47 @@ class AppDatabase extends _$AppDatabase {
           await customStatement('DROP TABLE IF EXISTS $table');
         }
         await m.createAll();
-      } else if (from < 3) {
+        return;
+      }
+      if (from < 3) {
         await m.addColumn(cards, cards.lastReview);
+      }
+      if (from < 4) {
+        await _migrateKanaCards();
       }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  /// Kana-only Entries used to store their two Cards as kanji↔gloss, whose
+  /// reverse Card has no fillable kanji Decoy pool. Move those Cards, pools and
+  /// jobs to the Reading face in place so Review history survives.
+  Future<void> _migrateKanaCards() async {
+    const kanaOnly = '''
+      SELECT id FROM entries
+      WHERE writing IN ('kana', 'katakana')
+        AND reading = kanji
+        AND kanji_enabled = 0
+    ''';
+    await customStatement(
+      "UPDATE cards SET prompt_face = 'reading' "
+      "WHERE prompt_face = 'kanji' AND entry_id IN ($kanaOnly)",
+    );
+    await customStatement(
+      "UPDATE cards SET answer_face = 'reading' "
+      "WHERE answer_face = 'kanji' AND entry_id IN ($kanaOnly)",
+    );
+    await customStatement(
+      "UPDATE decoy_pools SET field = 'reading' "
+      "WHERE field = 'kanji' AND entry_id IN ($kanaOnly)",
+    );
+    await customStatement(
+      "UPDATE generation_jobs SET fields = replace(fields, 'kanji', 'reading') "
+      "WHERE entry_id IN ($kanaOnly)",
+    );
+  }
 }
 
 const _preReleaseTables = [

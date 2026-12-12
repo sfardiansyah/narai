@@ -18,8 +18,6 @@ class EntryWithCards {
 }
 
 abstract interface class EntryRepository {
-  Future<Entry?> findByKanji(int deckId, String kanji);
-
   /// The Entry with this spelling and Reading in [deckId], the duplicate key.
   Future<Entry?> findByWord(int deckId, String kanji, String reading);
 

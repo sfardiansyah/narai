@@ -53,6 +53,31 @@ void main() {
   });
 
   test(
+    'a Deck with no recognition direction does not lock its Cards',
+    () async {
+      final study = FakeStudy([card(Face.gloss, Face.kanji, id: 1)]);
+
+      final result = await BuildSession(study)(now);
+
+      expect(result?.card.id, 1);
+    },
+  );
+
+  test('count applies skip and the new-Entry limit', () async {
+    final later = now.add(const Duration(days: 2));
+    final study = FakeStudy([
+      card(Face.kanji, Face.gloss, id: 1),
+      card(Face.kanji, Face.gloss, id: 2),
+      card(Face.kanji, Face.gloss, id: 3, due: later),
+    ]);
+    final build = BuildSession(study);
+
+    expect(await build.count(now), 2);
+    expect(await build.count(now, skip: {1}), 1);
+    expect(await build.count(now, allowNew: false), 0);
+  });
+
+  test(
     'a fresh Card is passed over when the daily new limit is used up',
     () async {
       final study = FakeStudy(
@@ -136,6 +161,12 @@ class FakeStudy implements StudyRepository {
     }
     return null;
   }
+
+  @override
+  Future<List<Card>> dueCards(DateTime now, {int? deckId}) async => [
+    for (final card in cards)
+      if (!card.due!.isAfter(now)) card,
+  ];
 
   @override
   Future<List<Card>> cardsForEntry(int entryId) async =>

@@ -72,41 +72,72 @@ class BuildSession {
     Set<int> skip = const {},
     bool allowNew = true,
   }) async {
-    final passed = {...skip};
+    final cards = await study.dueCards(now, deckId: deckId);
+    final cardsByEntry = <int, List<Card>>{};
+    final reviewedByEntry = <int, bool>{};
     var count = 0;
-    while (true) {
-      final card = await study.nextDueCard(now, deckId: deckId, skip: passed);
-      if (card == null) return count;
-      passed.add(card.id);
-      if (await _presentable(card, settings, allowNew)) count++;
+    for (final card in cards) {
+      if (skip.contains(card.id)) continue;
+      if (await _presentable(
+        card,
+        settings,
+        allowNew,
+        cardsByEntry: cardsByEntry,
+        reviewedByEntry: reviewedByEntry,
+      )) {
+        count++;
+      }
     }
+    return count;
   }
 
   Future<bool> _presentable(
     Card card,
     AppSettings settings,
-    bool allowNew,
-  ) async {
-    if (!allowNew &&
-        card.state == CardState.fresh &&
-        !await study.hasReviews(card.entryId)) {
-      return false;
+    bool allowNew, {
+    Map<int, List<Card>>? cardsByEntry,
+    Map<int, bool>? reviewedByEntry,
+  }) async {
+    if (!allowNew && card.state == CardState.fresh) {
+      final reviewed = reviewedByEntry == null
+          ? await study.hasReviews(card.entryId)
+          : await _cachedReview(reviewedByEntry, card.entryId);
+      if (!reviewed) return false;
     }
-    return _unlocked(card, settings.unlockStability);
+    return _unlocked(
+      card,
+      settings.unlockStability,
+      cardsByEntry: cardsByEntry,
+    );
   }
 
   /// Gloss→kanji and Gloss→reading stay hidden until every existing
   /// recognition direction (prompt Face → Gloss) has reached the threshold.
-  Future<bool> _unlocked(Card card, double threshold) async {
+  /// A Deck that enables no recognition direction has no prerequisite to wait
+  /// for.
+  Future<bool> _unlocked(
+    Card card,
+    double threshold, {
+    Map<int, List<Card>>? cardsByEntry,
+  }) async {
     if (card.promptFace != Face.gloss || card.answerFace == Face.gloss) {
       return true;
     }
-    final cards = await study.cardsForEntry(card.entryId);
+    final cards = cardsByEntry == null
+        ? await study.cardsForEntry(card.entryId)
+        : await _cachedCards(cardsByEntry, card.entryId);
     final recognition = cards.where(
       (other) =>
           other.promptFace != Face.gloss && other.answerFace == Face.gloss,
     );
-    return recognition.isNotEmpty &&
-        recognition.every((other) => (other.stability ?? 0) >= threshold);
+    return recognition.every((other) => (other.stability ?? 0) >= threshold);
   }
+
+  Future<bool> _cachedReview(Map<int, bool> cache, int entryId) async =>
+      cache[entryId] ??= await study.hasReviews(entryId);
+
+  Future<List<Card>> _cachedCards(
+    Map<int, List<Card>> cache,
+    int entryId,
+  ) async => cache[entryId] ??= await study.cardsForEntry(entryId);
 }
