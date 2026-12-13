@@ -15,7 +15,6 @@ const _payload =
     '"translation":"mengumpulkan pengalaman setiap hari",'
     '"decoys":["ingatan","pengetahuan","kebiasaan","kemampuan","kegiatan"]}';
 
-
 /// Answers every cache lookup with [text] tagged for Enrich; the provider path
 /// is never meant to run.
 class _CachedRepository implements LlmRepository {
@@ -39,6 +38,10 @@ class _CachedRepository implements LlmRepository {
 
   @override
   Future<void> deleteProvider(int id) => throw UnimplementedError();
+
+  @override
+  Future<void> setConsent(int providerId, bool granted) =>
+      throw UnimplementedError();
 
   @override
   Future<List<LlmRoute>> routes() => throw UnimplementedError();
@@ -109,9 +112,8 @@ void main() {
   });
 
   test('parses the Gloss, example segments, translation and Decoys', () async {
-    final result = await EnrichEntry(
-      FakeLlmClient(_payload),
-    ).call(word: '経験', reading: 'けいけん', language: GlossLanguage.id);
+    final result = await EnrichEntry(FakeLlmClient(_payload))
+        .call(word: '経験', reading: 'けいけん', language: GlossLanguage.id);
 
     expect(result.gloss, 'pengalaman');
     expect(result.example.map((segment) => segment.text).join(), '毎日経験を積む。');
@@ -128,29 +130,30 @@ void main() {
     ]);
   });
 
-  test('an unreadable or empty response is an invalidResponse failure', () async {
-    for (final text in ['not json', '{"gloss":""}', '{"decoys":[]}']) {
-      await expectLater(
-        EnrichEntry(
-          FakeLlmClient(text),
-        ).call(word: '経験', reading: 'けいけん', language: GlossLanguage.id),
-        throwsA(
-          isA<LlmFailure>().having(
-            (failure) => failure.kind,
-            'kind',
-            LlmFailureKind.invalidResponse,
+  test(
+    'an unreadable or empty response is an invalidResponse failure',
+    () async {
+      for (final text in ['not json', '{"gloss":""}', '{"decoys":[]}']) {
+        await expectLater(
+          EnrichEntry(FakeLlmClient(text))
+              .call(word: '経験', reading: 'けいけん', language: GlossLanguage.id),
+          throwsA(
+            isA<LlmFailure>().having(
+              (failure) => failure.kind,
+              'kind',
+              LlmFailureKind.invalidResponse,
+            ),
           ),
-        ),
-      );
-    }
-  });
+        );
+      }
+    },
+  );
 
   test('an English Deck asks for English', () async {
     final client = FakeLlmClient(_payload);
 
-    await EnrichEntry(
-      client,
-    ).call(word: '経験', reading: 'けいけん', language: GlossLanguage.en);
+    await EnrichEntry(client)
+        .call(word: '経験', reading: 'けいけん', language: GlossLanguage.en);
 
     final body = jsonDecode(client.requests.single.prompt) as Map;
     expect(body['language'], 'English');
@@ -167,9 +170,8 @@ void main() {
       },
     );
 
-    final result = await EnrichEntry(
-      service,
-    ).call(word: '経験', reading: 'けいけん', language: GlossLanguage.id);
+    final result = await EnrichEntry(service)
+        .call(word: '経験', reading: 'けいけん', language: GlossLanguage.id);
 
     expect(result.gloss, 'pengalaman');
     expect(providerCalls, 0);

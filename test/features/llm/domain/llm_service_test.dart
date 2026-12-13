@@ -30,6 +30,16 @@ class _FakeRepository implements LlmRepository {
   Future<void> deleteProvider(int id) async {}
 
   @override
+  Future<void> setConsent(int providerId, bool granted) async {
+    providerList = [
+      for (final provider in providerList)
+        provider.id == providerId
+            ? provider.copyWith(aiConsented: granted)
+            : provider,
+    ];
+  }
+
+  @override
   Future<List<LlmRoute>> routes() async => routeList;
 
   @override
@@ -105,6 +115,7 @@ LlmProvider _provider(
   int priority = 0,
   int? tokenCap,
   double? costCap,
+  bool consented = true,
 }) => LlmProvider(
   id: id,
   type: LlmProviderType.deepseek,
@@ -113,6 +124,7 @@ LlmProvider _provider(
   priority: priority,
   dailyTokenCap: tokenCap,
   dailyCostCap: costCap,
+  aiConsented: consented,
 );
 
 const _response = LlmResponse(
@@ -402,6 +414,46 @@ void main() {
 
     expect(adapter.requests.single.model, 'explicit-model');
   });
+
+  test('a provider without consent is not called', () async {
+    final adapter = _FakeAdapter((_) async => _response);
+    final repo = repository(providers: [_provider(1, consented: false)]);
+
+    await expectLater(
+      service(repo, {1: adapter}).complete(request),
+      throwsA(
+        isA<LlmFailure>()
+            .having(
+              (failure) => failure.kind,
+              'kind',
+              LlmFailureKind.consentRequired,
+            )
+            .having((failure) => failure.providerId, 'providerId', 1),
+      ),
+    );
+    expect(adapter.requests, isEmpty);
+
+    await repo.setConsent(1, true);
+    final response = await service(repo, {1: adapter}).complete(request);
+    expect(response.text, _response.text);
+    expect(adapter.requests, hasLength(1));
+  });
+
+  test(
+    'a consented provider is used when a higher-priority one lacks consent',
+    () async {
+      final first = _FakeAdapter((_) async => _response);
+      final second = _FakeAdapter((_) async => _response);
+      final repo = repository(
+        providers: [_provider(1, consented: false), _provider(2, priority: 1)],
+      );
+
+      await service(repo, {1: first, 2: second}).complete(request);
+
+      expect(first.requests, isEmpty);
+      expect(second.requests, hasLength(1));
+    },
+  );
 
   test('no provider with a key raises noProvider', () async {
     await expectLater(

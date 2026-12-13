@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/widgets/ai_consent_dialog.dart';
 import '../domain/llm.dart';
 import 'labels.dart';
 
@@ -36,6 +37,7 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
   late final TextEditingController _priority;
   late LlmProviderType _type;
   late bool _enabled;
+  late bool _consented;
   bool _hasKey = false;
   bool _saving = false;
   bool _testing = false;
@@ -63,6 +65,7 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
     );
     _priority = TextEditingController(text: '${provider?.priority ?? 0}');
     _enabled = provider?.enabled ?? true;
+    _consented = provider?.aiConsented ?? false;
     _loadKeyState();
   }
 
@@ -96,6 +99,7 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
     enabled: _enabled,
     dailyTokenCap: _positiveInt(_tokenCap.text),
     dailyCostCap: _positiveDouble(_costCap.text),
+    aiConsented: _consented,
   );
 
   Future<String?> _enteredOrStoredKey() async {
@@ -113,6 +117,15 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
     if (key == null) {
       _show(l10n.noApiKey);
       return;
+    }
+    if (!mounted) return;
+    if (!_consented) {
+      final provider = _label.text.trim().isEmpty
+          ? _type.label
+          : _label.text.trim();
+      if (!await confirmAiConsent(context, provider: provider)) return;
+      if (!mounted) return;
+      _consented = true;
     }
     setState(() {
       _testing = true;
@@ -156,6 +169,15 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
             _positiveDouble(_costCap.text) == null)) {
       _show(l10n.invalidProvider);
       return;
+    }
+    if (!_consented && (_key.text.trim().isNotEmpty || _hasKey)) {
+      final provider = _label.text.trim().isEmpty
+          ? _type.label
+          : _label.text.trim();
+      if (await confirmAiConsent(context, provider: provider)) {
+        _consented = true;
+      }
+      if (!mounted) return;
     }
     setState(() => _saving = true);
     try {

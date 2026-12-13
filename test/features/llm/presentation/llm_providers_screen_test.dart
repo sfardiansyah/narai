@@ -92,6 +92,11 @@ void main() {
     await tester.tap(find.byKey(const Key('llm.test')));
     await tester.pumpAndSettle();
 
+    expect(find.text('Allow AI?'), findsOneWidget);
+    expect(find.textContaining('My DeepSeek'), findsWidgets);
+    await tester.tap(find.text('Agree'));
+    await tester.pumpAndSettle();
+
     expect(find.text('Connection OK: OK'), findsOneWidget);
     expect(keys.values.containsValue('sk-secret'), isFalse);
     expect(connection.tested.single.label, 'My DeepSeek');
@@ -103,6 +108,7 @@ void main() {
     final stored = (await repository.providers()).single;
     expect(stored.label, 'My DeepSeek');
     expect(stored.type, LlmProviderType.deepseek);
+    expect(stored.aiConsented, isTrue);
     expect(keys.values[stored.id], 'sk-secret');
     expect(await db.select(db.llmProviders).get(), hasLength(1));
     final rows = await db.customSelect('SELECT * FROM llm_providers').get();
@@ -131,6 +137,7 @@ void main() {
         type: LlmProviderType.anthropic,
         label: 'Old label',
         defaultModel: 'claude-3-5-haiku-latest',
+        aiConsented: true,
       ),
     );
     keys.values[saved.id!] = 'sk-stored';
@@ -153,6 +160,45 @@ void main() {
     expect(find.text('New label'), findsOneWidget);
     expect(keys.values[saved.id], 'sk-stored');
     expect((await repository.providers()).single.label, 'New label');
+  });
+
+  testWidgets('declining the consent notice saves the provider unconsented', (
+    tester,
+  ) async {
+    await pumpScreen(tester);
+
+    await tester.tap(find.byKey(const Key('llm.add')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('llm.label')), 'No AI');
+    await tester.enterText(find.byKey(const Key('llm.key')), 'sk-secret');
+    await tester.tap(find.byKey(const Key('llm.save')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+
+    expect((await repository.providers()).single.aiConsented, isFalse);
+    expect(find.textContaining('AI consent off'), findsOneWidget);
+  });
+
+  testWidgets('revokes AI consent from the provider menu', (tester) async {
+    final saved = await repository.saveProvider(
+      const LlmProvider(
+        type: LlmProviderType.deepseek,
+        label: 'Consented',
+        aiConsented: true,
+      ),
+    );
+    keys.values[saved.id!] = 'sk-stored';
+    await pumpScreen(tester);
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Revoke AI consent'));
+    await tester.pumpAndSettle();
+
+    expect((await repository.providers()).single.aiConsented, isFalse);
+    expect(find.text('AI consent revoked.'), findsOneWidget);
+    expect(find.textContaining('AI consent off'), findsOneWidget);
   });
 
   testWidgets('shows today usage, estimated spend and a reached cap', (

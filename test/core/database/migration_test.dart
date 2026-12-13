@@ -82,6 +82,7 @@ const _targetColumns = {
     'enabled',
     'daily_token_cap',
     'daily_cost_cap',
+    'ai_consented',
   },
   'llm_usage': {
     'id',

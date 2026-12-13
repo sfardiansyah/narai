@@ -20,7 +20,7 @@ The on-device bake-off (2026-12-08) found Qwen3 0.6B unusable for combined Entry
 ## Consequences
 
 - New tables: `llm_providers`, `llm_usage`, `generation_jobs`, `decoy_cache`; keys live in secure storage.
-- Privacy: only the word, reading, Gloss, part of speech and a few same-Deck answers leave the device.
+- Privacy: only the word, reading, Gloss, part of speech and a few same-Deck answers leave the device, and only after the user grants AI Consent for that provider. Consent is revocable; the connection test sends no user content.
 - On-device generation is deferred, not deleted. The Ruri/Qwen spikes leave the release build.
 - ADR-0002's embedding similarity is no longer the v1 mechanism. Fallback selection is lexical and dictionary-based.
 - Without a key, a new Deck with one Entry may leave its meaning pools pending until the user adds manual Decoys or more Entries. Reading and kanji pools still fill offline.

@@ -78,6 +78,7 @@ class LlmProvider {
     this.enabled = true,
     this.dailyTokenCap,
     this.dailyCostCap,
+    this.aiConsented = false,
   });
 
   /// Null until the provider has been saved.
@@ -94,6 +95,10 @@ class LlmProvider {
   /// Both caps are optional; null means no cap.
   final int? dailyTokenCap;
   final double? dailyCostCap;
+
+  /// True once the user accepted the AI notice for this provider. No
+  /// data-bearing request is sent until it is true, and revoking stops them.
+  final bool aiConsented;
 
   String get endpointBase {
     final own = baseUrl?.trim();
@@ -132,6 +137,7 @@ class LlmProvider {
     bool? enabled,
     int? dailyTokenCap,
     double? dailyCostCap,
+    bool? aiConsented,
     bool clearTokenCap = false,
     bool clearCostCap = false,
   }) => LlmProvider(
@@ -144,6 +150,7 @@ class LlmProvider {
     enabled: enabled ?? this.enabled,
     dailyTokenCap: clearTokenCap ? null : dailyTokenCap ?? this.dailyTokenCap,
     dailyCostCap: clearCostCap ? null : dailyCostCap ?? this.dailyCostCap,
+    aiConsented: aiConsented ?? this.aiConsented,
   );
 }
 
@@ -269,13 +276,18 @@ enum LlmFailureKind {
   invalidRequest,
   invalidResponse,
   capped,
+  consentRequired,
 }
 
 class LlmFailure implements Exception {
-  const LlmFailure(this.kind, this.message);
+  const LlmFailure(this.kind, this.message, {this.providerId});
 
   final LlmFailureKind kind;
   final String message;
+
+  /// The provider that needs the user's consent, when [kind] is
+  /// [LlmFailureKind.consentRequired].
+  final int? providerId;
 
   /// Auth, rate limits and server errors are another provider's problem;
   /// other failures are retried against the same provider with backoff.

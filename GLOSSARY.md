@@ -125,3 +125,7 @@ _Avoid_: Task, background call
 **LLM Provider**:
 A user-supplied API key, model and base URL that the app calls directly. The key lives in secure storage, never in SQLite.
 _Avoid_: AI service, backend
+
+**AI Consent**:
+The user's explicit permission for one LLM Provider to receive the word, Reading, Gloss, part of speech and same-Deck answers. Stored per provider, required before any data-bearing request, and revocable from the provider menu.
+_Avoid_: Privacy setting, opt-in toggle

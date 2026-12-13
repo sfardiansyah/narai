@@ -26,6 +26,13 @@ class DeckListScreen extends ConsumerWidget {
         title: Text(l10n.decksTitle),
         actions: [
           IconButton(
+            key: const Key('deck.about'),
+            tooltip: l10n.attributionTitle,
+            icon: const Icon(Icons.info_outline),
+            onPressed: () =>
+                Navigator.of(context).pushNamed(Routes.attribution),
+          ),
+          IconButton(
             key: const Key('deck.llmProviders'),
             tooltip: l10n.llmProviders,
             icon: const Icon(Icons.vpn_key_outlined),

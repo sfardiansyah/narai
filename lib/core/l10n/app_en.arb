@@ -84,9 +84,10 @@
   "dictionaryNotDownloaded": "Dictionary not downloaded yet.",
   "dictionaryDownload": "Download",
   "dictionaryFailed": "Could not download the dictionary.",
-  "attributionTitle": "Dictionary credits",
+  "attributionTitle": "About",
   "attributionJmdict": "JMdict © Electronic Dictionary Research and Development Group (EDRDG), CC BY-SA 4.0.",
   "attributionJlpt": "JLPT vocabulary lists © Jonathan Waller, CC BY 4.0.",
+  "attributionFont": "BIZ UDMincho © Morisawa Inc., SIL Open Font License 1.1.",
   "attributionChanges": "The dictionary is reduced to N5–N1 words, readings, parts of speech, and short definitions. Changes follow the CC BY-SA 4.0 licence.",
   "jlptLevel": "JLPT N{level}",
   "posNoun": "noun",
@@ -180,6 +181,22 @@
   "providerEnabled": "Enabled",
   "providerDisabled": "disabled",
   "providerSaveError": "Could not save the provider.",
+  "aiConsentTitle": "Allow AI?",
+  "aiConsentBody": "If you agree, the word, reading, gloss, part of speech and a few answers from the same deck are sent to {provider} to make suggestions and decoys. Nothing else is sent. You can revoke this consent at any time.",
+  "@aiConsentBody": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "aiConsentAgree": "Agree",
+  "aiConsentDecline": "Not now",
+  "aiConsentGranted": "AI consent granted.",
+  "aiConsentRevoked": "AI consent revoked.",
+  "aiConsentOff": "AI consent off",
+  "grantAiConsent": "Allow AI",
+  "revokeAiConsent": "Revoke AI consent",
   "invalidProvider": "Fill in the label, model and base URL. Caps must be greater than zero.",
   "noApiKey": "Add an API key first.",
   "testConnection": "Test connection",

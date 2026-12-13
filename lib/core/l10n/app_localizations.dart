@@ -560,7 +560,7 @@ abstract class AppLocalizations {
   /// No description provided for @attributionTitle.
   ///
   /// In id, this message translates to:
-  /// **'Kredit kamus'**
+  /// **'Tentang'**
   String get attributionTitle;
 
   /// No description provided for @attributionJmdict.
@@ -574,6 +574,12 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Daftar kosakata JLPT © Jonathan Waller, CC BY 4.0.'**
   String get attributionJlpt;
+
+  /// No description provided for @attributionFont.
+  ///
+  /// In id, this message translates to:
+  /// **'BIZ UDMincho © Morisawa Inc., SIL Open Font License 1.1.'**
+  String get attributionFont;
 
   /// No description provided for @attributionChanges.
   ///
@@ -844,6 +850,60 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Penyedia gagal disimpan.'**
   String get providerSaveError;
+
+  /// No description provided for @aiConsentTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Izinkan AI?'**
+  String get aiConsentTitle;
+
+  /// No description provided for @aiConsentBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Dengan menyetujui, kata, bacaan, arti, kelas kata, dan beberapa jawaban dari dek yang sama akan dikirim ke {provider} untuk membuat saran dan pengecoh. Tidak ada data lain yang dikirim. Anda dapat mencabut izin ini kapan saja.'**
+  String aiConsentBody(String provider);
+
+  /// No description provided for @aiConsentAgree.
+  ///
+  /// In id, this message translates to:
+  /// **'Setuju'**
+  String get aiConsentAgree;
+
+  /// No description provided for @aiConsentDecline.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak sekarang'**
+  String get aiConsentDecline;
+
+  /// No description provided for @aiConsentGranted.
+  ///
+  /// In id, this message translates to:
+  /// **'Izin AI diberikan.'**
+  String get aiConsentGranted;
+
+  /// No description provided for @aiConsentRevoked.
+  ///
+  /// In id, this message translates to:
+  /// **'Izin AI dicabut.'**
+  String get aiConsentRevoked;
+
+  /// No description provided for @aiConsentOff.
+  ///
+  /// In id, this message translates to:
+  /// **'izin AI mati'**
+  String get aiConsentOff;
+
+  /// No description provided for @grantAiConsent.
+  ///
+  /// In id, this message translates to:
+  /// **'Izinkan AI'**
+  String get grantAiConsent;
+
+  /// No description provided for @revokeAiConsent.
+  ///
+  /// In id, this message translates to:
+  /// **'Cabut izin AI'**
+  String get revokeAiConsent;
 
   /// No description provided for @invalidProvider.
   ///

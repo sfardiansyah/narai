@@ -6,7 +6,7 @@ The app moves from flat `domain/ application/ infrastructure/ presentation/` fol
 
 ```
 lib/
-  core/        database/ (Drift schema and migrations), di/, l10n/, router/, theme/
+  core/        database/ (Drift schema and migrations), diagnostics/, di/, l10n/, router/, theme/, widgets/
   features/
     deck/      domain/ data/ presentation/
     note/      domain/ (Entry, Face, Card) application/ data/ presentation/

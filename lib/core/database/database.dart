@@ -130,6 +130,9 @@ class LlmProviders extends Table {
   BoolColumn get enabled => boolean().withDefault(const Constant(true))();
   IntColumn get dailyTokenCap => integer().nullable()();
   RealColumn get dailyCostCap => real().nullable()();
+
+  /// Set after the user accepts the AI data-sharing notice for this provider.
+  BoolColumn get aiConsented => boolean().withDefault(const Constant(false))();
 }
 
 @DataClassName('LlmUsageRow')
@@ -194,7 +197,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -222,6 +225,9 @@ class AppDatabase extends _$AppDatabase {
           "WHERE type = 'table' AND name = 'llm_routes'",
         ).get();
         if (routes.isEmpty) await m.createTable(llmRoutes);
+      }
+      if (from < 6) {
+        await _addColumnIfMissing(m, llmProviders, llmProviders.aiConsented);
       }
     },
     beforeOpen: (details) async {

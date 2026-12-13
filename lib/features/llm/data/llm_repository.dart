@@ -28,6 +28,7 @@ class DriftLlmRepository implements LlmRepository {
       enabled: Value(provider.enabled),
       dailyTokenCap: Value(provider.dailyTokenCap),
       dailyCostCap: Value(provider.dailyCostCap),
+      aiConsented: Value(provider.aiConsented),
     );
     final id = provider.id;
     if (id == null) {
@@ -50,6 +51,11 @@ class DriftLlmRepository implements LlmRepository {
     )..where((row) => row.providerId.equals(id))).go();
     await (db.delete(db.llmProviders)..where((row) => row.id.equals(id))).go();
   });
+
+  @override
+  Future<void> setConsent(int providerId, bool granted) =>
+      (db.update(db.llmProviders)..where((row) => row.id.equals(providerId)))
+          .write(LlmProvidersCompanion(aiConsented: Value(granted)));
 
   @override
   Future<List<LlmRoute>> routes() async {
@@ -166,5 +172,6 @@ class DriftLlmRepository implements LlmRepository {
     enabled: row.enabled,
     dailyTokenCap: row.dailyTokenCap,
     dailyCostCap: row.dailyCostCap,
+    aiConsented: row.aiConsented,
   );
 }

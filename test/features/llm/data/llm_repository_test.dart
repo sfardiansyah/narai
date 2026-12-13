@@ -47,6 +47,21 @@ void main() {
     expect(stored.first.dailyTokenCap, isNull);
   });
 
+  test('consent is stored per provider and can be revoked', () async {
+    final first = await repository.saveProvider(provider(label: 'First'));
+    final second = await repository.saveProvider(provider(label: 'Second'));
+
+    await repository.setConsent(first.id!, true);
+
+    expect((await repository.providers()).first.aiConsented, isTrue);
+    expect((await repository.providers()).last.aiConsented, isFalse);
+
+    await repository.setConsent(first.id!, false);
+
+    expect((await repository.providers()).first.aiConsented, isFalse);
+    expect(second.id, isNotNull);
+  });
+
   test('updating a provider can clear its caps', () async {
     final saved = await repository.saveProvider(
       provider(tokenCap: 500, costCap: 2),

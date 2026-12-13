@@ -255,7 +255,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get dictionaryFailed => 'Kamus gagal diunduh.';
 
   @override
-  String get attributionTitle => 'Kredit kamus';
+  String get attributionTitle => 'Tentang';
 
   @override
   String get attributionJmdict =>
@@ -264,6 +264,10 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get attributionJlpt =>
       'Daftar kosakata JLPT © Jonathan Waller, CC BY 4.0.';
+
+  @override
+  String get attributionFont =>
+      'BIZ UDMincho © Morisawa Inc., SIL Open Font License 1.1.';
 
   @override
   String get attributionChanges =>
@@ -416,6 +420,35 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get providerSaveError => 'Penyedia gagal disimpan.';
+
+  @override
+  String get aiConsentTitle => 'Izinkan AI?';
+
+  @override
+  String aiConsentBody(String provider) {
+    return 'Dengan menyetujui, kata, bacaan, arti, kelas kata, dan beberapa jawaban dari dek yang sama akan dikirim ke $provider untuk membuat saran dan pengecoh. Tidak ada data lain yang dikirim. Anda dapat mencabut izin ini kapan saja.';
+  }
+
+  @override
+  String get aiConsentAgree => 'Setuju';
+
+  @override
+  String get aiConsentDecline => 'Tidak sekarang';
+
+  @override
+  String get aiConsentGranted => 'Izin AI diberikan.';
+
+  @override
+  String get aiConsentRevoked => 'Izin AI dicabut.';
+
+  @override
+  String get aiConsentOff => 'izin AI mati';
+
+  @override
+  String get grantAiConsent => 'Izinkan AI';
+
+  @override
+  String get revokeAiConsent => 'Cabut izin AI';
 
   @override
   String get invalidProvider =>

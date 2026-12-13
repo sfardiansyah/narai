@@ -4378,6 +4378,21 @@ class $LlmProvidersTable extends LlmProviders
     type: DriftSqlType.double,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _aiConsentedMeta = const VerificationMeta(
+    'aiConsented',
+  );
+  @override
+  late final GeneratedColumn<bool> aiConsented = GeneratedColumn<bool>(
+    'ai_consented',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("ai_consented" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4389,6 +4404,7 @@ class $LlmProvidersTable extends LlmProviders
     enabled,
     dailyTokenCap,
     dailyCostCap,
+    aiConsented,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4466,6 +4482,15 @@ class $LlmProvidersTable extends LlmProviders
         ),
       );
     }
+    if (data.containsKey('ai_consented')) {
+      context.handle(
+        _aiConsentedMeta,
+        aiConsented.isAcceptableOrUnknown(
+          data['ai_consented']!,
+          _aiConsentedMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -4511,6 +4536,10 @@ class $LlmProvidersTable extends LlmProviders
         DriftSqlType.double,
         data['${effectivePrefix}daily_cost_cap'],
       ),
+      aiConsented: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}ai_consented'],
+      )!,
     );
   }
 
@@ -4530,6 +4559,9 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
   final bool enabled;
   final int? dailyTokenCap;
   final double? dailyCostCap;
+
+  /// Set after the user accepts the AI data-sharing notice for this provider.
+  final bool aiConsented;
   const LlmProviderRow({
     required this.id,
     required this.type,
@@ -4540,6 +4572,7 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
     required this.enabled,
     this.dailyTokenCap,
     this.dailyCostCap,
+    required this.aiConsented,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4561,6 +4594,7 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
     if (!nullToAbsent || dailyCostCap != null) {
       map['daily_cost_cap'] = Variable<double>(dailyCostCap);
     }
+    map['ai_consented'] = Variable<bool>(aiConsented);
     return map;
   }
 
@@ -4583,6 +4617,7 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
       dailyCostCap: dailyCostCap == null && nullToAbsent
           ? const Value.absent()
           : Value(dailyCostCap),
+      aiConsented: Value(aiConsented),
     );
   }
 
@@ -4601,6 +4636,7 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
       enabled: serializer.fromJson<bool>(json['enabled']),
       dailyTokenCap: serializer.fromJson<int?>(json['dailyTokenCap']),
       dailyCostCap: serializer.fromJson<double?>(json['dailyCostCap']),
+      aiConsented: serializer.fromJson<bool>(json['aiConsented']),
     );
   }
   @override
@@ -4616,6 +4652,7 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
       'enabled': serializer.toJson<bool>(enabled),
       'dailyTokenCap': serializer.toJson<int?>(dailyTokenCap),
       'dailyCostCap': serializer.toJson<double?>(dailyCostCap),
+      'aiConsented': serializer.toJson<bool>(aiConsented),
     };
   }
 
@@ -4629,6 +4666,7 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
     bool? enabled,
     Value<int?> dailyTokenCap = const Value.absent(),
     Value<double?> dailyCostCap = const Value.absent(),
+    bool? aiConsented,
   }) => LlmProviderRow(
     id: id ?? this.id,
     type: type ?? this.type,
@@ -4641,6 +4679,7 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
         ? dailyTokenCap.value
         : this.dailyTokenCap,
     dailyCostCap: dailyCostCap.present ? dailyCostCap.value : this.dailyCostCap,
+    aiConsented: aiConsented ?? this.aiConsented,
   );
   LlmProviderRow copyWithCompanion(LlmProvidersCompanion data) {
     return LlmProviderRow(
@@ -4659,6 +4698,9 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
       dailyCostCap: data.dailyCostCap.present
           ? data.dailyCostCap.value
           : this.dailyCostCap,
+      aiConsented: data.aiConsented.present
+          ? data.aiConsented.value
+          : this.aiConsented,
     );
   }
 
@@ -4673,7 +4715,8 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
           ..write('priority: $priority, ')
           ..write('enabled: $enabled, ')
           ..write('dailyTokenCap: $dailyTokenCap, ')
-          ..write('dailyCostCap: $dailyCostCap')
+          ..write('dailyCostCap: $dailyCostCap, ')
+          ..write('aiConsented: $aiConsented')
           ..write(')'))
         .toString();
   }
@@ -4689,6 +4732,7 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
     enabled,
     dailyTokenCap,
     dailyCostCap,
+    aiConsented,
   );
   @override
   bool operator ==(Object other) =>
@@ -4702,7 +4746,8 @@ class LlmProviderRow extends DataClass implements Insertable<LlmProviderRow> {
           other.priority == this.priority &&
           other.enabled == this.enabled &&
           other.dailyTokenCap == this.dailyTokenCap &&
-          other.dailyCostCap == this.dailyCostCap);
+          other.dailyCostCap == this.dailyCostCap &&
+          other.aiConsented == this.aiConsented);
 }
 
 class LlmProvidersCompanion extends UpdateCompanion<LlmProviderRow> {
@@ -4715,6 +4760,7 @@ class LlmProvidersCompanion extends UpdateCompanion<LlmProviderRow> {
   final Value<bool> enabled;
   final Value<int?> dailyTokenCap;
   final Value<double?> dailyCostCap;
+  final Value<bool> aiConsented;
   const LlmProvidersCompanion({
     this.id = const Value.absent(),
     this.type = const Value.absent(),
@@ -4725,6 +4771,7 @@ class LlmProvidersCompanion extends UpdateCompanion<LlmProviderRow> {
     this.enabled = const Value.absent(),
     this.dailyTokenCap = const Value.absent(),
     this.dailyCostCap = const Value.absent(),
+    this.aiConsented = const Value.absent(),
   });
   LlmProvidersCompanion.insert({
     this.id = const Value.absent(),
@@ -4736,6 +4783,7 @@ class LlmProvidersCompanion extends UpdateCompanion<LlmProviderRow> {
     this.enabled = const Value.absent(),
     this.dailyTokenCap = const Value.absent(),
     this.dailyCostCap = const Value.absent(),
+    this.aiConsented = const Value.absent(),
   }) : type = Value(type),
        label = Value(label);
   static Insertable<LlmProviderRow> custom({
@@ -4748,6 +4796,7 @@ class LlmProvidersCompanion extends UpdateCompanion<LlmProviderRow> {
     Expression<bool>? enabled,
     Expression<int>? dailyTokenCap,
     Expression<double>? dailyCostCap,
+    Expression<bool>? aiConsented,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4759,6 +4808,7 @@ class LlmProvidersCompanion extends UpdateCompanion<LlmProviderRow> {
       if (enabled != null) 'enabled': enabled,
       if (dailyTokenCap != null) 'daily_token_cap': dailyTokenCap,
       if (dailyCostCap != null) 'daily_cost_cap': dailyCostCap,
+      if (aiConsented != null) 'ai_consented': aiConsented,
     });
   }
 
@@ -4772,6 +4822,7 @@ class LlmProvidersCompanion extends UpdateCompanion<LlmProviderRow> {
     Value<bool>? enabled,
     Value<int?>? dailyTokenCap,
     Value<double?>? dailyCostCap,
+    Value<bool>? aiConsented,
   }) {
     return LlmProvidersCompanion(
       id: id ?? this.id,
@@ -4783,6 +4834,7 @@ class LlmProvidersCompanion extends UpdateCompanion<LlmProviderRow> {
       enabled: enabled ?? this.enabled,
       dailyTokenCap: dailyTokenCap ?? this.dailyTokenCap,
       dailyCostCap: dailyCostCap ?? this.dailyCostCap,
+      aiConsented: aiConsented ?? this.aiConsented,
     );
   }
 
@@ -4816,6 +4868,9 @@ class LlmProvidersCompanion extends UpdateCompanion<LlmProviderRow> {
     if (dailyCostCap.present) {
       map['daily_cost_cap'] = Variable<double>(dailyCostCap.value);
     }
+    if (aiConsented.present) {
+      map['ai_consented'] = Variable<bool>(aiConsented.value);
+    }
     return map;
   }
 
@@ -4830,7 +4885,8 @@ class LlmProvidersCompanion extends UpdateCompanion<LlmProviderRow> {
           ..write('priority: $priority, ')
           ..write('enabled: $enabled, ')
           ..write('dailyTokenCap: $dailyTokenCap, ')
-          ..write('dailyCostCap: $dailyCostCap')
+          ..write('dailyCostCap: $dailyCostCap, ')
+          ..write('aiConsented: $aiConsented')
           ..write(')'))
         .toString();
   }
@@ -9751,6 +9807,7 @@ typedef $$LlmProvidersTableCreateCompanionBuilder =
       Value<bool> enabled,
       Value<int?> dailyTokenCap,
       Value<double?> dailyCostCap,
+      Value<bool> aiConsented,
     });
 typedef $$LlmProvidersTableUpdateCompanionBuilder =
     LlmProvidersCompanion Function({
@@ -9763,6 +9820,7 @@ typedef $$LlmProvidersTableUpdateCompanionBuilder =
       Value<bool> enabled,
       Value<int?> dailyTokenCap,
       Value<double?> dailyCostCap,
+      Value<bool> aiConsented,
     });
 
 final class $$LlmProvidersTableReferences
@@ -9857,6 +9915,11 @@ class $$LlmProvidersTableFilterComposer
 
   ColumnFilters<double> get dailyCostCap => $composableBuilder(
     column: $table.dailyCostCap,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get aiConsented => $composableBuilder(
+    column: $table.aiConsented,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9964,6 +10027,11 @@ class $$LlmProvidersTableOrderingComposer
     column: $table.dailyCostCap,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get aiConsented => $composableBuilder(
+    column: $table.aiConsented,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LlmProvidersTableAnnotationComposer
@@ -10005,6 +10073,11 @@ class $$LlmProvidersTableAnnotationComposer
 
   GeneratedColumn<double> get dailyCostCap => $composableBuilder(
     column: $table.dailyCostCap,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get aiConsented => $composableBuilder(
+    column: $table.aiConsented,
     builder: (column) => column,
   );
 
@@ -10096,6 +10169,7 @@ class $$LlmProvidersTableTableManager
                 Value<bool> enabled = const Value.absent(),
                 Value<int?> dailyTokenCap = const Value.absent(),
                 Value<double?> dailyCostCap = const Value.absent(),
+                Value<bool> aiConsented = const Value.absent(),
               }) => LlmProvidersCompanion(
                 id: id,
                 type: type,
@@ -10106,6 +10180,7 @@ class $$LlmProvidersTableTableManager
                 enabled: enabled,
                 dailyTokenCap: dailyTokenCap,
                 dailyCostCap: dailyCostCap,
+                aiConsented: aiConsented,
               ),
           createCompanionCallback:
               ({
@@ -10118,6 +10193,7 @@ class $$LlmProvidersTableTableManager
                 Value<bool> enabled = const Value.absent(),
                 Value<int?> dailyTokenCap = const Value.absent(),
                 Value<double?> dailyCostCap = const Value.absent(),
+                Value<bool> aiConsented = const Value.absent(),
               }) => LlmProvidersCompanion.insert(
                 id: id,
                 type: type,
@@ -10128,6 +10204,7 @@ class $$LlmProvidersTableTableManager
                 enabled: enabled,
                 dailyTokenCap: dailyTokenCap,
                 dailyCostCap: dailyCostCap,
+                aiConsented: aiConsented,
               ),
           withReferenceMapper: (p0) => p0
               .map(

@@ -71,6 +71,7 @@ class LlmService implements LlmClient, LlmConnectionTester {
 
     LlmFailure? lastFailure;
     LlmProvider? capped;
+    LlmProvider? needsConsent;
     for (var round = 0; ; round++) {
       LlmFailure? roundFailure;
       for (final provider in ordered) {
@@ -78,6 +79,10 @@ class LlmService implements LlmClient, LlmConnectionTester {
         if (id == null) continue;
         final apiKey = (await keys.read(id))?.trim();
         if (apiKey == null || apiKey.isEmpty) continue;
+        if (!provider.aiConsented) {
+          needsConsent ??= provider;
+          continue;
+        }
 
         final usage = _total(await repository.usageFor(id, since: dayStart));
         if (provider.isOverCap(usage)) {
@@ -104,10 +109,7 @@ class LlmService implements LlmClient, LlmConnectionTester {
             if (cacheKey != null) {
               await repository.cache(
                 cacheKey,
-                jsonEncode({
-                  'task': request.task.name,
-                  'text': response.text,
-                }),
+                jsonEncode({'task': request.task.name, 'text': response.text}),
               );
             }
             return response;
@@ -126,6 +128,13 @@ class LlmService implements LlmClient, LlmConnectionTester {
       await _delay(_retryDelays[round]);
     }
 
+    if (lastFailure == null && needsConsent != null) {
+      throw LlmFailure(
+        LlmFailureKind.consentRequired,
+        'AI consent is required for ${needsConsent.label}.',
+        providerId: needsConsent.id,
+      );
+    }
     if (capped != null) {
       await onCapReached?.call();
       if (lastFailure == null) {

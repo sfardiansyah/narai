@@ -55,6 +55,16 @@ void main() {
     expect(await db.select(db.cards).get(), isEmpty);
   });
 
+  testWidgets('About is reachable before any Deck exists', (tester) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.byKey(const Key('deck.about')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('BIZ UDMincho'), findsOneWidget);
+    expect(find.textContaining('SIL Open Font License'), findsOneWidget);
+  });
+
   testWidgets('a Deck needs both a name and a Gloss Language', (tester) async {
     await pumpApp(tester);
     await tester.tap(find.byKey(_createButton));

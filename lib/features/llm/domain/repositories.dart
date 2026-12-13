@@ -10,6 +10,9 @@ abstract interface class LlmRepository {
   /// Removes the provider with its routes and usage records.
   Future<void> deleteProvider(int id);
 
+  /// Grants or revokes the AI data-sharing consent for one provider.
+  Future<void> setConsent(int providerId, bool granted);
+
   Future<List<LlmRoute>> routes();
 
   Future<void> saveRoute(LlmRoute route);

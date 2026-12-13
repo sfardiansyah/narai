@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/widgets/ai_consent_dialog.dart';
 import '../../deck/domain/deck.dart';
 import '../../dictionary/domain/dictionary.dart';
 import '../../llm/domain/enrich.dart';
+import '../../llm/domain/llm.dart';
 import '../application/insert_entry.dart';
 import '../domain/entry.dart';
 import 'providers.dart';
@@ -201,6 +203,25 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
         _suggesting = false;
         _suggestion = suggestion;
       });
+    } on LlmFailure catch (failure) {
+      if (!mounted || request != _suggestRequest) return;
+      setState(() => _suggesting = false);
+      final id = failure.providerId;
+      if (failure.kind == LlmFailureKind.consentRequired && id != null) {
+        final provider = (await ref.read(llmRepositoryProvider).providers())
+            .where((provider) => provider.id == id)
+            .firstOrNull;
+        if (!mounted || request != _suggestRequest) return;
+        if (provider != null &&
+            await confirmAiConsent(context, provider: provider.label)) {
+          await ref.read(llmRepositoryProvider).setConsent(id, true);
+          if (!mounted) return;
+          _suggest();
+          return;
+        }
+      }
+      if (!mounted) return;
+      _show(AppLocalizations.of(context).suggestFailed);
     } catch (_) {
       if (!mounted || request != _suggestRequest) return;
       setState(() => _suggesting = false);

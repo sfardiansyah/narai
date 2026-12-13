@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/widgets/ai_consent_dialog.dart';
 import '../domain/llm.dart';
 import 'labels.dart';
 import 'llm_provider_form_screen.dart';
@@ -12,7 +13,7 @@ import 'providers.dart';
 const _addButton = Key('llm.add');
 const _routesButton = Key('llm.routes');
 
-enum _ProviderAction { test, edit, delete }
+enum _ProviderAction { test, consent, revoke, edit, delete }
 
 class LlmProvidersScreen extends ConsumerWidget {
   const LlmProvidersScreen({super.key});
@@ -69,6 +70,16 @@ class LlmProvidersScreen extends ConsumerWidget {
                         provider: provider,
                         onAction: (action) => switch (action) {
                           _ProviderAction.test => _test(context, ref, provider),
+                          _ProviderAction.consent => _grantConsent(
+                            context,
+                            ref,
+                            provider,
+                          ),
+                          _ProviderAction.revoke => _revokeConsent(
+                            context,
+                            ref,
+                            provider,
+                          ),
                           _ProviderAction.edit => _openForm(
                             context,
                             ref,
@@ -117,6 +128,13 @@ class LlmProvidersScreen extends ConsumerWidget {
       messenger.showSnackBar(SnackBar(content: Text(l10n.noApiKey)));
       return;
     }
+    if (!context.mounted) return;
+    if (!provider.aiConsented && id != null) {
+      if (!await confirmAiConsent(context, provider: provider.label)) return;
+      if (!context.mounted) return;
+      await ref.read(llmRepositoryProvider).setConsent(id, true);
+      ref.invalidate(llmProvidersProvider);
+    }
     try {
       final response = await ref
           .read(llmConnectionTesterProvider)
@@ -133,6 +151,37 @@ class LlmProvidersScreen extends ConsumerWidget {
         SnackBar(content: Text(l10n.connectionFailed(l10n.retry))),
       );
     }
+  }
+
+  Future<void> _grantConsent(
+    BuildContext context,
+    WidgetRef ref,
+    LlmProvider provider,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final id = provider.id;
+    if (id == null) return;
+    if (!await confirmAiConsent(context, provider: provider.label)) return;
+    if (!context.mounted) return;
+    await ref.read(llmRepositoryProvider).setConsent(id, true);
+    ref.invalidate(llmProvidersProvider);
+    messenger.showSnackBar(SnackBar(content: Text(l10n.aiConsentGranted)));
+  }
+
+  Future<void> _revokeConsent(
+    BuildContext context,
+    WidgetRef ref,
+    LlmProvider provider,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final id = provider.id;
+    if (id == null) return;
+    await ref.read(llmRepositoryProvider).setConsent(id, false);
+    if (!context.mounted) return;
+    ref.invalidate(llmProvidersProvider);
+    messenger.showSnackBar(SnackBar(content: Text(l10n.aiConsentRevoked)));
   }
 
   Future<void> _delete(
@@ -195,7 +244,8 @@ class _ProviderCard extends ConsumerWidget {
               title: Text(provider.label),
               subtitle: Text(
                 '${providerTypeLabel(provider.type, l10n)} · ${provider.model}'
-                '${provider.enabled ? '' : ' · ${l10n.providerDisabled}'}',
+                '${provider.enabled ? '' : ' · ${l10n.providerDisabled}'}'
+                '${provider.aiConsented ? '' : ' · ${l10n.aiConsentOff}'}',
               ),
               trailing: PopupMenuButton<_ProviderAction>(
                 onSelected: onAction,
@@ -203,6 +253,16 @@ class _ProviderCard extends ConsumerWidget {
                   PopupMenuItem(
                     value: _ProviderAction.test,
                     child: Text(l10n.testConnection),
+                  ),
+                  PopupMenuItem(
+                    value: provider.aiConsented
+                        ? _ProviderAction.revoke
+                        : _ProviderAction.consent,
+                    child: Text(
+                      provider.aiConsented
+                          ? l10n.revokeAiConsent
+                          : l10n.grantAiConsent,
+                    ),
                   ),
                   PopupMenuItem(
                     value: _ProviderAction.edit,

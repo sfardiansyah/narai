@@ -65,6 +65,22 @@ builds require HTTPS.
 flutter test
 ```
 
+## Privacy
+
+AI features are opt-in per provider: adding a key shows a data-sharing notice,
+and the choice is revocable from the provider menu. The About screen carries
+the JMdict, JLPT and BIZ UDMincho credits. Release crash reporting uses Sentry
+and stays off unless a DSN is supplied:
+
+```sh
+flutter build apk --dart-define=SENTRY_DSN=https://...
+```
+
+The policy and store-form answers live in
+[docs/store](docs/store): [privacy policy](docs/store/privacy-policy.md),
+[Play data safety](docs/store/play-data-safety.md) and
+[App Store privacy labels](docs/store/app-store-privacy.md).
+
 ## Build the dictionary pack
 
 The downloadable N5–N1 pack is generated, not hand-edited:

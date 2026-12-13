@@ -20,6 +20,8 @@ class AttributionScreen extends StatelessWidget {
             const SizedBox(height: 16),
             Text(l10n.attributionJlpt, style: style),
             const SizedBox(height: 16),
+            Text(l10n.attributionFont, style: style),
+            const SizedBox(height: 16),
             Text(l10n.attributionChanges, style: style),
           ],
         ),

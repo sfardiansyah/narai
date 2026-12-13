@@ -1,11 +1,15 @@
 import 'dart:async';
 
+import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:seikai/core/database/database.dart';
 import 'package:seikai/features/deck/domain/deck.dart';
 import 'package:seikai/features/dictionary/domain/dictionary.dart';
+import 'package:seikai/features/llm/data/llm_repository.dart';
 import 'package:seikai/features/llm/domain/llm.dart';
+import 'package:seikai/features/llm/domain/repositories.dart';
 import 'package:seikai/features/note/domain/entry.dart';
 import 'package:seikai/features/note/presentation/insert_screen.dart';
 import 'package:seikai/core/l10n/app_localizations.dart';
@@ -36,6 +40,7 @@ void main() {
     ReadingSource source = const FakeReadingSource(),
     FakeEntryRepository? entries,
     LlmClient? llm,
+    LlmRepository? llmRepository,
   }) => ProviderScope(
     overrides: [
       readingSourceProvider.overrideWithValue(source),
@@ -43,6 +48,8 @@ void main() {
         entries ?? FakeEntryRepository(),
       ),
       if (llm != null) llmClientProvider.overrideWithValue(llm),
+      if (llmRepository != null)
+        llmRepositoryProvider.overrideWithValue(llmRepository),
     ],
     child: MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -464,6 +471,39 @@ void main() {
     expect(textOf(tester, _glossField), isEmpty);
   });
 
+  testWidgets('Suggest asks for AI consent before the first call', (
+    tester,
+  ) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repository = DriftLlmRepository(db);
+    final saved = await repository.saveProvider(
+      const LlmProvider(
+        type: LlmProviderType.deepseek,
+        label: 'DeepSeek',
+        defaultModel: 'deepseek-flash',
+      ),
+    );
+    final client = ConsentLlmClient(saved.id!);
+    await tester.pumpWidget(app(llm: client, llmRepository: repository));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(_kanjiField), '猫');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(_suggestButton));
+    await tester.tap(find.byKey(_suggestButton));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Izinkan AI?'), findsOneWidget);
+    await tester.tap(find.text('Setuju'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(_suggestionCard), findsOneWidget);
+    expect((await repository.providers()).single.aiConsented, isTrue);
+  });
+
   testWidgets('accepting a suggestion fills the Gloss and empty decoys', (
     tester,
   ) async {
@@ -591,6 +631,25 @@ class PendingLlmClient implements LlmClient {
 
   @override
   Future<LlmResponse> complete(LlmRequest request) => _pending.future;
+}
+
+class ConsentLlmClient implements LlmClient {
+  ConsentLlmClient(this.providerId);
+
+  final int providerId;
+  var calls = 0;
+
+  @override
+  Future<LlmResponse> complete(LlmRequest request) async {
+    if (calls++ == 0) {
+      throw LlmFailure(
+        LlmFailureKind.consentRequired,
+        'consent required',
+        providerId: providerId,
+      );
+    }
+    return const LlmResponse(text: _enrichJson, model: 'fake');
+  }
 }
 
 class FakeReadingSource implements ReadingSource {

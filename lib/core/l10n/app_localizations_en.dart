@@ -256,7 +256,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dictionaryFailed => 'Could not download the dictionary.';
 
   @override
-  String get attributionTitle => 'Dictionary credits';
+  String get attributionTitle => 'About';
 
   @override
   String get attributionJmdict =>
@@ -265,6 +265,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get attributionJlpt =>
       'JLPT vocabulary lists © Jonathan Waller, CC BY 4.0.';
+
+  @override
+  String get attributionFont =>
+      'BIZ UDMincho © Morisawa Inc., SIL Open Font License 1.1.';
 
   @override
   String get attributionChanges =>
@@ -416,6 +420,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get providerSaveError => 'Could not save the provider.';
+
+  @override
+  String get aiConsentTitle => 'Allow AI?';
+
+  @override
+  String aiConsentBody(String provider) {
+    return 'If you agree, the word, reading, gloss, part of speech and a few answers from the same deck are sent to $provider to make suggestions and decoys. Nothing else is sent. You can revoke this consent at any time.';
+  }
+
+  @override
+  String get aiConsentAgree => 'Agree';
+
+  @override
+  String get aiConsentDecline => 'Not now';
+
+  @override
+  String get aiConsentGranted => 'AI consent granted.';
+
+  @override
+  String get aiConsentRevoked => 'AI consent revoked.';
+
+  @override
+  String get aiConsentOff => 'AI consent off';
+
+  @override
+  String get grantAiConsent => 'Allow AI';
+
+  @override
+  String get revokeAiConsent => 'Revoke AI consent';
 
   @override
   String get invalidProvider =>
