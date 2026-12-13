@@ -208,12 +208,13 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
     }
   }
 
-  /// Keeps whatever Decoys the user typed; the suggestion fills empty slots.
+  /// Keeps typed input; the suggestion only fills empty fields. Its remaining
+  /// Decoy candidates stay in the cached payload for the pool pipeline.
   void _acceptSuggestion() {
     final suggestion = _suggestion;
     if (suggestion == null) return;
     setState(() {
-      _gloss.text = suggestion.gloss;
+      if (_gloss.text.trim().isEmpty) _gloss.text = suggestion.gloss;
       var next = 0;
       for (final field in _decoys) {
         if (field.text.trim().isNotEmpty) continue;

@@ -7,29 +7,20 @@ import 'package:seikai/features/llm/domain/llm.dart';
 import 'package:seikai/features/llm/domain/llm_service.dart';
 import 'package:seikai/features/llm/domain/repositories.dart';
 
+import '../../../support/fake_llm_client.dart';
+
 const _payload =
     '{"gloss":"pengalaman",'
     '"example":[["毎日","まいにち"],["経験","けいけん"],["を積む。",""]],'
     '"translation":"mengumpulkan pengalaman setiap hari",'
     '"decoys":["ingatan","pengetahuan","kebiasaan","kemampuan","kegiatan"]}';
 
-class _FakeClient implements LlmClient {
-  _FakeClient(this.text);
 
-  final String text;
-  final List<LlmRequest> requests = [];
-
-  @override
-  Future<LlmResponse> complete(LlmRequest request) async {
-    requests.add(request);
-    return LlmResponse(text: text, model: 'fake');
-  }
-}
-
-/// Answers every cache lookup with [payload]; the provider path is never meant
-/// to run.
+/// Answers every cache lookup with [text] tagged for Enrich; the provider path
+/// is never meant to run.
 class _CachedRepository implements LlmRepository {
-  _CachedRepository(this.payload);
+  _CachedRepository(String text)
+    : payload = jsonEncode({'task': LlmTask.enrich.name, 'text': text});
 
   final String payload;
 
@@ -89,7 +80,7 @@ class _NoKeys implements LlmKeyStore {
 
 void main() {
   test('asks for one JSON Enrich response in the Gloss Language', () async {
-    final client = _FakeClient(_payload);
+    final client = FakeLlmClient(_payload);
 
     await EnrichEntry(client).call(
       word: '経験',
@@ -119,7 +110,7 @@ void main() {
 
   test('parses the Gloss, example segments, translation and Decoys', () async {
     final result = await EnrichEntry(
-      _FakeClient(_payload),
+      FakeLlmClient(_payload),
     ).call(word: '経験', reading: 'けいけん', language: GlossLanguage.id);
 
     expect(result.gloss, 'pengalaman');
@@ -141,7 +132,7 @@ void main() {
     for (final text in ['not json', '{"gloss":""}', '{"decoys":[]}']) {
       await expectLater(
         EnrichEntry(
-          _FakeClient(text),
+          FakeLlmClient(text),
         ).call(word: '経験', reading: 'けいけん', language: GlossLanguage.id),
         throwsA(
           isA<LlmFailure>().having(
@@ -155,7 +146,7 @@ void main() {
   });
 
   test('an English Deck asks for English', () async {
-    final client = _FakeClient(_payload);
+    final client = FakeLlmClient(_payload);
 
     await EnrichEntry(
       client,
@@ -172,7 +163,7 @@ void main() {
       keys: const _NoKeys(),
       adapterFor: (provider, apiKey) {
         providerCalls++;
-        return _FakeClient('unused');
+        return FakeLlmClient('unused');
       },
     );
 

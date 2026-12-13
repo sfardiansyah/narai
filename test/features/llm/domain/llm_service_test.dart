@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:seikai/features/llm/domain/llm.dart';
 import 'package:seikai/features/llm/domain/llm_service.dart';
@@ -265,7 +267,11 @@ void main() {
   );
 
   test('a cached result is reused without calling a provider', () async {
-    final repo = repository()..cacheMap[cacheKey] = '{"cached":true}';
+    final repo = repository()
+      ..cacheMap[cacheKey] = jsonEncode({
+        'task': LlmTask.decoys.name,
+        'text': '{"cached":true}',
+      });
 
     final response = await service(repo, {}).complete(request);
 
@@ -274,13 +280,32 @@ void main() {
     expect(repo.recorded, isEmpty);
   });
 
-  test('a successful result is written to the cache', () async {
+  test('a cached result for another task is a miss', () async {
+    final repo = repository()
+      ..cacheMap[cacheKey] = jsonEncode({
+        'task': LlmTask.enrich.name,
+        'text': '{"wrong":true}',
+      });
+    final adapter = _FakeAdapter((_) async => _response);
+
+    final response = await service(repo, {
+      1: adapter,
+      2: adapter,
+    }).complete(request);
+
+    expect(adapter.requests, hasLength(1));
+    expect(response.text, _response.text);
+  });
+
+  test('a successful result is written to the cache for its task', () async {
     final repo = repository();
     final adapter = _FakeAdapter((_) async => _response);
 
     await service(repo, {1: adapter, 2: adapter}).complete(request);
 
-    expect(repo.cacheMap[cacheKey], _response.text);
+    final stored = jsonDecode(repo.cacheMap[cacheKey]!) as Map;
+    expect(stored['task'], LlmTask.decoys.name);
+    expect(stored['text'], _response.text);
   });
 
   test('a provider over its daily token cap is skipped', () async {

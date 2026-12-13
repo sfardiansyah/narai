@@ -67,7 +67,7 @@ class EnrichEntry {
         prompt: jsonEncode({
           'word': word,
           'reading': reading,
-          'language': _languageName(language),
+          'language': language.englishName,
           if (partOfSpeech.isNotEmpty) 'part_of_speech': partOfSpeech.join(','),
           if (senseHint != null && senseHint.trim().isNotEmpty)
             'sense_hint': senseHint.trim(),
@@ -107,22 +107,15 @@ class EnrichEntry {
     }
 
     final example = <FuriganaSegment>[];
-    switch (decoded['example']) {
-      case final String sentence when sentence.trim().isNotEmpty:
-        example.add(FuriganaSegment(sentence.trim()));
-      case final List<dynamic> segments:
-        for (final segment in segments) {
-          if (segment is! List || segment.isEmpty) continue;
-          final text = segment[0];
-          final reading = segment.length > 1 ? segment[1] : '';
-          if (text is String &&
-              text.isNotEmpty &&
-              (reading is String || reading == null)) {
-            example.add(
-              FuriganaSegment(text, reading is String ? reading.trim() : ''),
-            );
-          }
+    if (decoded['example'] case final List<dynamic> segments) {
+      for (final segment in segments) {
+        if (segment is! List || segment.length < 2) continue;
+        final text = segment[0];
+        final reading = segment[1];
+        if (text is String && text.isNotEmpty && reading is String) {
+          example.add(FuriganaSegment(text, reading.trim()));
         }
+      }
     }
 
     return Enrichment(
@@ -137,9 +130,4 @@ class EnrichEntry {
     LlmFailureKind.invalidResponse,
     'The suggestion was not readable JSON.',
   );
-
-  static String _languageName(GlossLanguage language) => switch (language) {
-    GlossLanguage.id => 'Indonesian',
-    GlossLanguage.en => 'English',
-  };
 }

@@ -12,6 +12,7 @@ import 'package:seikai/core/l10n/app_localizations.dart';
 import 'package:seikai/core/di/providers.dart';
 
 import '../../../support/fake_entry_repository.dart';
+import '../../../support/fake_llm_client.dart';
 
 const _kanjiField = Key('entry.kanji');
 const _readingField = Key('entry.reading');
@@ -455,6 +456,10 @@ void main() {
     expect(find.text('kucing'), findsOneWidget);
     expect(find.text('まいにち'), findsOneWidget);
     expect(find.text('bermain dengan kucing setiap hari'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('まいにち')).dy,
+      lessThan(tester.getTopLeft(find.text('毎日')).dy),
+    );
     expect(client.last?.task, LlmTask.enrich);
     expect(textOf(tester, _glossField), isEmpty);
   });
@@ -483,6 +488,32 @@ void main() {
     expect(textOf(tester, decoyField(0)), 'pengecoh manual');
     expect(textOf(tester, decoyField(1)), 'anjing');
     expect(textOf(tester, decoyField(2)), 'burung');
+  });
+
+  testWidgets('accepting keeps a typed Gloss and fills the decoys', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final client = FakeLlmClient(_enrichJson);
+    await tester.pumpWidget(app(llm: client));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(_kanjiField), '猫');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(_glossField), 'arti sendiri');
+
+    await tester.ensureVisible(find.byKey(_suggestButton));
+    await tester.tap(find.byKey(_suggestButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_acceptSuggestionButton));
+    await tester.pumpAndSettle();
+
+    expect(textOf(tester, _glossField), 'arti sendiri');
+    expect(textOf(tester, decoyField(0)), 'anjing');
+    expect(textOf(tester, decoyField(1)), 'burung');
+    expect(textOf(tester, decoyField(2)), 'ikan');
   });
 
   testWidgets('a failed suggestion leaves the manual flow intact', (
@@ -551,21 +582,6 @@ const _enrichJson =
     '"example":[["毎日","まいにち"],["猫","ねこ"],["と遊ぶ。",""]],'
     '"translation":"bermain dengan kucing setiap hari",'
     '"decoys":["anjing","burung","ikan","kuda","sapi"]}';
-
-class FakeLlmClient implements LlmClient {
-  FakeLlmClient(this.text);
-
-  final String text;
-  Object? error;
-  LlmRequest? last;
-
-  @override
-  Future<LlmResponse> complete(LlmRequest request) async {
-    last = request;
-    if (error case final failure?) throw failure;
-    return LlmResponse(text: text, model: 'fake');
-  }
-}
 
 class PendingLlmClient implements LlmClient {
   final _pending = Completer<LlmResponse>();

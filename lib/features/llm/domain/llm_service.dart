@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'llm.dart';
 import 'repositories.dart';
 
@@ -42,8 +44,9 @@ class LlmService implements LlmClient, LlmConnectionTester {
     final cacheKey = request.cacheKey;
     if (cacheKey != null) {
       final hit = await repository.cached(cacheKey);
-      if (hit != null) {
-        return LlmResponse(text: hit, model: 'cache', cached: true);
+      final text = hit == null ? null : _cachedText(hit, request.task);
+      if (text != null) {
+        return LlmResponse(text: text, model: 'cache', cached: true);
       }
     }
 
@@ -99,7 +102,13 @@ class LlmService implements LlmClient, LlmConnectionTester {
               at: _clock(),
             );
             if (cacheKey != null) {
-              await repository.cache(cacheKey, response.text);
+              await repository.cache(
+                cacheKey,
+                jsonEncode({
+                  'task': request.task.name,
+                  'text': response.text,
+                }),
+              );
             }
             return response;
           } on LlmFailure catch (failure) {
@@ -157,6 +166,22 @@ class LlmService implements LlmClient, LlmConnectionTester {
       ...routed,
       ...providers.where((provider) => provider.id != providerId),
     ];
+  }
+
+  /// The cache table holds one payload per word, so only the task that wrote
+  /// it may read it. Foreign or older payloads are a miss.
+  static String? _cachedText(String payload, LlmTask task) {
+    try {
+      final decoded = jsonDecode(payload);
+      if (decoded is Map &&
+          decoded['task'] == task.name &&
+          decoded['text'] is String) {
+        return decoded['text'] as String;
+      }
+    } on FormatException {
+      return null;
+    }
+    return null;
   }
 
   static LlmTokenUsage _total(List<LlmTaskUsage> usage) =>

@@ -5,6 +5,7 @@ import '../../features/decoy/domain/fill_decoy_pools.dart';
 import '../../features/decoy/domain/repositories.dart';
 import '../../features/dictionary/domain/dictionary.dart';
 import '../../features/dictionary/domain/dictionary_status.dart';
+import '../../features/llm/domain/enrich.dart';
 import '../../features/llm/domain/llm.dart';
 import '../../features/llm/domain/repositories.dart';
 import '../../features/note/domain/repositories.dart';
@@ -75,6 +76,11 @@ final llmKeyStoreProvider = Provider<LlmKeyStore>(
 
 final llmClientProvider = Provider<LlmClient>(
   (ref) => throw UnimplementedError('llmClientProvider must be overridden'),
+);
+
+/// Composes the Enrich use case over the LLM port, like [fillDecoyPoolsProvider].
+final enrichEntryProvider = Provider<EnrichEntry>(
+  (ref) => EnrichEntry(ref.watch(llmClientProvider)),
 );
 
 final llmConnectionTesterProvider = Provider<LlmConnectionTester>(
