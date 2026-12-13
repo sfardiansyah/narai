@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:seikai/features/note/domain/card.dart';
@@ -168,6 +169,49 @@ void main() {
       expect(await entries.findByWord(otherDeck, '猫', 'ねこ'), isNull);
     },
   );
+
+  test('a failed upgrade job surfaces a ready fallback pool', () async {
+    const entry = Entry(
+      id: 0,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+    );
+    final saved = await entries.add(
+      deckId,
+      entry,
+      materialiseCards(entry),
+      now,
+    );
+    await db
+        .into(db.decoyPools)
+        .insert(
+          DecoyPoolsCompanion.insert(
+            entryId: saved.id,
+            face: Face.gloss.name,
+            lang: const Value('id'),
+            items: jsonEncode(['anjing', 'burung', 'ikan']),
+            status: const Value('ready'),
+            source: const Value('fallback'),
+            updatedAt: now,
+          ),
+        );
+    final job = await (db.select(
+      db.generationJobs,
+    )..where((job) => job.entryId.equals(saved.id))).getSingle();
+    await (db.update(
+      db.generationJobs,
+    )..where((row) => row.id.equals(job.id))).write(
+      const GenerationJobsCompanion(
+        faces: Value('gloss'),
+        status: Value('failed'),
+      ),
+    );
+
+    final stored = (await entries.all(deckId)).single;
+    expect(stored.failedPools, {Face.gloss});
+  });
 
   test('all only lists Entries of the requested Deck', () async {
     const cat = Entry(

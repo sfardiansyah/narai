@@ -1,0 +1,419 @@
+import 'dart:async';
+import 'dart:convert';
+
+import '../../dictionary/domain/dictionary.dart';
+import '../../llm/domain/llm.dart';
+import '../../note/domain/entry.dart';
+import '../../note/domain/face.dart';
+import 'decoy_pool.dart';
+import 'decoy_validator.dart';
+import 'generation_job.dart';
+import 'repositories.dart';
+
+/// Upgrades locally filled `fallback` Decoy Pools through the user's LLM. One
+/// call covers a batch of Entries, keyed by Entry id. Local validation always
+/// runs before a candidate is stored; the verifier can only drop candidates.
+class UpgradeDecoyPools {
+  UpgradeDecoyPools({
+    required this.decoys,
+    required this.llm,
+    required this.readings,
+    this.validator = const DecoyValidator(),
+    this.batchSize = 20,
+  });
+
+  final DecoyRepository decoys;
+  final LlmClient llm;
+  final ReadingSource readings;
+  final DecoyValidator validator;
+  final int batchSize;
+
+  static const promptVersion = 'decoys-v1';
+
+  static const _candidateCount = 5;
+
+  bool _running = false;
+  Timer? _retryTimer;
+
+  /// Static prefixes stay first so provider prompt caching applies.
+  static const _meaningSystem =
+      'You write wrong multiple-choice answers for a Japanese vocabulary '
+      'quiz. Reply with one JSON object only.\n'
+      'The user message maps Entry ids to Japanese words, readings and their '
+      'correct meaning in a target language. Return an object with the same '
+      'ids as keys and, for each, exactly five short plausible but incorrect '
+      'meanings in the target language. Match the word\'s part of speech, '
+      'word form and length. Never use a correct translation, a synonym or '
+      'another valid answer. No explanations and no markdown.';
+
+  static const _kanjiSystem =
+      'You write wrong Japanese spellings for a kanji quiz. Reply with one '
+      'JSON object only.\n'
+      'The user message maps Entry ids to Japanese words and readings. Return '
+      'an object with the same ids as keys and, for each, exactly five '
+      'plausible but incorrect alternative spellings with the same character '
+      'count. Use kanji only. Never return a real word read the same way as '
+      'the correct word. No explanations and no markdown.';
+
+  static const _verifierSystem =
+      'You check multiple-choice options for a Japanese vocabulary quiz. '
+      'Reply with one JSON object only.\n'
+      'The user message maps Entry ids to the word, its correct meaning and '
+      'the candidate options. Return an object with the same ids as keys and, '
+      'for each, an array of zero-based indices of options that could also be '
+      'a correct translation. Return an empty array when none are correct. '
+      'Return indices only.';
+
+  /// Drains every eligible batch and schedules the next backed-off retry.
+  /// [now] also drives the retry backoff.
+  Future<void> run(DateTime now) async {
+    if (_running) return;
+    _running = true;
+    try {
+      await _drain(now);
+    } finally {
+      _running = false;
+      try {
+        await _scheduleRetry(now);
+      } catch (_) {
+        // A missing retry schedule must not lose the upgrades already saved.
+      }
+    }
+  }
+
+  Future<void> _drain(DateTime now) async {
+    while (true) {
+      final targets = await decoys.upgradeTargets(now: now, limit: batchSize);
+      if (targets.isEmpty) return;
+
+      final byFace = <Face, List<DecoyUpgradeTarget>>{};
+      for (final target in targets) {
+        byFace.putIfAbsent(target.pool.answerFace, () => []).add(target);
+      }
+      var progressed = false;
+      for (final entry in byFace.entries) {
+        if (await _upgrade(entry.key, entry.value, now)) progressed = true;
+      }
+      // A skipped batch stays eligible; stop instead of spinning on it.
+      if (!progressed) return;
+    }
+  }
+
+  Future<void> _scheduleRetry(DateTime now) async {
+    _retryTimer?.cancel();
+    final retryAt = await decoys.nextUpgradeRetryAt();
+    if (retryAt == null) return;
+    final delay = retryAt.difference(now);
+    // A due retry that made no progress was skipped; do not spin on it.
+    if (delay <= Duration.zero) return;
+    _retryTimer = Timer(delay, () {
+      unawaited(run(DateTime.now()));
+    });
+  }
+
+  Future<bool> _upgrade(
+    Face face,
+    List<DecoyUpgradeTarget> targets,
+    DateTime now,
+  ) async {
+    final forbidden = <int, Set<String>>{};
+    final deckEntries = <int, List<Entry>>{};
+    final eligible = <DecoyUpgradeTarget>[];
+    for (final target in targets) {
+      if (face == Face.kanji) {
+        try {
+          final words = await readings.homophones(target.entry.reading);
+          forbidden[target.entry.id] = {
+            for (final word in words)
+              if (word.headword != target.entry.kanji) word.headword,
+          };
+        } on DictionaryNotReady {
+          // The local dictionary retries; without it a same-reading real word
+          // cannot be rejected, so this kanji pool must wait.
+          continue;
+        }
+      } else {
+        final others = deckEntries[target.deckId] ??= await decoys
+            .entriesInDeck(target.deckId);
+        forbidden.putIfAbsent(target.entry.id, () => {}).addAll([
+          for (final other in others)
+            if (other.id != target.entry.id &&
+                other.reading == target.entry.reading)
+              other.gloss,
+        ]);
+      }
+      final reported = await decoys.reportedItems(target.pool.id);
+      forbidden.putIfAbsent(target.entry.id, () => {}).addAll(reported);
+      eligible.add(target);
+    }
+    if (eligible.isEmpty) return false;
+
+    try {
+      final candidates = _parseCandidates(
+        (await _generate(face, eligible)).text,
+      );
+      final validated = <int, List<String>>{
+        for (final target in eligible)
+          target.entry.id: validator.valid(
+            face: face,
+            answer: target.entry.valueFor(face),
+            candidates: candidates[target.entry.id] ?? const [],
+            forbidden: forbidden[target.entry.id] ?? const {},
+            limit: _candidateCount,
+          ),
+      };
+      // Verification is meaning-only and may only remove options.
+      final flagged = face == Face.gloss
+          ? await _verify(eligible, validated)
+          : const <int, Set<int>>{};
+
+      final failed = <DecoyUpgradeTarget>[];
+      var progressed = false;
+      for (final target in eligible) {
+        final id = target.entry.id;
+        final valid = validated[id] ?? const <String>[];
+        final rejected = flagged[id] ?? const <int>{};
+        final kept = [
+          for (var index = 0; index < valid.length; index++)
+            if (!rejected.contains(index)) valid[index],
+        ];
+        if (kept.length < 3) {
+          failed.add(target);
+          continue;
+        }
+
+        final replaced = await decoys.savePool(
+          entryId: id,
+          answerFace: face,
+          lang: target.pool.lang,
+          decoys: kept.take(3).toList(),
+          status: DecoyPoolStatus.ready,
+          source: DecoySources.llm,
+          promptVersion: promptVersion,
+          now: now,
+          replaceSource: DecoySources.fallback,
+        );
+        if (!replaced) {
+          // Another writer changed the pool; it is no longer our target.
+          progressed = true;
+          continue;
+        }
+        await _completeJob(id, face);
+        progressed = true;
+      }
+      if (failed.isNotEmpty) {
+        await _fail(failed, face, now);
+        progressed = true;
+      }
+      return progressed;
+    } on LlmFailure catch (failure) {
+      if (_isProviderUnavailable(failure.kind)) return false;
+      await _fail(eligible, face, now);
+      return true;
+    } catch (_) {
+      await _fail(eligible, face, now);
+      return true;
+    }
+  }
+
+  Future<LlmResponse> _generate(Face face, List<DecoyUpgradeTarget> targets) =>
+      llm.complete(
+        LlmRequest(
+          task: LlmTask.decoys,
+          system: face == Face.gloss ? _meaningSystem : _kanjiSystem,
+          prompt: jsonEncode({
+            for (final target in targets)
+              '${target.entry.id}': {
+                'word': target.entry.kanji,
+                'reading': target.entry.reading,
+                if (face == Face.gloss) 'gloss': target.entry.gloss,
+                if (face == Face.gloss)
+                  'language': target.entry.glossLanguage.englishName,
+                if (target.entry.partOfSpeech.isNotEmpty)
+                  'part_of_speech': target.entry.partOfSpeech.join(','),
+              },
+          }),
+          json: true,
+          maxTokens: 1200,
+        ),
+      );
+
+  Future<Map<int, Set<int>>> _verify(
+    List<DecoyUpgradeTarget> targets,
+    Map<int, List<String>> options,
+  ) async {
+    final withOptions = [
+      for (final target in targets)
+        if ((options[target.entry.id] ?? const []).isNotEmpty) target,
+    ];
+    if (withOptions.isEmpty) return const {};
+
+    try {
+      final response = await llm.complete(
+        LlmRequest(
+          task: LlmTask.verify,
+          system: _verifierSystem,
+          prompt: jsonEncode({
+            for (final target in withOptions)
+              '${target.entry.id}': {
+                'word': target.entry.kanji,
+                'reading': target.entry.reading,
+                'answer': target.entry.gloss,
+                'language': target.entry.glossLanguage.englishName,
+                'options': options[target.entry.id],
+              },
+          }),
+          json: true,
+          maxTokens: 300,
+        ),
+      );
+      return _parseFlags(response.text, options);
+    } on LlmFailure {
+      // The verifier only adds a filter; local validation already approved
+      // these candidates.
+      return const {};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// Records a failed batch: already usable fallback pools stay reviewable,
+  /// while pending ones surface `failed`. The Generation Job backs off.
+  Future<void> _fail(
+    List<DecoyUpgradeTarget> targets,
+    Face face,
+    DateTime now,
+  ) async {
+    for (final target in targets) {
+      final id = target.entry.id;
+      final current = await decoys.poolFor(id, face);
+      if (current == null || current.source != DecoySources.fallback) continue;
+      if (current.status != DecoyPoolStatus.ready) {
+        final replaced = await decoys.savePool(
+          entryId: id,
+          answerFace: face,
+          lang: current.lang,
+          decoys: current.decoys,
+          status: DecoyPoolStatus.failed,
+          source: current.source,
+          promptVersion: current.promptVersion,
+          now: now,
+          replaceSource: DecoySources.fallback,
+        );
+        if (!replaced) continue;
+      }
+      await _recordFailure(id, face, now);
+    }
+  }
+
+  Future<void> _recordFailure(int entryId, Face face, DateTime now) async {
+    var job = await decoys.jobFor(entryId);
+    if (job == null) {
+      await decoys.enqueueJob(entryId, [face]);
+      job = await decoys.jobFor(entryId);
+      if (job == null) return;
+    }
+    final faces = {...job.faces, face};
+    final attempts = job.attempts + 1;
+    await decoys.updateJob(
+      id: job.id,
+      faces: faces.toList(),
+      status: generationRetryStatus(attempts),
+      attempts: attempts,
+      nextRetryAt: now.add(generationRetryDelay(attempts)),
+    );
+  }
+
+  Future<void> _completeJob(int entryId, Face face) async {
+    final job = await decoys.jobFor(entryId);
+    if (job == null) return;
+    final remaining = [
+      for (final other in job.faces)
+        if (other != face) other,
+    ];
+    await decoys.updateJob(
+      id: job.id,
+      faces: remaining,
+      status: remaining.isEmpty ? 'done' : 'pending',
+      attempts: remaining.isEmpty ? 0 : job.attempts,
+    );
+  }
+
+  static bool _isProviderUnavailable(LlmFailureKind kind) => switch (kind) {
+    LlmFailureKind.noProvider ||
+    LlmFailureKind.consentRequired ||
+    LlmFailureKind.capped => true,
+    _ => false,
+  };
+
+  static Map<int, List<String>> _parseCandidates(String text) {
+    final decoded = jsonDecode(text);
+    if (decoded is! Map) throw const FormatException('Expected an object.');
+    final entries = decoded['entries'] is Map
+        ? decoded['entries'] as Map
+        : decoded;
+    final out = <int, List<String>>{};
+    for (final entry in entries.entries) {
+      final id = int.tryParse('${entry.key}');
+      if (id == null) continue;
+      final values = _strings(entry.value);
+      if (values != null) out[id] = values.take(_candidateCount).toList();
+    }
+    return out;
+  }
+
+  static List<String>? _strings(Object? value) {
+    if (value is List) {
+      return [
+        for (final item in value)
+          if (item is String && item.trim().isNotEmpty) item.trim(),
+      ];
+    }
+    if (value is Map) {
+      for (final key in const ['decoys', 'candidates', 'options', 'values']) {
+        if (value[key] case final List<dynamic> items) {
+          return _strings(items);
+        }
+      }
+    }
+    return null;
+  }
+
+  static Map<int, Set<int>> _parseFlags(
+    String text,
+    Map<int, List<String>> options,
+  ) {
+    final decoded = jsonDecode(text);
+    if (decoded is List && options.length == 1) {
+      return {
+        options.keys.single: _indices(decoded, options.values.single.length),
+      };
+    }
+    if (decoded is! Map) return const {};
+    final entries = decoded['flags'] is Map ? decoded['flags'] as Map : decoded;
+    final out = <int, Set<int>>{};
+    for (final entry in entries.entries) {
+      final id = int.tryParse('${entry.key}');
+      final count = options[id]?.length;
+      if (id == null || count == null) continue;
+      final raw = switch (entry.value) {
+        final List<dynamic> values => values,
+        final Map map => switch (map['indices'] ?? map['flags']) {
+          final List<dynamic> values => values,
+          _ => const <dynamic>[],
+        },
+        _ => const <dynamic>[],
+      };
+      final indices = _indices(raw, count);
+      if (indices.isNotEmpty) out[id] = indices;
+    }
+    return out;
+  }
+
+  static Set<int> _indices(List<dynamic> values, int count) => {
+    for (final value in values)
+      if (int.tryParse('$value') case final index?
+          when index >= 0 && index < count)
+        index,
+  };
+}

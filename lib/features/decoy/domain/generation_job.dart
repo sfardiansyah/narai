@@ -1,4 +1,17 @@
+import 'dart:math';
+
 import '../../note/domain/face.dart';
+
+/// Attempts before a Generation Job surfaces `failed`.
+const generationMaxAttempts = 3;
+
+/// The backoff after a failed attempt, shared by local fill and LLM upgrades.
+Duration generationRetryDelay(int attempts) =>
+    Duration(minutes: pow(2, max(0, attempts - 1)).toInt());
+
+/// The status a Generation Job gets after [attempts] failed attempts.
+String generationRetryStatus(int attempts) =>
+    attempts >= generationMaxAttempts ? 'failed' : 'pending';
 
 /// Queued work that fills or upgrades a Decoy Pool.
 class GenerationJob {

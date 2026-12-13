@@ -13,7 +13,7 @@ class EntryWithCards {
   final Entry entry;
   final List<Card> cards;
 
-  /// Answer Faces whose Decoy Pool is `failed` and needs a manual retry.
+  /// Answer Faces whose pool or Generation Job `failed` and needs a retry.
   final Set<Face> failedPools;
 }
 

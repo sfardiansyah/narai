@@ -437,6 +437,40 @@ void main() {
     },
   );
 
+  test('reporting an LLM Decoy leaves the pool upgradeable', () async {
+    const entry = Entry(
+      id: 0,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+    );
+    final saved = await add(entry);
+    await decoys.savePool(
+      entryId: saved.id,
+      answerFace: Face.gloss,
+      lang: 'id',
+      decoys: const ['anjing', 'burung', 'ikan'],
+      status: DecoyPoolStatus.ready,
+      source: DecoySources.llm,
+      promptVersion: 'decoys-v1',
+      now: now,
+    );
+
+    await fill.reportBad(
+      entry: saved,
+      deckId: deckId,
+      answerFace: Face.gloss,
+      item: 'anjing',
+      now: now,
+    );
+
+    final pool = (await decoys.poolFor(saved.id, Face.gloss))!;
+    expect(pool.status, DecoyPoolStatus.pending);
+    expect(pool.source, DecoySources.fallback);
+    expect(pool.decoys, ['burung', 'ikan']);
+  });
+
   test(
     'a 20-word sample fills reading and kanji pools without a key',
     () async {

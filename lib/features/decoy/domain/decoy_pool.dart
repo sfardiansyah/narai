@@ -7,6 +7,7 @@ abstract final class DecoySources {
   static const fallback = 'fallback';
   static const dictionary = 'dictionary';
   static const deterministic = 'deterministic';
+  static const llm = 'llm';
 }
 
 /// The lifecycle of a Decoy Pool. Only [ready] pools may enter a Review.
@@ -57,4 +58,17 @@ class EntryWithDeck {
 
   final Entry entry;
   final int deckId;
+}
+
+/// A `fallback` pool the LLM may upgrade, with the Entry it belongs to.
+class DecoyUpgradeTarget {
+  const DecoyUpgradeTarget({
+    required this.entry,
+    required this.deckId,
+    required this.pool,
+  });
+
+  final Entry entry;
+  final int deckId;
+  final DecoyPool pool;
 }

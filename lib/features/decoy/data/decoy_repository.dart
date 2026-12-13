@@ -31,7 +31,7 @@ class DriftDecoyRepository implements DecoyRepository {
   }
 
   @override
-  Future<void> savePool({
+  Future<bool> savePool({
     required int entryId,
     required Face answerFace,
     required String lang,
@@ -40,6 +40,7 @@ class DriftDecoyRepository implements DecoyRepository {
     required String source,
     required String promptVersion,
     required DateTime now,
+    String? replaceSource,
   }) async {
     final existing = await poolFor(entryId, answerFace);
     final values = DecoyPoolsCompanion(
@@ -51,11 +52,16 @@ class DriftDecoyRepository implements DecoyRepository {
       updatedAt: Value(now),
     );
     if (existing != null) {
-      await (db.update(
-        db.decoyPools,
-      )..where((pool) => pool.id.equals(existing.id))).write(values);
-      return;
+      final statement = db.update(db.decoyPools);
+      statement.where((pool) {
+        final matches = pool.id.equals(existing.id);
+        return replaceSource == null
+            ? matches
+            : matches & pool.source.equals(replaceSource);
+      });
+      return await statement.write(values) > 0;
     }
+    if (replaceSource != null) return false;
     await db
         .into(db.decoyPools)
         .insert(
@@ -70,6 +76,7 @@ class DriftDecoyRepository implements DecoyRepository {
             updatedAt: now,
           ),
         );
+    return true;
   }
 
   @override
@@ -192,6 +199,54 @@ class DriftDecoyRepository implements DecoyRepository {
             ))
             .get();
     return [for (final row in rows) _toJob(row)];
+  }
+
+  @override
+  Future<List<DecoyUpgradeTarget>> upgradeTargets({
+    required DateTime now,
+    int limit = 20,
+  }) async {
+    final rows =
+        await (db.select(db.decoyPools)..where(
+              (pool) =>
+                  pool.source.equals(DecoySources.fallback) &
+                  pool.face.isIn([Face.gloss.name, Face.kanji.name]),
+            ))
+            .get();
+    final targets = <DecoyUpgradeTarget>[];
+    for (final row in rows) {
+      final context = await entryContext(row.entryId);
+      if (context == null) continue;
+      final retryAt = (await jobFor(row.entryId))?.nextRetryAt;
+      if (retryAt != null && retryAt.isAfter(now)) continue;
+      targets.add(
+        DecoyUpgradeTarget(
+          entry: context.entry,
+          deckId: context.deckId,
+          pool: _toPool(row),
+        ),
+      );
+      if (targets.length == limit) break;
+    }
+    return targets;
+  }
+
+  @override
+  Future<DateTime?> nextUpgradeRetryAt() async {
+    final rows =
+        await (db.select(db.decoyPools)..where(
+              (pool) =>
+                  pool.source.equals(DecoySources.fallback) &
+                  pool.face.isIn([Face.gloss.name, Face.kanji.name]),
+            ))
+            .get();
+    DateTime? earliest;
+    for (final row in rows) {
+      final retryAt = (await jobFor(row.entryId))?.nextRetryAt;
+      if (retryAt == null) continue;
+      if (earliest == null || retryAt.isBefore(earliest)) earliest = retryAt;
+    }
+    return earliest;
   }
 
   @override

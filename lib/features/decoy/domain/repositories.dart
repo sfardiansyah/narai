@@ -8,7 +8,8 @@ abstract interface class DecoyRepository {
   Future<DecoyPool?> poolFor(int entryId, Face answerFace);
 
   /// Replaces the pool for [entryId] and [answerFace], creating it if needed.
-  Future<void> savePool({
+  /// With [replaceSource], only an existing pool with that source is replaced.
+  Future<bool> savePool({
     required int entryId,
     required Face answerFace,
     required String lang,
@@ -17,6 +18,7 @@ abstract interface class DecoyRepository {
     required String source,
     required String promptVersion,
     required DateTime now,
+    String? replaceSource,
   });
 
   Future<void> report(int poolId, String item, DateTime now);
@@ -42,6 +44,16 @@ abstract interface class DecoyRepository {
   });
 
   Future<List<GenerationJob>> dueJobs(DateTime now);
+
+  /// Up to [limit] `fallback` meaning or kanji pools whose Generation Job is
+  /// not backing off past [now], for an LLM upgrade.
+  Future<List<DecoyUpgradeTarget>> upgradeTargets({
+    required DateTime now,
+    int limit = 20,
+  });
+
+  /// The earliest backoff among upgradeable pools, or null when none waits.
+  Future<DateTime?> nextUpgradeRetryAt();
 
   /// Holds pending and failed jobs until [until], when the provider's daily
   /// cap has reset.

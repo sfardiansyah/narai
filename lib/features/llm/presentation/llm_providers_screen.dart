@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -111,6 +113,12 @@ class LlmProvidersScreen extends ConsumerWidget {
     );
     ref.invalidate(llmProvidersProvider);
     ref.invalidate(providerUsageProvider);
+    _upgradeFallbackDecoys(ref);
+  }
+
+  void _upgradeFallbackDecoys(WidgetRef ref) {
+    final upgrade = ref.read(upgradeDecoyPoolsProvider);
+    if (upgrade != null) unawaited(upgrade.run(DateTime.now()));
   }
 
   Future<void> _test(
@@ -167,6 +175,7 @@ class LlmProvidersScreen extends ConsumerWidget {
     await ref.read(llmRepositoryProvider).setConsent(id, true);
     ref.invalidate(llmProvidersProvider);
     messenger.showSnackBar(SnackBar(content: Text(l10n.aiConsentGranted)));
+    _upgradeFallbackDecoys(ref);
   }
 
   Future<void> _revokeConsent(

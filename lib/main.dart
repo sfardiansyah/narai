@@ -15,6 +15,7 @@ import 'core/widgets/load_error.dart';
 import 'features/deck/data/deck_repository.dart';
 import 'features/decoy/domain/fill_decoy_pools.dart';
 import 'features/decoy/data/decoy_repository.dart';
+import 'features/decoy/domain/upgrade_decoy_pools.dart';
 import 'features/dictionary/data/dictionary_service.dart';
 import 'features/dictionary/domain/dictionary.dart';
 import 'features/dictionary/domain/dictionary_release.dart';
@@ -57,14 +58,38 @@ Future<AppServices> openAppServices() async {
     );
     await dictionary.start();
     unawaited(dictionary.refresh());
-    final fill = FillDecoyPools(
-      decoys: DriftDecoyRepository(db),
+    final decoys = DriftDecoyRepository(db);
+    final fill = FillDecoyPools(decoys: decoys, readings: dictionary);
+    final llm = LlmService(
+      repository: DriftLlmRepository(db),
+      keys: SecureLlmKeyStore(),
+      adapterFor: adapterFor,
+      onCapReached: () => decoys.pauseJobs(
+        startOfLocalDay(DateTime.now().add(const Duration(days: 1))),
+      ),
+    );
+    final upgrade = UpgradeDecoyPools(
+      decoys: decoys,
+      llm: llm,
       readings: dictionary,
     );
-    unawaited(fill.retryDue(DateTime.now()));
+    Future<void> retry() async {
+      try {
+        await fill.retryDue(DateTime.now());
+      } catch (_) {
+        // A failed pool retry must not stop startup.
+      }
+      try {
+        await upgrade.run(DateTime.now());
+      } catch (_) {
+        // The LLM upgrade is best effort; every pool keeps its state.
+      }
+    }
+
+    unawaited(retry());
     dictionary.changes.listen((status) {
       if (status is DictionaryReady) {
-        unawaited(fill.retryDue(DateTime.now()));
+        unawaited(retry());
       }
     });
     final reminders = await _startReminders(db);

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/deck/domain/repositories.dart';
 import '../../features/decoy/domain/fill_decoy_pools.dart';
 import '../../features/decoy/domain/repositories.dart';
+import '../../features/decoy/domain/upgrade_decoy_pools.dart';
 import '../../features/dictionary/domain/dictionary.dart';
 import '../../features/dictionary/domain/dictionary_status.dart';
 import '../../features/llm/domain/enrich.dart';
@@ -51,6 +52,21 @@ final fillDecoyPoolsProvider = Provider<FillDecoyPools?>((ref) {
 final readingSourceProvider = Provider<ReadingSource>(
   (ref) => throw UnimplementedError('readingSourceProvider must be overridden'),
 );
+
+/// Null in previews and tests that do not wire a database or LLM.
+final upgradeDecoyPoolsProvider = Provider<UpgradeDecoyPools?>((ref) {
+  final decoys = ref.watch(decoyRepositoryProvider);
+  if (decoys == null) return null;
+  try {
+    return UpgradeDecoyPools(
+      decoys: decoys,
+      llm: ref.watch(llmClientProvider),
+      readings: ref.watch(readingSourceProvider),
+    );
+  } catch (_) {
+    return null;
+  }
+});
 
 /// Null until the startup wires the download service; previews and widget
 /// tests build the deck without one.

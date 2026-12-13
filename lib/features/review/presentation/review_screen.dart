@@ -199,13 +199,16 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
 
     _reporting = true;
     try {
+      final now = DateTime.now();
       await fill.reportBad(
         entry: sessionCard.entry,
         deckId: widget.deckId,
         answerFace: sessionCard.card.answerFace,
         item: option,
-        now: DateTime.now(),
+        now: now,
       );
+      final upgrade = ref.read(upgradeDecoyPoolsProvider);
+      if (upgrade != null) unawaited(upgrade.run(now));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context).decoyReported)),

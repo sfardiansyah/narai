@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -119,9 +121,12 @@ class DeckScreen extends ConsumerWidget {
   ) async {
     final fill = ref.read(fillDecoyPoolsProvider);
     if (fill == null) return;
+    final upgrade = ref.read(upgradeDecoyPoolsProvider);
     final l10n = AppLocalizations.of(context);
     try {
-      await fill.regenerateDeck(deck.id, DateTime.now());
+      final now = DateTime.now();
+      await fill.regenerateDeck(deck.id, now);
+      if (upgrade != null) unawaited(upgrade.run(now));
       ref.invalidate(entriesProvider(deck.id));
       ref.invalidate(deckProvider(deck.id));
       if (context.mounted) {
@@ -144,14 +149,12 @@ class DeckScreen extends ConsumerWidget {
   ) async {
     final fill = ref.read(fillDecoyPoolsProvider);
     if (fill == null) return;
+    final upgrade = ref.read(upgradeDecoyPoolsProvider);
     final l10n = AppLocalizations.of(context);
     try {
-      await fill.forEntry(
-        entry,
-        deckId: deck.id,
-        now: DateTime.now(),
-        regenerate: true,
-      );
+      final now = DateTime.now();
+      await fill.forEntry(entry, deckId: deck.id, now: now, regenerate: true);
+      if (upgrade != null) unawaited(upgrade.run(now));
       ref.invalidate(entriesProvider(deck.id));
       if (context.mounted) {
         ScaffoldMessenger.of(context)

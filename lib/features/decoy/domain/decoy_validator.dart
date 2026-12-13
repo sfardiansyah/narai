@@ -8,7 +8,7 @@ import '../../note/domain/face.dart';
 class DecoyValidator {
   const DecoyValidator();
 
-  /// Returns at most three valid, de-duplicated candidates in [candidates]'
+  /// Returns at most [limit] valid, de-duplicated candidates in [candidates]'
   /// order. [forbidden] holds values that would also be valid answers, such as
   /// a homophone or another Reading of the same spelling.
   List<String> valid({
@@ -16,6 +16,7 @@ class DecoyValidator {
     required String answer,
     required Iterable<String> candidates,
     Iterable<String> forbidden = const [],
+    int limit = 3,
   }) {
     final correct = _normalize(answer);
     final seen = <String>{
@@ -33,7 +34,7 @@ class DecoyValidator {
       if (!_lengthOk(face, answer, candidate)) continue;
       if (face == Face.gloss && _overlaps(answer, candidate)) continue;
       result.add(candidate);
-      if (result.length == 3) break;
+      if (result.length >= limit) break;
     }
     return result;
   }

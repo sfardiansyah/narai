@@ -1,10 +1,9 @@
-import 'dart:math';
-
 import '../../dictionary/domain/dictionary.dart';
 import '../../note/domain/entry.dart';
 import '../../note/domain/face.dart';
 import 'decoy_pool.dart';
 import 'decoy_validator.dart';
+import 'generation_job.dart';
 import 'kanji_look_alikes.dart';
 import 'reading_mutator.dart';
 import 'repositories.dart';
@@ -167,19 +166,23 @@ class FillDecoyPools {
         );
 
       case Face.kanji:
+        final candidates = kanjiCandidates(entry.kanji);
+        final source = candidates.isEmpty
+            ? DecoySources.fallback
+            : DecoySources.dictionary;
         final homophones = await _homophones(entry);
         if (homophones == null) {
-          return _Attempt(const [], DecoySources.dictionary);
+          return _Attempt(const [], source);
         }
         forbidden.addAll(homophones);
         return _Attempt(
           validator.valid(
             face: face,
             answer: entry.kanji,
-            candidates: kanjiCandidates(entry.kanji),
+            candidates: candidates,
             forbidden: forbidden,
           ),
-          DecoySources.dictionary,
+          source,
         );
 
       case Face.gloss:
@@ -201,13 +204,11 @@ class FillDecoyPools {
           candidates: candidates,
           forbidden: forbidden,
         );
-        final seedKeys = {for (final seed in seeds) seed.toLowerCase().trim()};
-        final usesManual = items.any(
-          (item) => seedKeys.contains(item.toLowerCase().trim()),
-        );
         return _Attempt(
           items,
-          usesManual ? DecoySources.manual : DecoySources.fallback,
+          pool?.source == DecoySources.manual
+              ? DecoySources.manual
+              : DecoySources.fallback,
         );
     }
   }
@@ -283,11 +284,9 @@ class FillDecoyPools {
     await decoys.updateJob(
       id: job.id,
       faces: pending,
-      status: failed && attempts >= 3 ? 'failed' : 'pending',
+      status: failed ? generationRetryStatus(attempts) : 'pending',
       attempts: attempts,
-      nextRetryAt: failed
-          ? now.add(Duration(minutes: pow(2, max(0, attempts - 1)).toInt()))
-          : null,
+      nextRetryAt: failed ? now.add(generationRetryDelay(attempts)) : null,
     );
   }
 

@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../../../core/database/database.dart';
 import '../../deck/domain/gloss_language.dart';
+import '../../decoy/domain/decoy_pool.dart';
 import '../../decoy/domain/decoy_validator.dart';
 import '../domain/card.dart';
 import '../domain/entry.dart';
@@ -137,9 +138,10 @@ class DriftEntryRepository implements EntryRepository {
     final cardRows = await (db.select(
       db.cards,
     )..orderBy([(card) => OrderingTerm.asc(card.id)])).get();
-    final failedRows = await (db.select(
-      db.decoyPools,
-    )..where((pool) => pool.status.equals('failed'))).get();
+    final poolRows = await db.select(db.decoyPools).get();
+    final failedJobs = await (db.select(
+      db.generationJobs,
+    )..where((job) => job.status.equals('failed'))).get();
 
     final cardsByEntry = <int, List<Card>>{};
     for (final row in cardRows) {
@@ -154,11 +156,32 @@ class DriftEntryRepository implements EntryRepository {
             ),
           );
     }
+    final poolByEntryFace = {
+      for (final row in poolRows)
+        (row.entryId, Face.values.byName(row.face)): row,
+    };
     final failedByEntry = <int, Set<Face>>{};
-    for (final row in failedRows) {
-      failedByEntry
-          .putIfAbsent(row.entryId, () => <Face>{})
-          .add(Face.values.byName(row.face));
+    for (final row in poolRows) {
+      if (row.status == DecoyPoolStatus.failed.stored) {
+        failedByEntry
+            .putIfAbsent(row.entryId, () => <Face>{})
+            .add(Face.values.byName(row.face));
+      }
+    }
+    for (final job in failedJobs) {
+      for (final name in job.faces.split(',')) {
+        final face = Face.values.asNameMap()[name];
+        if (face == null) continue;
+        final pool = poolByEntryFace[(job.entryId, face)];
+        // A ready manual or LLM pool is already usable; its stale job is not
+        // a failure the user needs to act on.
+        if (pool != null &&
+            pool.status == DecoyPoolStatus.ready.stored &&
+            pool.source != DecoySources.fallback) {
+          continue;
+        }
+        failedByEntry.putIfAbsent(job.entryId, () => <Face>{}).add(face);
+      }
     }
 
     return [
