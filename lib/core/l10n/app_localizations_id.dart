@@ -172,6 +172,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get gloss => 'Arti';
 
   @override
+  String get suggestWithAi => 'Saran dengan AI';
+
+  @override
+  String get useSuggestion => 'Pakai saran';
+
+  @override
+  String get suggestFailed => 'Saran gagal dimuat. Ketik arti sendiri.';
+
+  @override
   String get meaningDecoys => 'Pengecoh arti (opsional)';
 
   @override

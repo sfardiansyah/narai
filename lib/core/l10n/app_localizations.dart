@@ -401,6 +401,24 @@ abstract class AppLocalizations {
   /// **'Arti'**
   String get gloss;
 
+  /// No description provided for @suggestWithAi.
+  ///
+  /// In id, this message translates to:
+  /// **'Saran dengan AI'**
+  String get suggestWithAi;
+
+  /// No description provided for @useSuggestion.
+  ///
+  /// In id, this message translates to:
+  /// **'Pakai saran'**
+  String get useSuggestion;
+
+  /// No description provided for @suggestFailed.
+  ///
+  /// In id, this message translates to:
+  /// **'Saran gagal dimuat. Ketik arti sendiri.'**
+  String get suggestFailed;
+
   /// No description provided for @meaningDecoys.
   ///
   /// In id, this message translates to:

@@ -1,7 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/providers.dart';
+import '../../llm/domain/enrich.dart';
 import '../application/insert_entry.dart';
+
+final enrichEntryProvider = Provider<EnrichEntry>(
+  (ref) => EnrichEntry(ref.watch(llmClientProvider)),
+);
 
 final insertEntryProvider = Provider<InsertEntry>((ref) {
   final fill = ref.watch(fillDecoyPoolsProvider);

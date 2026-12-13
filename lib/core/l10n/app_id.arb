@@ -75,6 +75,9 @@
   "kanjiDirections": "Pelajari juga arah kanji",
   "partOfSpeech": "Kelas kata",
   "gloss": "Arti",
+  "suggestWithAi": "Saran dengan AI",
+  "useSuggestion": "Pakai saran",
+  "suggestFailed": "Saran gagal dimuat. Ketik arti sendiri.",
   "meaningDecoys": "Pengecoh arti (opsional)",
   "meaningDecoy": "Pengecoh {number}",
   "@meaningDecoy": {

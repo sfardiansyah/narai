@@ -172,6 +172,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gloss => 'Meaning';
 
   @override
+  String get suggestWithAi => 'Suggest with AI';
+
+  @override
+  String get useSuggestion => 'Use suggestion';
+
+  @override
+  String get suggestFailed =>
+      'Could not get a suggestion. Type the meaning yourself.';
+
+  @override
   String get meaningDecoys => 'Meaning decoys (optional)';
 
   @override

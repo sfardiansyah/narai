@@ -3,8 +3,9 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/features/dictionary/domain/dictionary.dart';
 import 'package:seikai/features/deck/domain/deck.dart';
+import 'package:seikai/features/dictionary/domain/dictionary.dart';
+import 'package:seikai/features/llm/domain/llm.dart';
 import 'package:seikai/features/note/domain/entry.dart';
 import 'package:seikai/features/note/presentation/insert_screen.dart';
 import 'package:seikai/core/l10n/app_localizations.dart';
@@ -17,6 +18,9 @@ const _readingField = Key('entry.reading');
 const _glossField = Key('entry.gloss');
 const _kanjiEnabledField = Key('entry.kanjiEnabled');
 const _saveButton = Key('entry.save');
+const _suggestButton = Key('entry.suggest');
+const _acceptSuggestionButton = Key('entry.acceptSuggestion');
+const _suggestionCard = Key('entry.suggestion');
 
 void main() {
   final deck = Deck(
@@ -30,12 +34,14 @@ void main() {
   Widget app({
     ReadingSource source = const FakeReadingSource(),
     FakeEntryRepository? entries,
+    LlmClient? llm,
   }) => ProviderScope(
     overrides: [
       readingSourceProvider.overrideWithValue(source),
       entryRepositoryProvider.overrideWithValue(
         entries ?? FakeEntryRepository(),
       ),
+      if (llm != null) llmClientProvider.overrideWithValue(llm),
     ],
     child: MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -429,6 +435,146 @@ void main() {
     expect(find.text('Kata ini sudah ada di dek.'), findsOneWidget);
     expect(entries.entries, hasLength(1));
   });
+
+  testWidgets('Suggest with AI shows the Gloss, example and furigana', (
+    tester,
+  ) async {
+    final client = FakeLlmClient(_enrichJson);
+    await tester.pumpWidget(app(llm: client));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(_kanjiField), '猫');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(_suggestButton));
+    await tester.tap(find.byKey(_suggestButton));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(_suggestionCard), findsOneWidget);
+    expect(find.text('kucing'), findsOneWidget);
+    expect(find.text('まいにち'), findsOneWidget);
+    expect(find.text('bermain dengan kucing setiap hari'), findsOneWidget);
+    expect(client.last?.task, LlmTask.enrich);
+    expect(textOf(tester, _glossField), isEmpty);
+  });
+
+  testWidgets('accepting a suggestion fills the Gloss and empty decoys', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final client = FakeLlmClient(_enrichJson);
+    await tester.pumpWidget(app(llm: client));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(_kanjiField), '猫');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(decoyField(0)), 'pengecoh manual');
+
+    await tester.ensureVisible(find.byKey(_suggestButton));
+    await tester.tap(find.byKey(_suggestButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_acceptSuggestionButton));
+    await tester.pumpAndSettle();
+
+    expect(textOf(tester, _glossField), 'kucing');
+    expect(textOf(tester, decoyField(0)), 'pengecoh manual');
+    expect(textOf(tester, decoyField(1)), 'anjing');
+    expect(textOf(tester, decoyField(2)), 'burung');
+  });
+
+  testWidgets('a failed suggestion leaves the manual flow intact', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final entries = FakeEntryRepository();
+    final client = FakeLlmClient(_enrichJson)
+      ..error = const LlmFailure(LlmFailureKind.network, 'offline');
+    await tester.pumpWidget(app(entries: entries, llm: client));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(_kanjiField), '猫');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(_glossField), 'kucing manual');
+    await tester.enterText(find.byKey(decoyField(0)), 'pengecoh manual');
+
+    await tester.ensureVisible(find.byKey(_suggestButton));
+    await tester.tap(find.byKey(_suggestButton));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Saran gagal dimuat. Ketik arti sendiri.'),
+      findsOneWidget,
+    );
+    expect(textOf(tester, _glossField), 'kucing manual');
+    expect(textOf(tester, decoyField(0)), 'pengecoh manual');
+    expect(find.byKey(_suggestionCard), findsNothing);
+
+    await tester.tap(find.byKey(_saveButton));
+    await tester.pumpAndSettle();
+    expect(entries.entries.single.gloss, 'kucing manual');
+  });
+
+  testWidgets('a suggestion for a previous word is discarded', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final client = PendingLlmClient();
+    await tester.pumpWidget(app(llm: client));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(_kanjiField), '猫');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(_suggestButton));
+    await tester.tap(find.byKey(_suggestButton));
+    await tester.pump();
+
+    await tester.enterText(find.byKey(_kanjiField), '食べる');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    client.finish(_enrichJson);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(_suggestionCard), findsNothing);
+    expect(textOf(tester, _glossField), isEmpty);
+  });
+}
+
+const _enrichJson =
+    '{"gloss":"kucing",'
+    '"example":[["毎日","まいにち"],["猫","ねこ"],["と遊ぶ。",""]],'
+    '"translation":"bermain dengan kucing setiap hari",'
+    '"decoys":["anjing","burung","ikan","kuda","sapi"]}';
+
+class FakeLlmClient implements LlmClient {
+  FakeLlmClient(this.text);
+
+  final String text;
+  Object? error;
+  LlmRequest? last;
+
+  @override
+  Future<LlmResponse> complete(LlmRequest request) async {
+    last = request;
+    if (error case final failure?) throw failure;
+    return LlmResponse(text: text, model: 'fake');
+  }
+}
+
+class PendingLlmClient implements LlmClient {
+  final _pending = Completer<LlmResponse>();
+
+  void finish(String text) =>
+      _pending.complete(LlmResponse(text: text, model: 'fake'));
+
+  @override
+  Future<LlmResponse> complete(LlmRequest request) => _pending.future;
 }
 
 class FakeReadingSource implements ReadingSource {

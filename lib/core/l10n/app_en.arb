@@ -51,6 +51,9 @@
   "kanjiDirections": "Also study kanji directions",
   "partOfSpeech": "Part of speech",
   "gloss": "Meaning",
+  "suggestWithAi": "Suggest with AI",
+  "useSuggestion": "Use suggestion",
+  "suggestFailed": "Could not get a suggestion. Type the meaning yourself.",
   "meaningDecoys": "Meaning decoys (optional)",
   "meaningDecoy": "Decoy {number}",
   "@meaningDecoy": {
