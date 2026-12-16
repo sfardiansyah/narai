@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 
 import '../../../core/database/database.dart';
+import '../../../core/theme/question_font.dart';
 import '../domain/dictionary.dart';
 import '../domain/dictionary_release.dart';
 import '../domain/dictionary_status.dart';
@@ -41,6 +42,9 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
   final Future<HttpClient> Function() _clientFactory;
   final DateTime Function() _clock;
 
+  /// Where the pack and the question font are stored.
+  Directory get directory => _directory;
+
   final StreamController<DictionaryStatus> _changes =
       StreamController.broadcast();
   DictionaryStatus _status = const DictionaryChecking();
@@ -69,6 +73,7 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
     try {
       final release = await _fetchManifest();
       if (_source != null && _version == release.version) {
+        await _downloadFont(release);
         _set(DictionaryReady(release.version));
         return;
       }
@@ -166,9 +171,28 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
       _source = source;
       _version = release.version;
       await _deleteOldPacks(file);
+      await _downloadFont(release, cancel: cancel, force: true);
       _set(DictionaryReady(release.version));
     } finally {
       _cancel = null;
+    }
+  }
+
+  /// The font is best effort: the dictionary still works with the system font
+  /// when it cannot be fetched.
+  Future<void> _downloadFont(
+    DictionaryRelease release, {
+    CancelToken? cancel,
+    bool force = false,
+  }) async {
+    final font = release.font;
+    if (font == null) return;
+    final target = File('${_directory.path}/$questionFontFileName');
+    if (!force && await target.exists()) return;
+    try {
+      await _downloader.downloadFont(font, cancel: cancel);
+    } catch (_) {
+      // Keep the last good font, or fall back to the system font.
     }
   }
 
@@ -235,7 +259,8 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
     await for (final entry in _directory.list()) {
       if (entry is File &&
           entry.path != current.path &&
-          (entry.path.endsWith('.sqlite') || entry.path.endsWith('.part'))) {
+          (entry.path.endsWith('.sqlite') ||
+              entry.path.endsWith('.sqlite.part'))) {
         await entry.delete();
       }
     }

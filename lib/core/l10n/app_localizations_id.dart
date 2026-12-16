@@ -532,4 +532,38 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get taskSuggest => 'Saran';
+
+  @override
+  String get settings => 'Pengaturan';
+
+  @override
+  String get appearance => 'Tampilan';
+
+  @override
+  String get theme => 'Tema';
+
+  @override
+  String get themeSystem => 'Sistem';
+
+  @override
+  String get themeLight => 'Terang';
+
+  @override
+  String get themeDark => 'Gelap';
+
+  @override
+  String get questionFont => 'Font pertanyaan';
+
+  @override
+  String get questionFontMincho => 'Mincho (gaya JLPT)';
+
+  @override
+  String get questionFontGothic => 'Gothic (font sistem)';
+
+  @override
+  String get questionFontTextbook => 'Gaya buku teks';
+
+  @override
+  String get questionFontHelp =>
+      'Font Mincho diunduh bersama kamus. Font sistem dipakai sampai unduhan selesai.';
 }

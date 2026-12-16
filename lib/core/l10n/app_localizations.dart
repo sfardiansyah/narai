@@ -1048,6 +1048,72 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Saran'**
   String get taskSuggest;
+
+  /// No description provided for @settings.
+  ///
+  /// In id, this message translates to:
+  /// **'Pengaturan'**
+  String get settings;
+
+  /// No description provided for @appearance.
+  ///
+  /// In id, this message translates to:
+  /// **'Tampilan'**
+  String get appearance;
+
+  /// No description provided for @theme.
+  ///
+  /// In id, this message translates to:
+  /// **'Tema'**
+  String get theme;
+
+  /// No description provided for @themeSystem.
+  ///
+  /// In id, this message translates to:
+  /// **'Sistem'**
+  String get themeSystem;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In id, this message translates to:
+  /// **'Terang'**
+  String get themeLight;
+
+  /// No description provided for @themeDark.
+  ///
+  /// In id, this message translates to:
+  /// **'Gelap'**
+  String get themeDark;
+
+  /// No description provided for @questionFont.
+  ///
+  /// In id, this message translates to:
+  /// **'Font pertanyaan'**
+  String get questionFont;
+
+  /// No description provided for @questionFontMincho.
+  ///
+  /// In id, this message translates to:
+  /// **'Mincho (gaya JLPT)'**
+  String get questionFontMincho;
+
+  /// No description provided for @questionFontGothic.
+  ///
+  /// In id, this message translates to:
+  /// **'Gothic (font sistem)'**
+  String get questionFontGothic;
+
+  /// No description provided for @questionFontTextbook.
+  ///
+  /// In id, this message translates to:
+  /// **'Gaya buku teks'**
+  String get questionFontTextbook;
+
+  /// No description provided for @questionFontHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Font Mincho diunduh bersama kamus. Font sistem dipakai sampai unduhan selesai.'**
+  String get questionFontHelp;
 }
 
 class _AppLocalizationsDelegate

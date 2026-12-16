@@ -49,7 +49,9 @@ dart run tool/build_dictionary.dart \
   --jmdict jmdict-eng.json --jlpt JLPT_vocab_ALL.json \
   --out /tmp/dictionary/pack-v1.sqlite \
   --manifest /tmp/dictionary/dictionary-manifest.json \
-  --version local-v1 --url http://127.0.0.1:8000/pack-v1.sqlite
+  --version local-v1 --url http://127.0.0.1:8000/pack-v1.sqlite \
+  --font BIZUDMincho-Regular.ttf \
+  --font-url http://127.0.0.1:8000/BIZUDMincho-Regular.ttf
 (cd /tmp/dictionary && python3 -m http.server 8000)
 adb reverse tcp:8000 tcp:8000
 flutter run --profile \
@@ -92,12 +94,16 @@ dart run tool/build_dictionary.dart \
   --out jmdict-n5-n1.sqlite \
   --manifest dictionary-manifest.json \
   --version 2026-12-09 \
-  --url https://github.com/sfardiansyah/seikai/releases/download/dictionary-2026-12-09/jmdict-n5-n1.sqlite
+  --url https://github.com/sfardiansyah/seikai/releases/download/dictionary-2026-12-09/jmdict-n5-n1.sqlite \
+  --font BIZUDMincho-Regular.ttf \
+  --font-url https://github.com/sfardiansyah/seikai/releases/download/dictionary-2026-12-09/BIZUDMincho-Regular.ttf
 ```
 
 `--levels` narrows the pack for a fixture or a smaller build; without it the
 script keeps N5–N1. The manifest holds the version, download URL, byte size and
-SHA-256 the app checks before installing. Publish the manifest and pack as
+SHA-256 the app checks before installing. An optional `font` entry carries the
+same fields for the BIZ UDMincho question font; without it, or until its
+download finishes, review falls back to the system font. Publish the manifest and pack as
 GitHub Release assets; the app reads
 `releases/latest/download/dictionary-manifest.json` by default, and
 `--dart-define=DICTIONARY_MANIFEST_URL=...` points a build at a CDN or staging

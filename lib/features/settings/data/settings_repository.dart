@@ -44,6 +44,12 @@ class DriftSettingsRepository implements SettingsRepository {
           (values[SettingsKeys.reminderEnabled] == null &&
               defaults.reminderEnabled),
       reminderTime: values[SettingsKeys.reminderTime] ?? defaults.reminderTime,
+      theme:
+          ThemeSetting.values.asNameMap()[values[SettingsKeys.theme]] ??
+          defaults.theme,
+      questionFont:
+          QuestionFont.values.asNameMap()[values[SettingsKeys.questionFont]] ??
+          defaults.questionFont,
     );
   }
 
@@ -58,6 +64,8 @@ class DriftSettingsRepository implements SettingsRepository {
       await _put(SettingsKeys.unlockStability, '${settings.unlockStability}');
       await _put(SettingsKeys.reminderEnabled, '${settings.reminderEnabled}');
       await _put(SettingsKeys.reminderTime, settings.reminderTime);
+      await _put(SettingsKeys.theme, settings.theme.name);
+      await _put(SettingsKeys.questionFont, settings.questionFont.name);
     });
   }
 

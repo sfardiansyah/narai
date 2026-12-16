@@ -320,6 +320,7 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
               key: _kanjiField,
               controller: _kanji,
               autofocus: true,
+              style: const TextStyle(locale: Locale('ja')),
               onChanged: _onKanjiChanged,
               decoration: InputDecoration(
                 labelText: l10n.japaneseSpelling,
@@ -342,6 +343,7 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
             TextField(
               key: _readingField,
               controller: _reading,
+              style: const TextStyle(locale: Locale('ja')),
               onChanged: (_) {
                 _readingEdited = true;
                 _suggestRequest++;
@@ -524,8 +526,16 @@ class _FuriganaText extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (segment.reading.isNotEmpty)
-                Text(segment.reading, style: theme.textTheme.labelSmall),
-              Text(segment.text, style: theme.textTheme.titleMedium),
+                Text(
+                  segment.reading,
+                  locale: const Locale('ja'),
+                  style: theme.textTheme.labelSmall,
+                ),
+              Text(
+                segment.text,
+                locale: const Locale('ja'),
+                style: theme.textTheme.titleMedium,
+              ),
             ],
           ),
       ],
@@ -551,11 +561,11 @@ class _Suggestion extends StatelessWidget {
 
     return Card(
       child: ListTile(
-        title: Text(word.headword),
+        title: Text(word.headword, locale: const Locale('ja')),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(details),
+            Text(details, locale: const Locale('ja')),
             if (word.definition.isNotEmpty)
               Text(word.definition, style: theme.textTheme.bodySmall),
           ],

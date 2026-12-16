@@ -260,5 +260,16 @@
   "taskDecoys": "Decoy generation",
   "taskVerify": "Verification",
   "taskEnrich": "Enrichment",
-  "taskSuggest": "Suggestions"
+  "taskSuggest": "Suggestions",
+  "settings": "Settings",
+  "appearance": "Appearance",
+  "theme": "Theme",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "questionFont": "Question font",
+  "questionFontMincho": "Mincho (JLPT style)",
+  "questionFontGothic": "Gothic (system font)",
+  "questionFontTextbook": "Textbook style",
+  "questionFontHelp": "Mincho is downloaded with the dictionary. The system font is used until the download completes."
 }

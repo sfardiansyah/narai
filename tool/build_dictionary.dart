@@ -15,7 +15,9 @@ import 'dictionary_builder.dart';
 ///   --out jmdict-n5-n1.sqlite \
 ///   --manifest dictionary-manifest.json \
 ///   --version 2026-12-09 \
-///   --url https://github.com/sfardiansyah/seikai/releases/download/.../jmdict-n5-n1.sqlite
+///   --url https://github.com/sfardiansyah/seikai/releases/download/.../jmdict-n5-n1.sqlite \
+///   --font BIZUDMincho-Regular.ttf \
+///   --font-url https://github.com/sfardiansyah/seikai/releases/download/.../BIZUDMincho-Regular.ttf
 /// ```
 ///
 /// Sources:
@@ -27,6 +29,8 @@ Future<void> main(List<String> arguments) async {
   String? version;
   String? manifest;
   String? url;
+  String? font;
+  String? fontUrl;
   var output = 'jmdict-n5-n1.sqlite';
   Set<int>? levels;
 
@@ -49,6 +53,10 @@ Future<void> main(List<String> arguments) async {
         manifest = arguments[++i];
       case '--url':
         url = arguments[++i];
+      case '--font':
+        font = arguments[++i];
+      case '--font-url':
+        fontUrl = arguments[++i];
       default:
         stderr.writeln('Unknown argument: ${arguments[i]}');
         exit(64);
@@ -59,7 +67,8 @@ Future<void> main(List<String> arguments) async {
     stderr.writeln(
       'Usage: dart run tool/build_dictionary.dart '
       '--jmdict <jmdict.json> --jlpt <jlpt.json> [--out <path>] '
-      '[--levels 5,4,3,2,1] [--manifest <path> --version <v> --url <url>]',
+      '[--levels 5,4,3,2,1] [--manifest <path> --version <v> --url <url> '
+      '[--font <ttf> --font-url <url>]]',
     );
     exit(64);
   }
@@ -69,6 +78,10 @@ Future<void> main(List<String> arguments) async {
   }
   if (manifest != null && (version == null || url == null)) {
     stderr.writeln('--manifest also needs --version and --url.');
+    exit(64);
+  }
+  if ((font == null) != (fontUrl == null)) {
+    stderr.writeln('--font and --font-url must be given together.');
     exit(64);
   }
 
@@ -84,11 +97,18 @@ Future<void> main(List<String> arguments) async {
   if (manifest != null) {
     final pack = File(output);
     final digest = await sha256.bind(pack.openRead()).first;
-    final data = {
+    final data = <String, Object?>{
       'version': version,
       'url': url,
       'sha256': digest.toString(),
       'size': await pack.length(),
+      if (font != null && fontUrl != null)
+        'font': {
+          'url': fontUrl,
+          'sha256': (await sha256.bind(File(font).openRead()).first)
+              .toString(),
+          'size': await File(font).length(),
+        },
     };
     await File(manifest)
         .writeAsString(const JsonEncoder.withIndent('  ').convert(data));

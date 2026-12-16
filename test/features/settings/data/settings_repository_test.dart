@@ -26,6 +26,8 @@ void main() {
     expect(stored.unlockStability, 1);
     expect(stored.reminderEnabled, isFalse);
     expect(stored.reminderTime, '08:00');
+    expect(stored.theme, ThemeSetting.system);
+    expect(stored.questionFont, QuestionFont.mincho);
   });
 
   test('saved settings survive a new repository', () async {
@@ -39,6 +41,8 @@ void main() {
         unlockStability: 2.5,
         reminderEnabled: true,
         reminderTime: '19:30',
+        theme: ThemeSetting.dark,
+        questionFont: QuestionFont.textbook,
       ),
     );
 
@@ -51,6 +55,8 @@ void main() {
     expect(stored.unlockStability, 2.5);
     expect(stored.reminderEnabled, isTrue);
     expect(stored.reminderTime, '19:30');
+    expect(stored.theme, ThemeSetting.dark);
+    expect(stored.questionFont, QuestionFont.textbook);
   });
 
   test('an unreadable number falls back to its default', () async {
@@ -61,5 +67,25 @@ void main() {
         );
 
     expect((await settings.load()).roundSize, 7);
+  });
+
+  test('an unreadable appearance setting falls back to its default', () async {
+    await db
+        .into(db.settings)
+        .insert(
+          SettingsCompanion.insert(key: SettingsKeys.theme, value: 'sepia'),
+        );
+    await db
+        .into(db.settings)
+        .insert(
+          SettingsCompanion.insert(
+            key: SettingsKeys.questionFont,
+            value: 'comic',
+          ),
+        );
+
+    final stored = await settings.load();
+    expect(stored.theme, ThemeSetting.system);
+    expect(stored.questionFont, QuestionFont.mincho);
   });
 }

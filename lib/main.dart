@@ -11,6 +11,8 @@ import 'core/diagnostics/crash_reporting.dart';
 import 'core/di/providers.dart';
 import 'core/l10n/app_localizations.dart';
 import 'core/router/app.dart';
+import 'core/theme/question_font.dart';
+import 'core/theme/theme.dart';
 import 'core/widgets/load_error.dart';
 import 'features/deck/data/deck_repository.dart';
 import 'features/decoy/domain/fill_decoy_pools.dart';
@@ -136,11 +138,35 @@ class StartupApp extends StatefulWidget {
 
 class _StartupAppState extends State<StartupApp> {
   late Future<AppServices> _services;
+  final _questionFont = QuestionFontController();
+  StreamSubscription<DictionaryStatus>? _dictionaryChanges;
+  bool _fontStarted = false;
 
   @override
   void initState() {
     super.initState();
     _services = widget.open();
+  }
+
+  @override
+  void dispose() {
+    final changes = _dictionaryChanges;
+    if (changes != null) unawaited(changes.cancel());
+    _questionFont.dispose();
+    super.dispose();
+  }
+
+  void _startQuestionFont(AppServices services) {
+    if (_fontStarted) return;
+    final dictionary = services.dictionary;
+    if (dictionary == null) return;
+    _fontStarted = true;
+    unawaited(_questionFont.loadFromDirectory(dictionary.directory));
+    _dictionaryChanges = dictionary.changes.listen((status) {
+      if (status is DictionaryReady) {
+        unawaited(_questionFont.loadFromDirectory(dictionary.directory));
+      }
+    });
   }
 
   void _retry() {
@@ -156,6 +182,7 @@ class _StartupAppState extends State<StartupApp> {
       builder: (context, snapshot) {
         if (snapshot.hasData) {
           final services = snapshot.requireData;
+          _startQuestionFont(services);
           final decoys = DriftDecoyRepository(services.db);
           final llmRepository = DriftLlmRepository(services.db);
           final llmKeys = SecureLlmKeyStore();
@@ -169,6 +196,7 @@ class _StartupAppState extends State<StartupApp> {
           );
           return ProviderScope(
             overrides: [
+              questionFontControllerProvider.overrideWithValue(_questionFont),
               deckRepositoryProvider.overrideWithValue(
                 DriftDeckRepository(services.db),
               ),
@@ -217,6 +245,9 @@ class _StartupFrame extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: const [Locale('id'), Locale('en')],
+    theme: seikaiLightTheme(),
+    darkTheme: seikaiDarkTheme(),
+    themeMode: ThemeMode.system,
     home: Scaffold(body: child),
   );
 }

@@ -283,12 +283,17 @@ class _EmbeddingSpikeScreenState extends State<EmbeddingSpikeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(entry.key, style: theme.textTheme.titleMedium),
+                Text(
+                  entry.key,
+                  locale: const Locale('ja'),
+                  style: theme.textTheme.titleMedium,
+                ),
                 const SizedBox(height: 4),
                 for (var i = 0; i < entry.value.length; i++)
                   Text(
                     '${i + 1}. ${entry.value[i].word}  '
                     '${entry.value[i].score.toStringAsFixed(3)}',
+                    locale: const Locale('ja'),
                     style: theme.textTheme.bodyMedium,
                   ),
               ],

@@ -7,6 +7,7 @@ import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../note/domain/card.dart';
 import '../../settings/domain/settings.dart';
+import '../../settings/presentation/providers.dart';
 import '../domain/deck.dart';
 import 'labels.dart';
 
@@ -39,6 +40,8 @@ class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
   int _boundaryHour = 4;
   bool _reminderEnabled = false;
   TimeOfDay _reminderTimeOfDay = const TimeOfDay(hour: 8, minute: 0);
+  ThemeSetting _theme = ThemeSetting.system;
+  QuestionFont _questionFont = QuestionFont.mincho;
   bool _loaded = false;
   bool _saving = false;
 
@@ -61,6 +64,8 @@ class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
       _boundaryHour = settings.dayBoundaryHour;
       _reminderEnabled = settings.reminderEnabled;
       _reminderTimeOfDay = _parseTime(settings.reminderTime);
+      _theme = settings.theme;
+      _questionFont = settings.questionFont;
       _loaded = true;
     });
   }
@@ -109,8 +114,11 @@ class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
         unlockStability: unlock,
         reminderEnabled: _reminderEnabled,
         reminderTime: _formatTime(_reminderTimeOfDay),
+        theme: _theme,
+        questionFont: _questionFont,
       );
       await ref.read(settingsRepositoryProvider).save(settings);
+      ref.invalidate(appSettingsProvider);
       final reminders = ref.read(reminderServiceProvider);
       if (reminders != null) {
         unawaited(

@@ -28,7 +28,7 @@ class DeckScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(current.name),
+        title: Text(current.name, locale: const Locale('ja')),
         actions: [
           IconButton(
             tooltip: l10n.attributionTitle,
@@ -213,7 +213,11 @@ class _EntryTile extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text(entry.kanji, style: theme.textTheme.titleLarge),
+                    child: Text(
+                      entry.kanji,
+                      locale: const Locale('ja'),
+                      style: theme.textTheme.titleLarge,
+                    ),
                   ),
                   Text(
                     l10n.cardsCount(cards.length),
@@ -241,7 +245,11 @@ class _EntryTile extends StatelessWidget {
                 ],
               ),
               if (entry.hasReading)
-                Text(entry.reading, style: theme.textTheme.bodyMedium),
+                Text(
+                  entry.reading,
+                  locale: const Locale('ja'),
+                  style: theme.textTheme.bodyMedium,
+                ),
               Text(entry.gloss),
               if (directions.isNotEmpty) ...[
                 const SizedBox(height: 8),

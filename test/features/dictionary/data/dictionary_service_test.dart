@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:seikai/core/database/database.dart';
+import 'package:seikai/core/theme/question_font.dart';
 import 'package:seikai/features/dictionary/data/dictionary_service.dart';
 import 'package:seikai/features/dictionary/domain/dictionary_release.dart';
 import 'package:seikai/features/dictionary/domain/dictionary_status.dart';
@@ -163,6 +164,23 @@ void main() {
       expect(server.packRequests, 3);
     },
   );
+
+  test('the question font downloads with the pack and verifies', () async {
+    final dictionary = service();
+    addTearDown(dictionary.close);
+    final font = List<int>.generate(4096, (index) => (index * 7) % 251);
+    server.fontBytes = font;
+
+    await dictionary.start();
+    await dictionary.refresh();
+
+    expect(dictionary.status, isA<DictionaryReady>());
+    expect(server.fontRequests, 1);
+    final file = File('${directory.path}/$questionFontFileName');
+    expect(await file.exists(), isTrue);
+    expect(await file.readAsBytes(), font);
+    expect(dictionary.directory.path, directory.path);
+  });
 
   test('an installed pack still works when the manifest is offline', () async {
     final first = await installedService();

@@ -26,6 +26,12 @@ class DeckListScreen extends ConsumerWidget {
         title: Text(l10n.decksTitle),
         actions: [
           IconButton(
+            key: const Key('deck.settings'),
+            tooltip: l10n.settings,
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.of(context).pushNamed(Routes.settings),
+          ),
+          IconButton(
             key: const Key('deck.about'),
             tooltip: l10n.attributionTitle,
             icon: const Icon(Icons.info_outline),
@@ -141,7 +147,7 @@ class _DeckTile extends StatelessWidget {
     final deck = summary.deck;
     return Card(
       child: ListTile(
-        title: Text(deck.name),
+        title: Text(deck.name, locale: const Locale('ja')),
         subtitle: Text(
           '${glossLanguageLabel(deck.language, l10n)}\n'
           '${l10n.deckDetails(summary.entryCount, summary.dueCount)}',

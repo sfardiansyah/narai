@@ -553,7 +553,10 @@ class _ValidationTile extends StatelessWidget {
     final pass = result.readingPass && result.meaningPass;
     return Card(
       child: ExpansionTile(
-        title: Text('${result.testCase.kanji} — ${pass ? 'PASS' : 'FAIL'}'),
+        title: Text(
+          '${result.testCase.kanji} — ${pass ? 'PASS' : 'FAIL'}',
+          locale: const Locale('ja'),
+        ),
         subtitle: Text(
           '${result.elapsedMs} ms · reading ${result.readingOk ?? '?'} '
           '(expected ${result.testCase.readingOk}) · '
@@ -569,7 +572,12 @@ class _ValidationTile extends StatelessWidget {
               children: [
                 if (result.note != null) Text('Note: ${result.note}'),
                 const SizedBox(height: 8),
-                SelectableText(result.raw, style: theme.textTheme.bodySmall),
+                SelectableText(
+                  result.raw,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    locale: const Locale('ja'),
+                  ),
+                ),
               ],
             ),
           ),
@@ -592,12 +600,18 @@ class _DecoyTile extends StatelessWidget {
         title: Text(
           '${result.testCase.kanji} — '
           '${result.shapeOk ? 'SHAPE PASS' : 'SHAPE FAIL'}',
+          locale: const Locale('ja'),
         ),
         subtitle: Text('${result.elapsedMs} ms'),
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: SelectableText(result.raw, style: theme.textTheme.bodySmall),
+            child: SelectableText(
+              result.raw,
+              style: theme.textTheme.bodySmall?.copyWith(
+                locale: const Locale('ja'),
+              ),
+            ),
           ),
         ],
       ),
@@ -615,7 +629,10 @@ class _EmbeddingTile extends StatelessWidget {
     final theme = Theme.of(context);
     return Card(
       child: ExpansionTile(
-        title: Text('${result.testCase.kanji} — ${result.testCase.gloss}'),
+        title: Text(
+          '${result.testCase.kanji} — ${result.testCase.gloss}',
+          locale: const Locale('ja'),
+        ),
         subtitle: Text('${result.elapsedMs} ms'),
         children: [
           Padding(

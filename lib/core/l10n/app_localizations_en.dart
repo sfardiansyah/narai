@@ -533,4 +533,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get taskSuggest => 'Suggestions';
+
+  @override
+  String get settings => 'Settings';
+
+  @override
+  String get appearance => 'Appearance';
+
+  @override
+  String get theme => 'Theme';
+
+  @override
+  String get themeSystem => 'System';
+
+  @override
+  String get themeLight => 'Light';
+
+  @override
+  String get themeDark => 'Dark';
+
+  @override
+  String get questionFont => 'Question font';
+
+  @override
+  String get questionFontMincho => 'Mincho (JLPT style)';
+
+  @override
+  String get questionFontGothic => 'Gothic (system font)';
+
+  @override
+  String get questionFontTextbook => 'Textbook style';
+
+  @override
+  String get questionFontHelp =>
+      'Mincho is downloaded with the dictionary. The system font is used until the download completes.';
 }

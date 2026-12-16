@@ -1,3 +1,34 @@
+/// The optional question font shipped alongside a Dictionary Pack release.
+class QuestionFontRelease {
+  const QuestionFontRelease({
+    required this.url,
+    required this.sha256,
+    required this.size,
+  });
+
+  final Uri url;
+  final String sha256;
+  final int size;
+
+  factory QuestionFontRelease.fromJson(Object? json) {
+    if (json is! Map<String, dynamic>) {
+      throw const FormatException('manifest font must be an object');
+    }
+    final parsed = _parseFile(
+      json,
+      name: 'font',
+      missingUrl: 'manifest font url is missing',
+      missingSha: 'manifest font sha256 is invalid',
+      missingSize: 'manifest font size is invalid',
+    );
+    return QuestionFontRelease(
+      url: parsed.url,
+      sha256: parsed.sha,
+      size: parsed.size,
+    );
+  }
+}
+
 /// The small manifest that names the current Dictionary Pack release.
 class DictionaryRelease {
   const DictionaryRelease({
@@ -5,6 +36,7 @@ class DictionaryRelease {
     required this.url,
     required this.sha256,
     required this.size,
+    this.font,
   });
 
   /// Version of the pack; a change is the only reason to download again.
@@ -19,36 +51,59 @@ class DictionaryRelease {
   /// Exact pack size in bytes.
   final int size;
 
+  /// Optional BIZ UDMincho font downloaded alongside the pack.
+  final QuestionFontRelease? font;
+
   factory DictionaryRelease.fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {
       throw const FormatException('manifest must be an object');
     }
     final version = json['version'];
-    final url = json['url'];
-    final sha256 = json['sha256'];
-    final size = json['size'];
     if (version is! String || version.trim().isEmpty) {
       throw const FormatException('manifest version is missing');
     }
-    if (url is! String) throw const FormatException('manifest url is missing');
-    final parsedUrl = Uri.tryParse(url);
-    if (parsedUrl == null ||
-        !parsedUrl.isScheme('http') && !parsedUrl.isScheme('https')) {
-      throw const FormatException('manifest url must be http(s)');
-    }
-    if (sha256 is! String || !RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(sha256)) {
-      throw const FormatException('manifest sha256 is invalid');
-    }
-    if (size is! int || size <= 0) {
-      throw const FormatException('manifest size is invalid');
-    }
+    final parsed = _parseFile(
+      json,
+      name: 'pack',
+      missingUrl: 'manifest url is missing',
+      missingSha: 'manifest sha256 is invalid',
+      missingSize: 'manifest size is invalid',
+    );
+    final fontJson =
+        json['font'] ?? json['question_font'] ?? json['questionFont'];
     return DictionaryRelease(
       version: version.trim(),
-      url: parsedUrl,
-      sha256: sha256.toLowerCase(),
-      size: size,
+      url: parsed.url,
+      sha256: parsed.sha,
+      size: parsed.size,
+      font: fontJson == null ? null : QuestionFontRelease.fromJson(fontJson),
     );
   }
+}
+
+({Uri url, String sha, int size}) _parseFile(
+  Map<String, dynamic> json, {
+  required String name,
+  required String missingUrl,
+  required String missingSha,
+  required String missingSize,
+}) {
+  final url = json['url'];
+  final sha256 = json['sha256'];
+  final size = json['size'];
+  if (url is! String) throw FormatException(missingUrl);
+  final parsedUrl = Uri.tryParse(url);
+  if (parsedUrl == null ||
+      !parsedUrl.isScheme('http') && !parsedUrl.isScheme('https')) {
+    throw FormatException('$name url must be http(s)');
+  }
+  if (sha256 is! String || !RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(sha256)) {
+    throw FormatException(missingSha);
+  }
+  if (size is! int || size <= 0) {
+    throw FormatException(missingSize);
+  }
+  return (url: parsedUrl, sha: sha256.toLowerCase(), size: size);
 }
 
 /// Where the release manifest lives. Override with

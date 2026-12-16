@@ -17,12 +17,14 @@ class DictionaryTestServer {
 
   final HttpServer _server;
   List<int> packBytes;
+  List<int>? fontBytes;
 
   String version = 'v1';
   bool supportRange = true;
   bool corruptNextPack = false;
   int manifestRequests = 0;
   int packRequests = 0;
+  int fontRequests = 0;
   final List<String?> ranges = [];
   Duration chunkDelay = Duration.zero;
   int chunkSize = 64 * 1024;
@@ -31,6 +33,9 @@ class DictionaryTestServer {
       Uri.parse('http://127.0.0.1:${_server.port}/dictionary-manifest.json');
 
   Uri get packUrl => Uri.parse('http://127.0.0.1:${_server.port}/pack.sqlite');
+
+  Uri get fontUrl =>
+      Uri.parse('http://127.0.0.1:${_server.port}/biz-udmincho.ttf');
 
   Future<void> close() async {
     if (_closed) return;
@@ -45,38 +50,51 @@ class DictionaryTestServer {
     if (request.uri.path == '/dictionary-manifest.json') {
       manifestRequests++;
       response.headers.contentType = ContentType.json;
+      final font = fontBytes;
       response.write(
         jsonEncode({
           'version': version,
           'url': packUrl.toString(),
           'sha256': sha256.convert(packBytes).toString(),
           'size': packBytes.length,
+          if (font != null)
+            'font': {
+              'url': fontUrl.toString(),
+              'sha256': sha256.convert(font).toString(),
+              'size': font.length,
+            },
         }),
       );
       await response.close();
       return;
     }
-    if (request.uri.path != '/pack.sqlite') {
+    final isFont = request.uri.path == '/biz-udmincho.ttf';
+    if (request.uri.path != '/pack.sqlite' && !isFont) {
       response.statusCode = HttpStatus.notFound;
       await response.close();
       return;
     }
 
-    packRequests++;
+    if (isFont) {
+      fontRequests++;
+    } else {
+      packRequests++;
+    }
+    var bodyBytes = isFont ? (fontBytes ?? const <int>[]) : packBytes;
     final range = request.headers.value(HttpHeaders.rangeHeader);
-    ranges.add(range);
+    if (!isFont) ranges.add(range);
     var start = 0;
     if (supportRange && range != null) {
       start = int.parse(RegExp(r'bytes=(\d+)-').firstMatch(range)!.group(1)!);
-      if (start >= packBytes.length) {
+      if (start >= bodyBytes.length) {
         response.statusCode = HttpStatus.requestedRangeNotSatisfiable;
         await response.close();
         return;
       }
     }
 
-    var bytes = packBytes;
-    if (corruptNextPack) {
+    var bytes = bodyBytes;
+    if (!isFont && corruptNextPack) {
       corruptNextPack = false;
       bytes = [...packBytes];
       bytes[0] = bytes[0] ^ 0xff;

@@ -237,6 +237,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
             TextField(
               key: _kanjiField,
               controller: _kanji,
+              style: const TextStyle(locale: Locale('ja')),
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: l10n.japaneseSpelling,
@@ -247,6 +248,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
             TextField(
               key: _readingField,
               controller: _reading,
+              style: const TextStyle(locale: Locale('ja')),
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: l10n.reading,
@@ -300,6 +302,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
             TextField(
               key: _exampleJaField,
               controller: _exampleJa,
+              style: const TextStyle(locale: Locale('ja')),
               maxLines: 2,
               decoration: InputDecoration(
                 labelText: l10n.exampleSentence,
@@ -359,6 +362,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
                         child: TextField(
                           key: poolDecoyField(face, index),
                           controller: _poolControllers[face]![index],
+                          style: const TextStyle(locale: Locale('ja')),
                           decoration: InputDecoration(
                             labelText: l10n.meaningDecoy(index + 1),
                             border: const OutlineInputBorder(),

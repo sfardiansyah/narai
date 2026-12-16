@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
+import '../../../core/theme/question_font.dart';
 import '../domain/dictionary_release.dart';
 
 /// Cancels an in-flight download while keeping the partial file for resume.
@@ -68,21 +69,49 @@ class DictionaryDownloader {
     DictionaryRelease release, {
     DownloadProgress? onProgress,
     CancelToken? cancel,
+  }) => _downloadFile(
+    url: release.url,
+    expectedSha: release.sha256,
+    size: release.size,
+    fileName: dictionaryFileName(release.version),
+    onProgress: onProgress,
+    cancel: cancel,
+  );
+
+  Future<File> downloadFont(
+    QuestionFontRelease font, {
+    DownloadProgress? onProgress,
+    CancelToken? cancel,
+  }) => _downloadFile(
+    url: font.url,
+    expectedSha: font.sha256,
+    size: font.size,
+    fileName: questionFontFileName,
+    onProgress: onProgress,
+    cancel: cancel,
+  );
+
+  Future<File> _downloadFile({
+    required Uri url,
+    required String expectedSha,
+    required int size,
+    required String fileName,
+    DownloadProgress? onProgress,
+    CancelToken? cancel,
   }) async {
     await directory.create(recursive: true);
-    final name = dictionaryFileName(release.version);
-    final part = File('${directory.path}/$name.part');
-    final target = File('${directory.path}/$name');
+    final part = File('${directory.path}/$fileName.part');
+    final target = File('${directory.path}/$fileName');
 
     var existing = await part.exists() ? await part.length() : 0;
-    if (existing > release.size) {
+    if (existing > size) {
       await part.delete();
       existing = 0;
     }
 
     final client = await _clientFactory();
     try {
-      final request = await client.getUrl(release.url);
+      final request = await client.getUrl(url);
       cancel?.onCancel(request.abort);
       request.headers.set(HttpHeaders.userAgentHeader, 'seikai');
       if (existing > 0) {
@@ -91,14 +120,14 @@ class DictionaryDownloader {
       final response = await request.close();
 
       if (response.statusCode == HttpStatus.requestedRangeNotSatisfiable &&
-          existing == release.size) {
+          existing == size) {
         await response.drain<void>();
       } else if (response.statusCode == HttpStatus.ok) {
         // The server ignored the Range request; restart from zero.
         existing = 0;
-        await _receive(response, part, release, existing, onProgress, cancel);
+        await _receive(response, part, size, existing, onProgress, cancel);
       } else if (response.statusCode == HttpStatus.partialContent) {
-        await _receive(response, part, release, existing, onProgress, cancel);
+        await _receive(response, part, size, existing, onProgress, cancel);
       } else {
         await response.drain<void>();
         throw DictionaryDownloadException(
@@ -112,11 +141,11 @@ class DictionaryDownloader {
       client.close(force: true);
     }
 
-    if (await part.length() != release.size) {
+    if (await part.length() != size) {
       throw DictionaryDownloadException('pack is incomplete');
     }
     final digest = await sha256.bind(part.openRead()).first;
-    if (digest.toString() != release.sha256) {
+    if (digest.toString() != expectedSha) {
       // A corrupt part is useless; the next attempt starts cleanly.
       await part.delete();
       throw const CorruptDictionaryPack();
@@ -129,7 +158,7 @@ class DictionaryDownloader {
   Future<void> _receive(
     HttpClientResponse response,
     File part,
-    DictionaryRelease release,
+    int total,
     int existing,
     DownloadProgress? onProgress,
     CancelToken? cancel,
@@ -138,13 +167,13 @@ class DictionaryDownloader {
       mode: existing == 0 ? FileMode.write : FileMode.append,
     );
     var received = existing;
-    onProgress?.call(received, release.size);
+    onProgress?.call(received, total);
     try {
       await for (final chunk in response) {
         cancel?.throwIfCancelled();
         sink.add(chunk);
         received += chunk.length;
-        onProgress?.call(received, release.size);
+        onProgress?.call(received, total);
       }
     } finally {
       await sink.flush();

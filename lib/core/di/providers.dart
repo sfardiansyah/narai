@@ -15,6 +15,7 @@ import '../../features/review/domain/repositories.dart';
 import '../../features/review/domain/scheduler.dart';
 import '../../features/settings/domain/reminder.dart';
 import '../../features/settings/domain/settings.dart';
+import '../theme/question_font.dart';
 
 final deckRepositoryProvider = Provider<DeckRepository>(
   (ref) =>
@@ -25,6 +26,14 @@ final settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) =>
       throw UnimplementedError('settingsRepositoryProvider must be overridden'),
 );
+
+/// The downloaded Mincho font registry. Startup overrides it with the loaded
+/// instance; previews and tests get an unavailable controller.
+final questionFontControllerProvider = Provider<QuestionFontController>((ref) {
+  final controller = QuestionFontController();
+  ref.onDispose(controller.dispose);
+  return controller;
+});
 
 final entryRepositoryProvider = Provider<EntryRepository>(
   (ref) =>

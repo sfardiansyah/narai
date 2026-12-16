@@ -298,5 +298,16 @@
   "taskDecoys": "Pembuatan pengecoh",
   "taskVerify": "Verifikasi",
   "taskEnrich": "Pengayaan",
-  "taskSuggest": "Saran"
+  "taskSuggest": "Saran",
+  "settings": "Pengaturan",
+  "appearance": "Tampilan",
+  "theme": "Tema",
+  "themeSystem": "Sistem",
+  "themeLight": "Terang",
+  "themeDark": "Gelap",
+  "questionFont": "Font pertanyaan",
+  "questionFontMincho": "Mincho (gaya JLPT)",
+  "questionFontGothic": "Gothic (font sistem)",
+  "questionFontTextbook": "Gaya buku teks",
+  "questionFontHelp": "Font Mincho diunduh bersama kamus. Font sistem dipakai sampai unduhan selesai."
 }

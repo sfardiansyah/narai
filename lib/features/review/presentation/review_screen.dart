@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/theme/theme.dart';
 import '../../../core/widgets/load_error.dart';
 import '../../settings/domain/settings.dart';
 import '../domain/build_session.dart';
@@ -231,19 +232,26 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final session = _session;
+    final fontController = ref.watch(questionFontControllerProvider);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.review)),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: _body(session),
-        ),
-      ),
+    return ListenableBuilder(
+      listenable: fontController,
+      builder: (context, _) {
+        final questionFamily = fontController.familyFor(_settings.questionFont);
+        return Scaffold(
+          appBar: AppBar(title: Text(l10n.review)),
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: _body(session, questionFamily),
+            ),
+          ),
+        );
+      },
     );
   }
 
-  Widget _body(ReviewSession? session) {
+  Widget _body(ReviewSession? session, String? questionFamily) {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) return LoadError(onRetry: _start);
     if (session == null) return LoadError(onRetry: _start);
@@ -253,6 +261,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
         sessionCard: session.current!,
         review: session.lastReview,
         submitting: false,
+        questionFamily: questionFamily,
         onSelect: (option) => _select(session.current!, option),
         onReport: (option) => _report(session.current!, option),
         onNext: _next,
@@ -274,6 +283,7 @@ class _CardView extends StatelessWidget {
     required this.sessionCard,
     required this.review,
     required this.submitting,
+    required this.questionFamily,
     required this.onSelect,
     required this.onReport,
     required this.onNext,
@@ -283,6 +293,7 @@ class _CardView extends StatelessWidget {
   final SessionCard sessionCard;
   final Review? review;
   final bool submitting;
+  final String? questionFamily;
   final ValueChanged<String> onSelect;
   final ValueChanged<String> onReport;
   final VoidCallback onNext;
@@ -294,74 +305,107 @@ class _CardView extends StatelessWidget {
     final theme = Theme.of(context);
     final answered = review != null;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Spacer(),
-        Text(
-          sessionCard.prompt,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.displayLarge,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          l10n.answerPrompt,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodyLarge,
-        ),
-        const Spacer(),
-        for (final option in sessionCard.options) ...[
-          Row(
-            children: [
-              Expanded(
-                child: _OptionButton(
-                  label: option,
-                  isAnswer: option == sessionCard.answer,
-                  isChosen: option == review?.chosen,
-                  answered: answered,
-                  enabled: !answered && !submitting,
-                  onPressed: () => onSelect(option),
-                ),
-              ),
-              if (answered && option != sessionCard.answer)
-                IconButton(
-                  tooltip: l10n.reportDecoy,
-                  icon: const Icon(Icons.flag_outlined),
-                  onPressed: submitting ? null : () => onReport(option),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-        ],
-        if (answered) ...[
-          const SizedBox(height: 4),
-          Text(
-            review!.correct ? l10n.correct : l10n.incorrect(sessionCard.answer),
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: review!.correct
-                  ? Colors.green.shade700
-                  : theme.colorScheme.error,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              if (onUndo != null)
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: onUndo,
-                    child: Text(l10n.undo),
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: IntrinsicHeight(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Spacer(),
+                Text(
+                  sessionCard.prompt,
+                  textAlign: TextAlign.center,
+                  locale: const Locale('ja'),
+                  style: theme.textTheme.displayLarge?.copyWith(
+                    fontFamily: questionFamily,
+                    locale: const Locale('ja'),
                   ),
                 ),
-              if (onUndo != null) const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton(onPressed: onNext, child: Text(l10n.next)),
-              ),
-            ],
+                const SizedBox(height: 8),
+                Text(
+                  l10n.answerPrompt,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyLarge,
+                ),
+                const Spacer(),
+                for (final option in sessionCard.options) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _OptionButton(
+                          label: option,
+                          questionFamily: questionFamily,
+                          isAnswer: option == sessionCard.answer,
+                          isChosen: option == review?.chosen,
+                          answered: answered,
+                          enabled: !answered && !submitting,
+                          onPressed: () => onSelect(option),
+                        ),
+                      ),
+                      if (answered && option != sessionCard.answer)
+                        IconButton(
+                          tooltip: l10n.reportDecoy,
+                          icon: const Icon(Icons.flag_outlined),
+                          onPressed: submitting ? null : () => onReport(option),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (answered) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        review!.correct ? Icons.check_circle : Icons.cancel,
+                        color: review!.correct
+                            ? context.semanticColors.gradeGood
+                            : context.semanticColors.incorrect,
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          review!.correct
+                              ? l10n.correct
+                              : l10n.incorrect(sessionCard.answer),
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: review!.correct
+                                ? context.semanticColors.gradeGood
+                                : context.semanticColors.incorrect,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      if (onUndo != null)
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: onUndo,
+                            child: Text(l10n.undo),
+                          ),
+                        ),
+                      if (onUndo != null) const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: onNext,
+                          child: Text(l10n.next),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
           ),
-        ],
-      ],
+        ),
+      ),
     );
   }
 }
@@ -404,8 +448,19 @@ class _RecapView extends ConsumerWidget {
                 ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  title: Text('${answer.card.prompt} → ${answer.card.answer}'),
-                  subtitle: Text(_gradeLabel(l10n, answer.review.grade)),
+                  title: Text(
+                    '${answer.card.prompt} → ${answer.card.answer}',
+                    locale: const Locale('ja'),
+                  ),
+                  subtitle: Text(
+                    _gradeLabel(l10n, answer.review.grade),
+                    style: TextStyle(
+                      color: _gradeColor(
+                        context.semanticColors,
+                        answer.review.grade,
+                      ),
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -484,6 +539,7 @@ String _gradeLabel(AppLocalizations l10n, Grade grade) => switch (grade) {
 class _OptionButton extends StatelessWidget {
   const _OptionButton({
     required this.label,
+    required this.questionFamily,
     required this.isAnswer,
     required this.isChosen,
     required this.answered,
@@ -492,6 +548,7 @@ class _OptionButton extends StatelessWidget {
   });
 
   final String label;
+  final String? questionFamily;
   final bool isAnswer;
   final bool isChosen;
   final bool answered;
@@ -501,23 +558,69 @@ class _OptionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final semantic = context.semanticColors;
     Color? background;
+    Color? foreground;
     if (answered) {
-      if (isAnswer) background = Colors.green.shade600;
-      if (isChosen && !isAnswer) background = theme.colorScheme.error;
+      if (isAnswer) {
+        background = semantic.correct;
+        foreground = semantic.onCorrect;
+      } else if (isChosen) {
+        background = semantic.incorrect;
+        foreground = semantic.onIncorrect;
+      }
     }
+    final showCheck = answered && isAnswer;
+    final showCross = answered && isChosen && !isAnswer;
 
-    return SizedBox(
-      height: 56,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
       child: FilledButton(
         onPressed: enabled ? onPressed : null,
         style: FilledButton.styleFrom(
           backgroundColor: background,
           disabledBackgroundColor: background,
-          textStyle: theme.textTheme.titleMedium,
+          foregroundColor: foreground,
+          disabledForegroundColor:
+              foreground ??
+              (answered
+                  ? theme.colorScheme.onSurface.withValues(alpha: 0.6)
+                  : null),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          textStyle: theme.textTheme.titleMedium?.copyWith(
+            fontFamily: questionFamily,
+            locale: const Locale('ja'),
+          ),
         ),
-        child: Text(label),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (showCheck) ...[
+              Icon(Icons.check_circle, color: foreground, size: 20),
+              const SizedBox(width: 8),
+            ],
+            if (showCross) ...[
+              Icon(Icons.cancel, color: foreground, size: 20),
+              const SizedBox(width: 8),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                locale: const Locale('ja'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
+
+Color _gradeColor(SeikaiColors colors, Grade grade) => switch (grade) {
+  Grade.again => colors.gradeAgain,
+  Grade.hard => colors.gradeHard,
+  Grade.good => colors.gradeGood,
+  Grade.easy => colors.gradeEasy,
+};

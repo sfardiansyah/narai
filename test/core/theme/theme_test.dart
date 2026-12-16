@@ -1,0 +1,58 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:seikai/core/theme/theme.dart';
+
+double _contrast(Color a, Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  final bright = la > lb ? la : lb;
+  final dark = la > lb ? lb : la;
+  return (bright + 0.05) / (dark + 0.05);
+}
+
+void main() {
+  test('light and dark themes both ship as Material 3 from one seed', () {
+    final light = seikaiLightTheme();
+    final dark = seikaiDarkTheme();
+
+    expect(light.useMaterial3, isTrue);
+    expect(dark.useMaterial3, isTrue);
+    expect(light.brightness, Brightness.light);
+    expect(dark.brightness, Brightness.dark);
+    expect(light.colorScheme.primary, isNot(dark.colorScheme.primary));
+    expect(seikaiTheme().brightness, Brightness.light);
+    expect(
+      seikaiTheme(brightness: Brightness.dark).brightness,
+      Brightness.dark,
+    );
+  });
+
+  test('dark Mincho uses off-white on dark grey, not white on black', () {
+    final dark = seikaiDarkTheme();
+    expect(dark.colorScheme.surface, isNot(Colors.black));
+    expect(dark.colorScheme.onSurface.computeLuminance(), greaterThan(0.7));
+    expect(
+      _contrast(dark.colorScheme.onSurface, dark.colorScheme.surface),
+      greaterThanOrEqualTo(4.5),
+    );
+  });
+
+  test('semantic colours meet WCAG AA in both themes', () {
+    for (final theme in [seikaiLightTheme(), seikaiDarkTheme()]) {
+      final colors = theme.extension<SeikaiColors>()!;
+      final surface = theme.colorScheme.surface;
+      expect(
+        _contrast(colors.onCorrect, colors.correct),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        _contrast(colors.onIncorrect, colors.incorrect),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(_contrast(colors.gradeAgain, surface), greaterThanOrEqualTo(4.5));
+      expect(_contrast(colors.gradeHard, surface), greaterThanOrEqualTo(4.5));
+      expect(_contrast(colors.gradeGood, surface), greaterThanOrEqualTo(4.5));
+      expect(_contrast(colors.gradeEasy, surface), greaterThanOrEqualTo(4.5));
+    }
+  });
+}
