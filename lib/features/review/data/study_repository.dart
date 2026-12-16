@@ -145,6 +145,8 @@ class DriftStudyRepository implements StudyRepository {
       writing: row.writing,
       kanjiEnabled: row.kanjiEnabled,
       pos: row.pos,
+      exampleJa: row.exampleJa,
+      exampleTr: row.exampleTr,
     );
   }
 

@@ -115,6 +115,8 @@ class DriftDecoyRepository implements DecoyRepository {
           writing: row.writing,
           kanjiEnabled: row.kanjiEnabled,
           pos: row.pos,
+          exampleJa: row.exampleJa,
+          exampleTr: row.exampleTr,
         ),
     ];
   }
@@ -146,6 +148,8 @@ class DriftDecoyRepository implements DecoyRepository {
         writing: row.writing,
         kanjiEnabled: row.kanjiEnabled,
         pos: row.pos,
+        exampleJa: row.exampleJa,
+        exampleTr: row.exampleTr,
       ),
       deckId: deckId,
     );

@@ -1,0 +1,169 @@
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:seikai/core/database/database.dart';
+import 'package:seikai/core/di/providers.dart';
+import 'package:seikai/core/l10n/app_localizations.dart';
+import 'package:seikai/core/router/app.dart';
+import 'package:seikai/features/deck/data/deck_repository.dart';
+import 'package:seikai/features/deck/domain/gloss_language.dart';
+import 'package:seikai/features/decoy/data/decoy_repository.dart';
+import 'package:seikai/features/decoy/domain/decoy_pool.dart';
+import 'package:seikai/features/dictionary/domain/dictionary.dart';
+import 'package:seikai/features/note/data/entry_repository.dart';
+import 'package:seikai/features/note/domain/card.dart';
+import 'package:seikai/features/note/domain/entry.dart';
+import 'package:seikai/features/note/domain/face.dart';
+import 'package:seikai/features/note/presentation/edit_entry_screen.dart';
+import 'package:seikai/features/review/data/review_repository.dart';
+import 'package:seikai/features/review/data/study_repository.dart';
+import 'package:seikai/features/settings/data/settings_repository.dart';
+
+import '../../../support/seed.dart';
+
+void main() {
+  late AppDatabase db;
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+  });
+
+  tearDown(() => db.close());
+
+  testWidgets(
+    'editing fields and a Decoy Pool saves both, marking the pool manual',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final deck = await seedDeck(db);
+      final entries = DriftEntryRepository(db);
+      const word = Entry(
+        id: 0,
+        kanji: '猫',
+        reading: 'ねこ',
+        gloss: 'kucing',
+        glossLanguage: GlossLanguage.id,
+        partOfSpeech: ['n'],
+      );
+      final saved = await entries.add(
+        deck.id,
+        word,
+        materialiseCards(word),
+        DateTime.now(),
+        manualDecoys: const ['anjing', 'burung', 'ikan'],
+      );
+      final decoys = DriftDecoyRepository(db);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            deckRepositoryProvider.overrideWithValue(DriftDeckRepository(db)),
+            settingsRepositoryProvider.overrideWithValue(
+              DriftSettingsRepository(db),
+            ),
+            entryRepositoryProvider.overrideWithValue(entries),
+            decoyRepositoryProvider.overrideWithValue(decoys),
+            studyRepositoryProvider.overrideWithValue(DriftStudyRepository(db)),
+            reviewRepositoryProvider.overrideWithValue(
+              DriftReviewRepository(db),
+            ),
+            readingSourceProvider.overrideWithValue(const _NoReadings()),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('id'),
+            home: EditEntryScreen(deck: deck, entry: saved),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('entry.gloss')),
+        'kucing rumahan',
+      );
+      await tester.enterText(
+        find.byKey(const Key('entry.partOfSpeech')),
+        'n, adj-na',
+      );
+      await tester.enterText(find.byKey(const Key('entry.exampleJa')), '猫が寝る');
+      await tester.enterText(
+        find.byKey(const Key('entry.exampleTr')),
+        'kucing tidur',
+      );
+      for (final (index, value) in const [
+        (0, 'meja'),
+        (1, 'kursi'),
+        (2, 'pintu'),
+      ]) {
+        await tester.enterText(
+          find.byKey(poolDecoyField(Face.gloss, index)),
+          value,
+        );
+      }
+      await tester.tap(find.byKey(const Key('entry.save')));
+      await tester.pumpAndSettle();
+
+      final stored = (await entries.all(deck.id)).single.entry;
+      expect(stored.gloss, 'kucing rumahan');
+      expect(stored.partOfSpeech, ['n', 'adj-na']);
+      expect(stored.exampleJa, '猫が寝る');
+      expect(stored.exampleTr, 'kucing tidur');
+      final pool = (await decoys.poolFor(saved.id, Face.gloss))!;
+      expect(pool.source, DecoySources.manual);
+      expect(pool.decoys, ['meja', 'kursi', 'pintu']);
+    },
+  );
+
+  testWidgets('the deck Entry tile opens the editor', (tester) async {
+    tester.binding.platformDispatcher.localesTestValue = const [Locale('id')];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    final deck = await seedDeck(db);
+    final entries = DriftEntryRepository(db);
+    const word = Entry(
+      id: 0,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+    );
+    await entries.add(deck.id, word, materialiseCards(word), DateTime.now());
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          deckRepositoryProvider.overrideWithValue(DriftDeckRepository(db)),
+          settingsRepositoryProvider.overrideWithValue(
+            DriftSettingsRepository(db),
+          ),
+          entryRepositoryProvider.overrideWithValue(entries),
+          decoyRepositoryProvider.overrideWithValue(DriftDecoyRepository(db)),
+          studyRepositoryProvider.overrideWithValue(DriftStudyRepository(db)),
+          reviewRepositoryProvider.overrideWithValue(DriftReviewRepository(db)),
+          readingSourceProvider.overrideWithValue(const _NoReadings()),
+        ],
+        child: const SeikaiApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Test deck'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Ubah entri'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ubah entri'), findsWidgets);
+    expect(find.byKey(const Key('entry.kanji')), findsOneWidget);
+  });
+}
+
+class _NoReadings implements ReadingSource {
+  const _NoReadings();
+
+  @override
+  Future<List<DictionaryWord>> search(String text) async => const [];
+
+  @override
+  Future<List<DictionaryWord>> homophones(String reading) async => const [];
+}

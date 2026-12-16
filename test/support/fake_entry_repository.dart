@@ -39,6 +39,18 @@ class FakeEntryRepository implements EntryRepository {
   }
 
   @override
+  Future<void> update(
+    int deckId,
+    Entry entry,
+    List<CardDirection> directions,
+    DateTime now,
+  ) async {
+    final index = entries.indexWhere((stored) => stored.id == entry.id);
+    if (index >= 0) entries[index] = entry;
+    _cards[entry.id] = directions;
+  }
+
+  @override
   Future<List<EntryWithCards>> all(int deckId) async => [
     for (final entry in entries)
       if (deckIds[entry.id] == deckId)

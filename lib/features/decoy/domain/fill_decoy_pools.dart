@@ -145,12 +145,19 @@ class FillDecoyPools {
         ? const <String>[]
         : await decoys.reportedItems(pool.id);
     final forbidden = <String>{...reported};
+    final manual = pool?.source == DecoySources.manual;
+    final seeds = regenerate && !manual
+        ? const <String>[]
+        : (pool?.decoys ?? const []);
 
     switch (face) {
       case Face.reading:
         final otherReadings = await _otherReadings(entry);
         if (otherReadings == null) {
-          return _Attempt(const [], DecoySources.deterministic);
+          return _Attempt(
+            manual ? seeds : const [],
+            manual ? DecoySources.manual : DecoySources.deterministic,
+          );
         }
         forbidden.addAll(
           otherReadings.where((value) => value != entry.reading),
@@ -159,36 +166,35 @@ class FillDecoyPools {
           validator.valid(
             face: face,
             answer: entry.reading,
-            candidates: mutator.mutate(entry.reading),
+            candidates: [...seeds, ...mutator.mutate(entry.reading)],
             forbidden: forbidden,
           ),
-          DecoySources.deterministic,
+          manual ? DecoySources.manual : DecoySources.deterministic,
         );
 
       case Face.kanji:
-        final candidates = kanjiCandidates(entry.kanji);
-        final source = candidates.isEmpty
+        final generated = kanjiCandidates(entry.kanji);
+        final source = manual
+            ? DecoySources.manual
+            : generated.isEmpty
             ? DecoySources.fallback
             : DecoySources.dictionary;
         final homophones = await _homophones(entry);
         if (homophones == null) {
-          return _Attempt(const [], source);
+          return _Attempt(manual ? seeds : const [], source);
         }
         forbidden.addAll(homophones);
         return _Attempt(
           validator.valid(
             face: face,
             answer: entry.kanji,
-            candidates: candidates,
+            candidates: [...seeds, ...generated],
             forbidden: forbidden,
           ),
           source,
         );
 
       case Face.gloss:
-        final seeds = regenerate && pool?.source != DecoySources.manual
-            ? const <String>[]
-            : (pool?.decoys ?? const []);
         final others = await decoys.entriesInDeck(deckId);
         final candidates = [
           ...seeds,
@@ -206,9 +212,7 @@ class FillDecoyPools {
         );
         return _Attempt(
           items,
-          pool?.source == DecoySources.manual
-              ? DecoySources.manual
-              : DecoySources.fallback,
+          manual ? DecoySources.manual : DecoySources.fallback,
         );
     }
   }

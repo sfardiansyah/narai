@@ -1,0 +1,389 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/di/providers.dart';
+import '../../../core/l10n/app_localizations.dart';
+import '../../deck/domain/deck.dart';
+import '../application/edit_entry.dart';
+import '../domain/card.dart';
+import '../domain/entry.dart';
+import '../domain/face.dart';
+import 'providers.dart';
+
+typedef EditEntryArguments = ({Deck deck, Entry entry});
+
+const _kanjiField = Key('entry.kanji');
+const _readingField = Key('entry.reading');
+const _glossField = Key('entry.gloss');
+const _writingTypeField = Key('entry.writingType');
+const _kanjiEnabledField = Key('entry.kanjiEnabled');
+const _partOfSpeechField = Key('entry.partOfSpeech');
+const _exampleJaField = Key('entry.exampleJa');
+const _exampleTrField = Key('entry.exampleTr');
+const _saveButton = Key('entry.save');
+
+Key poolDecoyField(Face face, int index) =>
+    Key('pool.${face.name}.decoy${index + 1}');
+
+Key poolRegenerateButton(Face face) => Key('pool.${face.name}.regenerate');
+
+/// Edits an Entry in place and lets the user edit or regenerate each of its
+/// Decoy Pools without touching Review history.
+class EditEntryScreen extends ConsumerStatefulWidget {
+  const EditEntryScreen({super.key, required this.deck, required this.entry});
+
+  final Deck deck;
+  final Entry entry;
+
+  @override
+  ConsumerState<EditEntryScreen> createState() => _EditEntryScreenState();
+}
+
+class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
+  final _kanji = TextEditingController();
+  final _reading = TextEditingController();
+  final _gloss = TextEditingController();
+  final _pos = TextEditingController();
+  final _exampleJa = TextEditingController();
+  final _exampleTr = TextEditingController();
+  final _poolControllers = {
+    for (final face in Face.values)
+      face: List.generate(3, (_) => TextEditingController()),
+  };
+  final _originalPools = <Face, List<String>>{};
+  late WritingType _writingType;
+  late bool _kanjiEnabled;
+  bool _loaded = false;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final entry = widget.entry;
+    _kanji.text = entry.kanji;
+    _reading.text = entry.reading;
+    _gloss.text = entry.gloss;
+    _pos.text = entry.partOfSpeech.join(', ');
+    _exampleJa.text = entry.exampleJa;
+    _exampleTr.text = entry.exampleTr;
+    _writingType = entry.writingType;
+    _kanjiEnabled = entry.kanjiEnabled;
+    _loadPools();
+  }
+
+  @override
+  void dispose() {
+    _kanji.dispose();
+    _reading.dispose();
+    _gloss.dispose();
+    _pos.dispose();
+    _exampleJa.dispose();
+    _exampleTr.dispose();
+    for (final controllers in _poolControllers.values) {
+      for (final controller in controllers) {
+        controller.dispose();
+      }
+    }
+    super.dispose();
+  }
+
+  Future<void> _loadPools() async {
+    final decoys = ref.read(decoyRepositoryProvider);
+    for (final face in Face.values) {
+      final pool = decoys == null
+          ? null
+          : await decoys.poolFor(widget.entry.id, face);
+      final items = pool?.decoys ?? const <String>[];
+      _originalPools[face] = items;
+      final controllers = _poolControllers[face]!;
+      for (var index = 0; index < controllers.length; index++) {
+        controllers[index].text = index < items.length ? items[index] : '';
+      }
+    }
+    if (!mounted) return;
+    setState(() => _loaded = true);
+  }
+
+  List<String> _partOfSpeech() => [
+    for (final tag in _pos.text.split(','))
+      if (tag.trim().isNotEmpty) tag.trim(),
+  ];
+
+  List<Face> get _answerFaces {
+    final faces = {for (final d in materialiseCards(widget.entry)) d.answer};
+    return [
+      for (final face in Face.values)
+        if (faces.contains(face)) face,
+    ];
+  }
+
+  Future<void> _save() async {
+    final l10n = AppLocalizations.of(context);
+    final kanji = _kanji.text.trim();
+    final gloss = _gloss.text.trim();
+    if (_saving ||
+        kanji.isEmpty ||
+        _reading.text.trim().isEmpty ||
+        gloss.isEmpty) {
+      return;
+    }
+    setState(() => _saving = true);
+    final now = DateTime.now();
+    try {
+      final result = await ref.read(editEntryProvider)(
+        deck: widget.deck,
+        original: widget.entry,
+        kanji: kanji,
+        reading: _reading.text,
+        gloss: gloss,
+        now: now,
+        writingType: _writingType,
+        kanjiEnabled: _kanjiEnabled,
+        partOfSpeech: _partOfSpeech(),
+        exampleJa: _exampleJa.text,
+        exampleTr: _exampleTr.text,
+      );
+      switch (result) {
+        case DuplicateEditedEntry():
+          if (!mounted) return;
+          setState(() => _saving = false);
+          _show(l10n.duplicateEntry);
+          return;
+        case EntryEdited(:final entry):
+          final editPool = ref.read(editDecoyPoolProvider);
+          if (editPool != null) {
+            for (final face in Face.values) {
+              final items = [
+                for (final controller in _poolControllers[face]!)
+                  if (controller.text.trim().isNotEmpty) controller.text.trim(),
+              ];
+              if (!listEquals(items, _originalPools[face] ?? const [])) {
+                await editPool(
+                  entry: entry,
+                  answerFace: face,
+                  decoys: items,
+                  now: now,
+                );
+              }
+            }
+          }
+          if (!mounted) return;
+          Navigator.of(context).maybePop();
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      _show(l10n.saveError);
+    }
+  }
+
+  Future<void> _regeneratePool(Face face) async {
+    final fill = ref.read(fillDecoyPoolsProvider);
+    if (fill == null) return;
+    final l10n = AppLocalizations.of(context);
+    try {
+      await fill.forEntry(
+        widget.entry,
+        deckId: widget.deck.id,
+        answerFaces: {face},
+        now: DateTime.now(),
+        regenerate: true,
+      );
+      await _loadPools();
+      if (!mounted) return;
+      _show(l10n.decoysRegenerated);
+    } catch (_) {
+      if (!mounted) return;
+      _show(l10n.regenerateError);
+    }
+  }
+
+  void _show(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    if (!_loaded) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.editEntry)),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    final canSave =
+        !_saving &&
+        _kanji.text.trim().isNotEmpty &&
+        _reading.text.trim().isNotEmpty &&
+        _gloss.text.trim().isNotEmpty;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.editEntry),
+        actions: [
+          TextButton(
+            key: _saveButton,
+            onPressed: canSave ? _save : null,
+            child: Text(l10n.save),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            TextField(
+              key: _kanjiField,
+              controller: _kanji,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: l10n.japaneseSpelling,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              key: _readingField,
+              controller: _reading,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: l10n.reading,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            InputDecorator(
+              decoration: InputDecoration(
+                labelText: l10n.writingType,
+                border: const OutlineInputBorder(),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<WritingType>(
+                  key: _writingTypeField,
+                  value: _writingType,
+                  isExpanded: true,
+                  items: [
+                    for (final type in WritingType.values)
+                      DropdownMenuItem(
+                        value: type,
+                        child: Text(_writingTypeLabel(type, l10n)),
+                      ),
+                  ],
+                  onChanged: (type) {
+                    if (type != null) setState(() => _writingType = type);
+                  },
+                ),
+              ),
+            ),
+            if (_writingType != WritingType.kanji &&
+                containsKanji(_kanji.text.trim()))
+              SwitchListTile.adaptive(
+                key: _kanjiEnabledField,
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.kanjiDirections),
+                value: _kanjiEnabled,
+                onChanged: (enabled) => setState(() => _kanjiEnabled = enabled),
+              ),
+            const SizedBox(height: 16),
+            TextField(
+              key: _partOfSpeechField,
+              controller: _pos,
+              decoration: InputDecoration(
+                labelText: l10n.partOfSpeech,
+                helperText: l10n.partOfSpeechHelp,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              key: _exampleJaField,
+              controller: _exampleJa,
+              maxLines: 2,
+              decoration: InputDecoration(
+                labelText: l10n.exampleSentence,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              key: _exampleTrField,
+              controller: _exampleTr,
+              maxLines: 2,
+              decoration: InputDecoration(
+                labelText: l10n.exampleTranslation,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              key: _glossField,
+              controller: _gloss,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: l10n.gloss,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              l10n.decoyPools,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            for (final face in _answerFaces)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${_faceLabel(face, l10n)} · ${l10n.decoyPool}',
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                        ),
+                        IconButton(
+                          key: poolRegenerateButton(face),
+                          tooltip: l10n.regeneratePool,
+                          icon: const Icon(Icons.refresh, size: 20),
+                          onPressed: () => _regeneratePool(face),
+                        ),
+                      ],
+                    ),
+                    for (var index = 0; index < 3; index++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: TextField(
+                          key: poolDecoyField(face, index),
+                          controller: _poolControllers[face]![index],
+                          decoration: InputDecoration(
+                            labelText: l10n.meaningDecoy(index + 1),
+                            border: const OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _faceLabel(Face face, AppLocalizations l10n) => switch (face) {
+  Face.kanji => l10n.faceKanji,
+  Face.reading => l10n.faceReading,
+  Face.gloss => l10n.faceGloss,
+};
+
+String _writingTypeLabel(WritingType type, AppLocalizations l10n) =>
+    switch (type) {
+      WritingType.kanji => l10n.writingTypeKanji,
+      WritingType.kana => l10n.writingTypeKana,
+      WritingType.katakana => l10n.writingTypeKatakana,
+    };

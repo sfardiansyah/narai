@@ -101,6 +101,14 @@ class DeckScreen extends ConsumerWidget {
                     entry: entries[index].entry,
                     cards: entries[index].cards,
                     failedPools: entries[index].failedPools,
+                    onEdit: () async {
+                      await Navigator.of(context).pushNamed(
+                        Routes.editEntry,
+                        arguments: (deck: current, entry: entries[index].entry),
+                      );
+                      ref.invalidate(entriesProvider(deck.id));
+                      ref.invalidate(deckProvider(deck.id));
+                    },
                     onRegenerate: () => _regenerateEntry(
                       context,
                       ref,
@@ -174,12 +182,14 @@ class _EntryTile extends StatelessWidget {
     required this.entry,
     required this.cards,
     required this.failedPools,
+    required this.onEdit,
     required this.onRegenerate,
   });
 
   final Entry entry;
   final List<domain.Card> cards;
   final Set<Face> failedPools;
+  final VoidCallback onEdit;
   final VoidCallback onRegenerate;
 
   @override
@@ -193,44 +203,52 @@ class _EntryTile extends StatelessWidget {
     ].join(' · ');
 
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(entry.kanji, style: theme.textTheme.titleLarge),
-                ),
-                Text(
-                  l10n.cardsCount(cards.length),
-                  style: theme.textTheme.bodySmall,
-                ),
-                if (failedPools.isNotEmpty)
-                  Tooltip(
-                    message: l10n.decoyPoolFailed,
-                    child: Icon(
-                      Icons.error_outline,
-                      size: 20,
-                      color: theme.colorScheme.error,
-                    ),
+      child: InkWell(
+        onTap: onEdit,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(entry.kanji, style: theme.textTheme.titleLarge),
                   ),
-                IconButton(
-                  tooltip: l10n.regenerateDecoys,
-                  icon: const Icon(Icons.refresh, size: 20),
-                  onPressed: onRegenerate,
-                ),
+                  Text(
+                    l10n.cardsCount(cards.length),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  if (failedPools.isNotEmpty)
+                    Tooltip(
+                      message: l10n.decoyPoolFailed,
+                      child: Icon(
+                        Icons.error_outline,
+                        size: 20,
+                        color: theme.colorScheme.error,
+                      ),
+                    ),
+                  IconButton(
+                    tooltip: l10n.editEntry,
+                    icon: const Icon(Icons.edit, size: 20),
+                    onPressed: onEdit,
+                  ),
+                  IconButton(
+                    tooltip: l10n.regenerateDecoys,
+                    icon: const Icon(Icons.refresh, size: 20),
+                    onPressed: onRegenerate,
+                  ),
+                ],
+              ),
+              if (entry.hasReading)
+                Text(entry.reading, style: theme.textTheme.bodyMedium),
+              Text(entry.gloss),
+              if (directions.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(directions, style: theme.textTheme.bodySmall),
               ],
-            ),
-            if (entry.hasReading)
-              Text(entry.reading, style: theme.textTheme.bodyMedium),
-            Text(entry.gloss),
-            if (directions.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(directions, style: theme.textTheme.bodySmall),
             ],
-          ],
+          ),
         ),
       ),
     );

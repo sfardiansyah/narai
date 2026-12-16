@@ -5,6 +5,8 @@ import 'package:seikai/features/deck/domain/gloss_language.dart';
 import 'package:seikai/features/decoy/domain/fill_decoy_pools.dart';
 import 'package:seikai/features/decoy/data/decoy_repository.dart';
 import 'package:seikai/features/decoy/domain/decoy_pool.dart';
+import 'package:seikai/features/decoy/domain/edit_decoy_pool.dart';
+import 'package:seikai/features/note/application/edit_entry.dart';
 import 'package:seikai/features/dictionary/domain/dictionary.dart';
 import 'package:seikai/features/note/data/entry_repository.dart';
 import 'package:seikai/features/note/domain/card.dart';
@@ -519,6 +521,113 @@ void main() {
           reason: '$kanji kanji pool',
         );
       }
+    },
+  );
+
+  test('editing the Gloss regenerates only that Entry meaning pool', () async {
+    final deck = await seedDeck(db);
+    const entry = Entry(
+      id: 0,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+      partOfSpeech: ['n'],
+    );
+    final saved = await entries.add(
+      deck.id,
+      entry,
+      materialiseCards(entry),
+      now,
+      manualDecoys: const ['anjing', 'burung', 'ikan'],
+    );
+    await fill.forEntry(
+      saved,
+      deckId: deck.id,
+      answerFaces: {
+        for (final direction in materialiseCards(entry)) direction.answer,
+      },
+      now: now,
+    );
+    final before = await (db.select(
+      db.decoyPools,
+    )..where((pool) => pool.entryId.equals(saved.id))).get();
+    final later = now.add(const Duration(hours: 1));
+
+    await EditEntry(
+      entries,
+      onEdited: (original, updated, deckId, changedFaces, at) async {
+        await fill.forEntry(
+          updated,
+          deckId: deckId,
+          answerFaces: changedFaces,
+          now: at,
+          regenerate: true,
+        );
+      },
+    )(
+      deck: deck,
+      original: saved,
+      kanji: saved.kanji,
+      reading: saved.reading,
+      gloss: 'kucing rumahan',
+      now: later,
+    );
+
+    final after = await (db.select(
+      db.decoyPools,
+    )..where((pool) => pool.entryId.equals(saved.id))).get();
+    final beforeByFace = {for (final row in before) row.face: row};
+    final afterByFace = {for (final row in after) row.face: row};
+    expect(afterByFace[Face.reading.name]!.updatedAt.toUtc(), now);
+    expect(afterByFace[Face.kanji.name]!.updatedAt.toUtc(), now);
+    expect(afterByFace[Face.gloss.name]!.updatedAt.toUtc(), later);
+    expect(afterByFace[Face.gloss.name]!.source, DecoySources.manual);
+    expect(
+      afterByFace[Face.reading.name]!.items,
+      beforeByFace['reading']!.items,
+    );
+    expect(afterByFace[Face.kanji.name]!.items, beforeByFace['kanji']!.items);
+  });
+
+  test(
+    'manual reading and kanji pools survive explicit regeneration',
+    () async {
+      const entry = Entry(
+        id: 0,
+        kanji: '猫',
+        reading: 'ねこ',
+        gloss: 'kucing',
+        glossLanguage: GlossLanguage.id,
+      );
+      final saved = await entries.add(
+        deckId,
+        entry,
+        materialiseCards(entry),
+        now,
+      );
+      await fill.forEntry(saved, deckId: deckId, now: now);
+      await EditDecoyPool(decoys)(
+        entry: saved,
+        answerFace: Face.reading,
+        decoys: const ['ねか', 'ねき', 'ねく'],
+        now: now,
+      );
+      await EditDecoyPool(decoys)(
+        entry: saved,
+        answerFace: Face.kanji,
+        decoys: const ['犬', '鳥', '魚'],
+        now: now,
+      );
+
+      await fill.regenerateDeck(deckId, now.add(const Duration(hours: 1)));
+
+      final reading = (await decoys.poolFor(saved.id, Face.reading))!;
+      final kanji = (await decoys.poolFor(saved.id, Face.kanji))!;
+      expect(reading.source, DecoySources.manual);
+      expect(reading.decoys, ['ねか', 'ねき', 'ねく']);
+      expect(kanji.source, DecoySources.manual);
+      expect(kanji.decoys, ['犬', '鳥', '魚']);
     },
   );
 

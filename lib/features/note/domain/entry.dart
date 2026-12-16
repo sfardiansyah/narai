@@ -13,6 +13,8 @@ class Entry {
     this.writingType = WritingType.kanji,
     this.kanjiEnabled = false,
     this.partOfSpeech = const [],
+    this.exampleJa = '',
+    this.exampleTr = '',
   });
 
   final int id;
@@ -31,6 +33,9 @@ class Entry {
   /// JMdict part-of-speech tags when the word came from the dictionary.
   final List<String> partOfSpeech;
 
+  final String exampleJa;
+  final String exampleTr;
+
   /// A word the dictionary or the user left without kana, or a kana-only word
   /// whose spelling is already its Reading, has no separate Reading Face.
   bool get hasReading => reading.isNotEmpty && reading != kanji;
@@ -45,6 +50,8 @@ class Entry {
     writingType: writingType,
     kanjiEnabled: kanjiEnabled,
     partOfSpeech: partOfSpeech,
+    exampleJa: exampleJa,
+    exampleTr: exampleTr,
   );
 
   /// Rebuilds an Entry from its persisted columns. The Gloss Language is read
@@ -58,6 +65,8 @@ class Entry {
     required String writing,
     bool kanjiEnabled = false,
     String? pos,
+    String? exampleJa,
+    String? exampleTr,
   }) => Entry(
     id: id,
     kanji: kanji,
@@ -70,6 +79,8 @@ class Entry {
       null || '' => const [],
       final tags => tags.split(','),
     },
+    exampleJa: exampleJa ?? '',
+    exampleTr: exampleTr ?? '',
   );
 
   String valueFor(Face face) => switch (face) {

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/deck/domain/repositories.dart';
+import '../../features/decoy/domain/edit_decoy_pool.dart';
 import '../../features/decoy/domain/fill_decoy_pools.dart';
 import '../../features/decoy/domain/repositories.dart';
 import '../../features/decoy/domain/upgrade_decoy_pools.dart';
@@ -47,6 +48,12 @@ final fillDecoyPoolsProvider = Provider<FillDecoyPools?>((ref) {
     decoys: decoys,
     readings: ref.watch(readingSourceProvider),
   );
+});
+
+/// Saves a directly edited Decoy Pool as `manual`; null without a database.
+final editDecoyPoolProvider = Provider<EditDecoyPool?>((ref) {
+  final decoys = ref.watch(decoyRepositoryProvider);
+  return decoys == null ? null : EditDecoyPool(decoys);
 });
 
 final readingSourceProvider = Provider<ReadingSource>(

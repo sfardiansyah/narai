@@ -347,6 +347,48 @@ abstract class AppLocalizations {
   /// **'Tambah entri'**
   String get addEntry;
 
+  /// No description provided for @editEntry.
+  ///
+  /// In id, this message translates to:
+  /// **'Ubah entri'**
+  String get editEntry;
+
+  /// No description provided for @exampleSentence.
+  ///
+  /// In id, this message translates to:
+  /// **'Contoh kalimat'**
+  String get exampleSentence;
+
+  /// No description provided for @exampleTranslation.
+  ///
+  /// In id, this message translates to:
+  /// **'Terjemahan contoh'**
+  String get exampleTranslation;
+
+  /// No description provided for @partOfSpeechHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Tag kamus dipisah koma, misalnya n, v1.'**
+  String get partOfSpeechHelp;
+
+  /// No description provided for @decoyPools.
+  ///
+  /// In id, this message translates to:
+  /// **'Kumpulan pengecoh'**
+  String get decoyPools;
+
+  /// No description provided for @decoyPool.
+  ///
+  /// In id, this message translates to:
+  /// **'Kumpulan pengecoh'**
+  String get decoyPool;
+
+  /// No description provided for @regeneratePool.
+  ///
+  /// In id, this message translates to:
+  /// **'Buat ulang kumpulan ini'**
+  String get regeneratePool;
+
   /// No description provided for @japaneseSpelling.
   ///
   /// In id, this message translates to:

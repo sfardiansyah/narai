@@ -170,6 +170,110 @@ void main() {
     },
   );
 
+  test(
+    'updating a reviewed Entry keeps its Reviews and FSRS schedule',
+    () async {
+      const entry = Entry(
+        id: 0,
+        kanji: '猫',
+        reading: 'ねこ',
+        gloss: 'kucing',
+        glossLanguage: GlossLanguage.id,
+      );
+      final saved = await entries.add(
+        deckId,
+        entry,
+        materialiseCards(entry),
+        now,
+      );
+      final card = (await (db.select(
+        db.cards,
+      )..where((row) => row.entryId.equals(saved.id))).get()).first;
+      final due = DateTime.utc(2026, 12, 20);
+      await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
+        CardsCompanion(
+          due: Value(due),
+          stability: const Value(4.5),
+          difficulty: const Value(6.5),
+          reps: const Value(3),
+          lapses: const Value(1),
+          state: const Value('review'),
+          lastReview: Value(now),
+        ),
+      );
+      await db
+          .into(db.reviewLogs)
+          .insert(
+            ReviewLogsCompanion.insert(
+              cardId: card.id,
+              grade: 'good',
+              correct: true,
+              chosenOption: 'kucing',
+              responseMs: 800,
+              reviewedAt: now,
+            ),
+          );
+
+      final edited = Entry(
+        id: saved.id,
+        kanji: '猫',
+        reading: 'ねこ',
+        gloss: 'kucing rumahan',
+        glossLanguage: GlossLanguage.id,
+        writingType: WritingType.kana,
+        partOfSpeech: const ['n', 'adj-na'],
+        exampleJa: '猫が寝る',
+        exampleTr: 'kucing tidur',
+      );
+      final later = DateTime.utc(2026, 12, 14);
+      await entries.update(deckId, edited, const [], later);
+
+      final stored = (await entries.all(deckId)).single.entry;
+      expect(stored.gloss, 'kucing rumahan');
+      expect(stored.partOfSpeech, ['n', 'adj-na']);
+      expect(stored.exampleJa, '猫が寝る');
+      expect(stored.exampleTr, 'kucing tidur');
+
+      final kept = await (db.select(
+        db.cards,
+      )..where((row) => row.id.equals(card.id))).getSingle();
+      expect(kept.due.toUtc(), due);
+      expect(kept.stability, 4.5);
+      expect(kept.difficulty, 6.5);
+      expect(kept.reps, 3);
+      expect(kept.lapses, 1);
+      expect(kept.state, 'review');
+      expect(await db.select(db.reviewLogs).get(), hasLength(1));
+    },
+  );
+
+  test('removing a direction drops only its unreviewed Cards', () async {
+    const entry = Entry(
+      id: 0,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+    );
+    final saved = await entries.add(
+      deckId,
+      entry,
+      materialiseCards(entry),
+      now,
+    );
+    final edited = Entry(
+      id: saved.id,
+      kanji: entry.kanji,
+      reading: entry.reading,
+      gloss: entry.gloss,
+      glossLanguage: GlossLanguage.id,
+      writingType: WritingType.kana,
+    );
+    await entries.update(deckId, edited, materialiseCards(edited), now);
+
+    expect((await entries.all(deckId)).single.cards, hasLength(2));
+  });
+
   test('a failed upgrade job surfaces a ready fallback pool', () async {
     const entry = Entry(
       id: 0,

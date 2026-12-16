@@ -37,6 +37,8 @@ class DriftEntryRepository implements EntryRepository {
       writing: row.writing,
       kanjiEnabled: row.kanjiEnabled,
       pos: row.pos,
+      exampleJa: row.exampleJa,
+      exampleTr: row.exampleTr,
     );
   }
 
@@ -63,6 +65,12 @@ class DriftEntryRepository implements EntryRepository {
                 entry.partOfSpeech.isEmpty
                     ? null
                     : entry.partOfSpeech.join(','),
+              ),
+              exampleJa: Value(
+                entry.exampleJa.isEmpty ? null : entry.exampleJa,
+              ),
+              exampleTr: Value(
+                entry.exampleTr.isEmpty ? null : entry.exampleTr,
               ),
               createdAt: now,
             ),
@@ -126,6 +134,79 @@ class DriftEntryRepository implements EntryRepository {
         answer: gloss,
         candidates: decoys,
       );
+
+  @override
+  Future<void> update(
+    int deckId,
+    Entry entry,
+    List<CardDirection> directions,
+    DateTime now,
+  ) {
+    return db.transaction(() async {
+      await (db.update(db.entries)..where(
+            (row) => row.id.equals(entry.id) & row.deckId.equals(deckId),
+          ))
+          .write(
+            EntriesCompanion(
+              writing: Value(entry.writingType.name),
+              kanji: Value(entry.kanji),
+              kanjiEnabled: Value(entry.kanjiEnabled),
+              reading: Value(entry.reading),
+              gloss: Value(entry.gloss),
+              pos: Value(
+                entry.partOfSpeech.isEmpty
+                    ? null
+                    : entry.partOfSpeech.join(','),
+              ),
+              exampleJa: Value(
+                entry.exampleJa.isEmpty ? null : entry.exampleJa,
+              ),
+              exampleTr: Value(
+                entry.exampleTr.isEmpty ? null : entry.exampleTr,
+              ),
+            ),
+          );
+
+      final existing = await (db.select(
+        db.cards,
+      )..where((card) => card.entryId.equals(entry.id))).get();
+      final desired = directions.toSet();
+      final present = <CardDirection, CardRow>{};
+      for (final row in existing) {
+        final direction = CardDirection(
+          Face.values.byName(row.promptFace),
+          Face.values.byName(row.answerFace),
+        );
+        present.putIfAbsent(direction, () => row);
+        if (desired.contains(direction)) continue;
+        // Reviewed Cards keep their Review log and schedule; only an
+        // unreviewed Card whose direction no longer exists may be removed.
+        final reviewed =
+            await (db.select(db.reviewLogs)
+                  ..where((log) => log.cardId.equals(row.id))
+                  ..limit(1))
+                .getSingleOrNull();
+        if (reviewed == null) {
+          await (db.delete(
+            db.cards,
+          )..where((card) => card.id.equals(row.id))).go();
+        }
+      }
+      for (final direction in desired) {
+        if (present.containsKey(direction)) continue;
+        await db
+            .into(db.cards)
+            .insert(
+              CardsCompanion.insert(
+                entryId: entry.id,
+                promptFace: direction.prompt.name,
+                answerFace: direction.answer.name,
+                due: now,
+              ),
+            );
+      }
+    });
+  }
 
   @override
   Future<List<EntryWithCards>> all(int deckId) async {
@@ -196,6 +277,8 @@ class DriftEntryRepository implements EntryRepository {
             writing: row.writing,
             kanjiEnabled: row.kanjiEnabled,
             pos: row.pos,
+            exampleJa: row.exampleJa,
+            exampleTr: row.exampleTr,
           ),
           cards: cardsByEntry[row.id] ?? const [],
           failedPools: failedByEntry[row.id] ?? const {},

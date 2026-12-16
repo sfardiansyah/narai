@@ -145,6 +145,27 @@ class AppLocalizationsId extends AppLocalizations {
   String get addEntry => 'Tambah entri';
 
   @override
+  String get editEntry => 'Ubah entri';
+
+  @override
+  String get exampleSentence => 'Contoh kalimat';
+
+  @override
+  String get exampleTranslation => 'Terjemahan contoh';
+
+  @override
+  String get partOfSpeechHelp => 'Tag kamus dipisah koma, misalnya n, v1.';
+
+  @override
+  String get decoyPools => 'Kumpulan pengecoh';
+
+  @override
+  String get decoyPool => 'Kumpulan pengecoh';
+
+  @override
+  String get regeneratePool => 'Buat ulang kumpulan ini';
+
+  @override
   String get japaneseSpelling => 'Tulisan Jepang';
 
   @override

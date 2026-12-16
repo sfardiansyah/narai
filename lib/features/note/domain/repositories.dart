@@ -32,5 +32,15 @@ abstract interface class EntryRepository {
     List<String> manualDecoys = const [],
   });
 
+  /// Updates the Entry in [deckId] while keeping reviewed Cards' scheduling
+  /// state and Review history. New directions become due at [now]; stale
+  /// unreviewed Cards are removed.
+  Future<void> update(
+    int deckId,
+    Entry entry,
+    List<CardDirection> directions,
+    DateTime now,
+  );
+
   Future<List<EntryWithCards>> all(int deckId);
 }

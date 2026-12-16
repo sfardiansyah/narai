@@ -145,6 +145,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addEntry => 'Add entry';
 
   @override
+  String get editEntry => 'Edit entry';
+
+  @override
+  String get exampleSentence => 'Example sentence';
+
+  @override
+  String get exampleTranslation => 'Example translation';
+
+  @override
+  String get partOfSpeechHelp =>
+      'Comma-separated dictionary tags, such as n, v1.';
+
+  @override
+  String get decoyPools => 'Decoy pools';
+
+  @override
+  String get decoyPool => 'Decoy pool';
+
+  @override
+  String get regeneratePool => 'Regenerate this pool';
+
+  @override
   String get japaneseSpelling => 'Japanese spelling';
 
   @override
