@@ -567,4 +567,40 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get questionFontHelp =>
       'Mincho is downloaded with the dictionary. The system font is used until the download completes.';
+
+  @override
+  String get backup => 'Backup';
+
+  @override
+  String get exportBackup => 'Export database';
+
+  @override
+  String get importBackup => 'Import database';
+
+  @override
+  String get backupExported => 'Backup saved.';
+
+  @override
+  String get backupExportError => 'Could not export the database.';
+
+  @override
+  String get backupImported => 'Backup restored.';
+
+  @override
+  String get backupImportError => 'Could not import the backup.';
+
+  @override
+  String get backupInvalidFile => 'This is not a valid Seikai backup.';
+
+  @override
+  String backupVersionMismatch(int found, int supported) {
+    return 'Backup schema version $found is not supported. This app uses version $supported.';
+  }
+
+  @override
+  String get backupImportConfirmTitle => 'Restore backup?';
+
+  @override
+  String get backupImportConfirmBody =>
+      'This replaces all current decks, entries, cards, reviews and settings. API keys are not in the backup and must be entered again.';
 }

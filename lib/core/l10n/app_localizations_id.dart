@@ -566,4 +566,41 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get questionFontHelp =>
       'Font Mincho diunduh bersama kamus. Font sistem dipakai sampai unduhan selesai.';
+
+  @override
+  String get backup => 'Cadangan';
+
+  @override
+  String get exportBackup => 'Ekspor basis data';
+
+  @override
+  String get importBackup => 'Impor basis data';
+
+  @override
+  String get backupExported => 'Cadangan tersimpan.';
+
+  @override
+  String get backupExportError => 'Gagal mengekspor basis data.';
+
+  @override
+  String get backupImported => 'Cadangan dipulihkan.';
+
+  @override
+  String get backupImportError => 'Gagal mengimpor cadangan.';
+
+  @override
+  String get backupInvalidFile =>
+      'Berkas ini bukan cadangan Seikai yang valid.';
+
+  @override
+  String backupVersionMismatch(int found, int supported) {
+    return 'Versi skema cadangan $found tidak didukung. Aplikasi ini memakai versi $supported.';
+  }
+
+  @override
+  String get backupImportConfirmTitle => 'Pulihkan cadangan?';
+
+  @override
+  String get backupImportConfirmBody =>
+      'Ini menggantikan semua dek, entri, kartu, ulasan, dan pengaturan saat ini. Kunci API tidak ada di cadangan dan harus dimasukkan lagi.';
 }

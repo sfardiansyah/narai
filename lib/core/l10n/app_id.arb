@@ -309,5 +309,26 @@
   "questionFontMincho": "Mincho (gaya JLPT)",
   "questionFontGothic": "Gothic (font sistem)",
   "questionFontTextbook": "Gaya buku teks",
-  "questionFontHelp": "Font Mincho diunduh bersama kamus. Font sistem dipakai sampai unduhan selesai."
+  "questionFontHelp": "Font Mincho diunduh bersama kamus. Font sistem dipakai sampai unduhan selesai.",
+  "backup": "Cadangan",
+  "exportBackup": "Ekspor basis data",
+  "importBackup": "Impor basis data",
+  "backupExported": "Cadangan tersimpan.",
+  "backupExportError": "Gagal mengekspor basis data.",
+  "backupImported": "Cadangan dipulihkan.",
+  "backupImportError": "Gagal mengimpor cadangan.",
+  "backupInvalidFile": "Berkas ini bukan cadangan Seikai yang valid.",
+  "backupVersionMismatch": "Versi skema cadangan {found} tidak didukung. Aplikasi ini memakai versi {supported}.",
+  "@backupVersionMismatch": {
+    "placeholders": {
+      "found": {
+        "type": "int"
+      },
+      "supported": {
+        "type": "int"
+      }
+    }
+  },
+  "backupImportConfirmTitle": "Pulihkan cadangan?",
+  "backupImportConfirmBody": "Ini menggantikan semua dek, entri, kartu, ulasan, dan pengaturan saat ini. Kunci API tidak ada di cadangan dan harus dimasukkan lagi."
 }

@@ -30,6 +30,8 @@ import 'features/llm/domain/llm_service.dart';
 import 'features/note/data/entry_repository.dart';
 import 'features/review/data/review_repository.dart';
 import 'features/review/data/study_repository.dart';
+import 'features/settings/data/backup_file_store.dart';
+import 'features/settings/data/database_backup.dart';
 import 'features/settings/data/local_reminder_scheduler.dart';
 import 'features/settings/data/settings_repository.dart';
 import 'features/settings/domain/reminder.dart';
@@ -202,6 +204,12 @@ class _StartupAppState extends State<StartupApp> {
               ),
               settingsRepositoryProvider.overrideWithValue(
                 DriftSettingsRepository(services.db),
+              ),
+              backupRepositoryProvider.overrideWithValue(
+                DatabaseBackup(services.db),
+              ),
+              backupFileStoreProvider.overrideWithValue(
+                const DeviceBackupFileStore(),
               ),
               entryRepositoryProvider.overrideWithValue(
                 DriftEntryRepository(services.db),

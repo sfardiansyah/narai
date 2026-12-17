@@ -1114,6 +1114,72 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Font Mincho diunduh bersama kamus. Font sistem dipakai sampai unduhan selesai.'**
   String get questionFontHelp;
+
+  /// No description provided for @backup.
+  ///
+  /// In id, this message translates to:
+  /// **'Cadangan'**
+  String get backup;
+
+  /// No description provided for @exportBackup.
+  ///
+  /// In id, this message translates to:
+  /// **'Ekspor basis data'**
+  String get exportBackup;
+
+  /// No description provided for @importBackup.
+  ///
+  /// In id, this message translates to:
+  /// **'Impor basis data'**
+  String get importBackup;
+
+  /// No description provided for @backupExported.
+  ///
+  /// In id, this message translates to:
+  /// **'Cadangan tersimpan.'**
+  String get backupExported;
+
+  /// No description provided for @backupExportError.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal mengekspor basis data.'**
+  String get backupExportError;
+
+  /// No description provided for @backupImported.
+  ///
+  /// In id, this message translates to:
+  /// **'Cadangan dipulihkan.'**
+  String get backupImported;
+
+  /// No description provided for @backupImportError.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal mengimpor cadangan.'**
+  String get backupImportError;
+
+  /// No description provided for @backupInvalidFile.
+  ///
+  /// In id, this message translates to:
+  /// **'Berkas ini bukan cadangan Seikai yang valid.'**
+  String get backupInvalidFile;
+
+  /// No description provided for @backupVersionMismatch.
+  ///
+  /// In id, this message translates to:
+  /// **'Versi skema cadangan {found} tidak didukung. Aplikasi ini memakai versi {supported}.'**
+  String backupVersionMismatch(int found, int supported);
+
+  /// No description provided for @backupImportConfirmTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Pulihkan cadangan?'**
+  String get backupImportConfirmTitle;
+
+  /// No description provided for @backupImportConfirmBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Ini menggantikan semua dek, entri, kartu, ulasan, dan pengaturan saat ini. Kunci API tidak ada di cadangan dan harus dimasukkan lagi.'**
+  String get backupImportConfirmBody;
 }
 
 class _AppLocalizationsDelegate

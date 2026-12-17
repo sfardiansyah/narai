@@ -13,6 +13,7 @@ import '../../features/llm/domain/repositories.dart';
 import '../../features/note/domain/repositories.dart';
 import '../../features/review/domain/repositories.dart';
 import '../../features/review/domain/scheduler.dart';
+import '../../features/settings/domain/backup.dart';
 import '../../features/settings/domain/reminder.dart';
 import '../../features/settings/domain/settings.dart';
 import '../theme/question_font.dart';
@@ -25,6 +26,16 @@ final deckRepositoryProvider = Provider<DeckRepository>(
 final settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) =>
       throw UnimplementedError('settingsRepositoryProvider must be overridden'),
+);
+
+final backupRepositoryProvider = Provider<BackupRepository>(
+  (ref) =>
+      throw UnimplementedError('backupRepositoryProvider must be overridden'),
+);
+
+final backupFileStoreProvider = Provider<BackupFileStore>(
+  (ref) =>
+      throw UnimplementedError('backupFileStoreProvider must be overridden'),
 );
 
 /// The downloaded Mincho font registry. Startup overrides it with the loaded

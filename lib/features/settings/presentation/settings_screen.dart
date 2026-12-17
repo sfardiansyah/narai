@@ -3,12 +3,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../deck/presentation/providers.dart';
+import '../domain/backup.dart';
 import '../domain/settings.dart';
 import 'providers.dart';
 
 const _themeField = Key('settings.theme');
 const _questionFontField = Key('settings.questionFont');
 const _saveButton = Key('settings.save');
+const _exportButton = Key('settings.export');
+const _importButton = Key('settings.import');
+const _importConfirm = Key('settings.importConfirm');
+const _backupProgress = Key('settings.backupProgress');
 
 /// Global appearance settings: theme and question font.
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -21,6 +27,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   AppSettings? _settings;
   Future<void> _saving = Future<void>.value();
+  bool _backupBusy = false;
 
   @override
   void initState() {
@@ -67,6 +74,105 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await _persist(settings);
     if (!mounted) return;
     Navigator.of(context).maybePop();
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _exportBackup() async {
+    setState(() => _backupBusy = true);
+    try {
+      final contents = await ref.read(backupRepositoryProvider).export();
+      final saved = await ref
+          .read(backupFileStoreProvider)
+          .save('seikai-backup.json', contents);
+      if (!mounted) return;
+      if (saved) _showMessage(AppLocalizations.of(context).backupExported);
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage(AppLocalizations.of(context).backupExportError);
+    } finally {
+      if (mounted) setState(() => _backupBusy = false);
+    }
+  }
+
+  Future<void> _importBackup() async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.backupImportConfirmTitle),
+        content: Text(l10n.backupImportConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+          ),
+          FilledButton(
+            key: _importConfirm,
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.importBackup),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _backupBusy = true);
+    try {
+      final contents = await ref.read(backupFileStoreProvider).read();
+      if (contents == null) return;
+      final oldProviderIds = await _providerIds();
+      await ref.read(backupRepositoryProvider).import(contents);
+      await _clearKeys({...oldProviderIds, ...await _providerIds()});
+      if (!mounted) return;
+      ref.invalidate(appSettingsProvider);
+      ref.invalidate(decksProvider);
+      await _load();
+      if (!mounted) return;
+      _showMessage(AppLocalizations.of(context).backupImported);
+    } on BackupException catch (error) {
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
+      _showMessage(switch (error.error) {
+        BackupError.invalidFile => l10n.backupInvalidFile,
+        BackupError.unsupportedSchemaVersion => l10n.backupVersionMismatch(
+          error.foundVersion ?? 0,
+          error.supportedVersion ?? 0,
+        ),
+      });
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage(AppLocalizations.of(context).backupImportError);
+    } finally {
+      if (mounted) setState(() => _backupBusy = false);
+    }
+  }
+
+  Future<Set<int>> _providerIds() async {
+    try {
+      final providers = await ref.read(llmRepositoryProvider).providers();
+      return providers.map((provider) => provider.id).whereType<int>().toSet();
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// Provider ids are restored from the backup, so old device keys must not
+  /// stay attached to rows that may now describe another provider.
+  Future<void> _clearKeys(Set<int> providerIds) async {
+    if (providerIds.isEmpty) return;
+    try {
+      final keys = ref.read(llmKeyStoreProvider);
+      for (final id in providerIds) {
+        await keys.delete(id);
+      }
+    } catch (_) {
+      // Best effort: a test or preview may not wire secure storage.
+    }
   }
 
   @override
@@ -141,6 +247,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 }
               },
             ),
+            const SizedBox(height: 24),
+            Text(l10n.backup, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: _exportButton,
+                    onPressed: _backupBusy ? null : _exportBackup,
+                    icon: const Icon(Icons.upload_file),
+                    label: Text(l10n.exportBackup),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: _importButton,
+                    onPressed: _backupBusy ? null : _importBackup,
+                    icon: const Icon(Icons.download),
+                    label: Text(l10n.importBackup),
+                  ),
+                ),
+              ],
+            ),
+            if (_backupBusy) ...[
+              const SizedBox(height: 12),
+              const LinearProgressIndicator(key: _backupProgress),
+            ],
           ],
         ),
       ),

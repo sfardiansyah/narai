@@ -271,5 +271,26 @@
   "questionFontMincho": "Mincho (JLPT style)",
   "questionFontGothic": "Gothic (system font)",
   "questionFontTextbook": "Textbook style",
-  "questionFontHelp": "Mincho is downloaded with the dictionary. The system font is used until the download completes."
+  "questionFontHelp": "Mincho is downloaded with the dictionary. The system font is used until the download completes.",
+  "backup": "Backup",
+  "exportBackup": "Export database",
+  "importBackup": "Import database",
+  "backupExported": "Backup saved.",
+  "backupExportError": "Could not export the database.",
+  "backupImported": "Backup restored.",
+  "backupImportError": "Could not import the backup.",
+  "backupInvalidFile": "This is not a valid Seikai backup.",
+  "backupVersionMismatch": "Backup schema version {found} is not supported. This app uses version {supported}.",
+  "@backupVersionMismatch": {
+    "placeholders": {
+      "found": {
+        "type": "int"
+      },
+      "supported": {
+        "type": "int"
+      }
+    }
+  },
+  "backupImportConfirmTitle": "Restore backup?",
+  "backupImportConfirmBody": "This replaces all current decks, entries, cards, reviews and settings. API keys are not in the backup and must be entered again."
 }
