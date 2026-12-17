@@ -36,23 +36,46 @@ class LlmRoutesScreen extends ConsumerWidget {
               ),
             ),
             data: (routes) => ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
-                Text(l10n.taskRoutingHelp),
-                const SizedBox(height: 8),
-                for (final task in LlmTask.values)
-                  _TaskTile(
-                    task: task,
-                    provider: providers
-                        .where(
-                          (provider) =>
-                              provider.id ==
-                              _routeFor(routes, task)?.providerId,
-                        )
-                        .firstOrNull,
-                    route: _routeFor(routes, task),
-                    onTap: () => _edit(context, ref, providers, task, routes),
+                Text(
+                  l10n.taskRoutingHelp,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
+                ),
+                const SizedBox(height: 16),
+                Card(
+                  child: Column(
+                    children: [
+                      for (
+                        var index = 0;
+                        index < LlmTask.values.length;
+                        index++
+                      ) ...[
+                        if (index > 0) const Divider(height: 1),
+                        Builder(
+                          builder: (context) {
+                            final task = LlmTask.values[index];
+                            return _TaskTile(
+                              task: task,
+                              provider: providers
+                                  .where(
+                                    (provider) =>
+                                        provider.id ==
+                                        _routeFor(routes, task)?.providerId,
+                                  )
+                                  .firstOrNull,
+                              route: _routeFor(routes, task),
+                              onTap: () =>
+                                  _edit(context, ref, providers, task, routes),
+                            );
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -113,15 +136,24 @@ class _TaskTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
     final provider = this.provider;
     final detail = provider == null
         ? l10n.routeAutomatic
         : '${provider.label} · ${route?.model ?? provider.model}';
     return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(taskLabel(task, l10n)),
-      subtitle: Text(detail),
-      trailing: const Icon(Icons.chevron_right),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      title: Text(taskLabel(task, l10n), style: theme.textTheme.titleMedium),
+      subtitle: Text(
+        detail,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+      trailing: Icon(
+        Icons.chevron_right,
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
       onTap: onTap,
     );
   }
@@ -182,11 +214,9 @@ class _RouteDialogState extends State<_RouteDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           DropdownButtonFormField<int>(
+            isExpanded: true,
             initialValue: _providerId,
-            decoration: InputDecoration(
-              labelText: l10n.routeProvider,
-              border: const OutlineInputBorder(),
-            ),
+            decoration: InputDecoration(labelText: l10n.routeProvider),
             items: [
               DropdownMenuItem(
                 value: _autoProvider,
@@ -203,10 +233,7 @@ class _RouteDialogState extends State<_RouteDialog> {
           const SizedBox(height: 12),
           TextField(
             controller: _model,
-            decoration: InputDecoration(
-              labelText: l10n.routeModel,
-              border: const OutlineInputBorder(),
-            ),
+            decoration: InputDecoration(labelText: l10n.routeModel),
           ),
         ],
       ),

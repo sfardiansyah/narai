@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/widgets/ai_consent_dialog.dart';
+import '../../../core/widgets/section_header.dart';
 import '../../deck/domain/deck.dart';
 import '../../dictionary/domain/dictionary.dart';
 import '../../llm/domain/enrich.dart';
@@ -314,7 +315,7 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
           children: [
             TextField(
               key: _kanjiField,
@@ -322,23 +323,30 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
               autofocus: true,
               style: const TextStyle(locale: Locale('ja')),
               onChanged: _onKanjiChanged,
-              decoration: InputDecoration(
-                labelText: l10n.japaneseSpelling,
-                border: const OutlineInputBorder(),
-              ),
+              decoration: InputDecoration(labelText: l10n.japaneseSpelling),
             ),
             if (_notReady)
-              Text(l10n.dictionaryNotReady)
+              _LookupMessage(l10n.dictionaryNotReady)
             else if (_failed)
-              Text(
-                l10n.lookupError,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              )
+              _LookupMessage(l10n.lookupError, isError: true)
             else if (_matches case final matches? when matches.isEmpty)
-              Text(l10n.dictionaryNoMatch)
+              _LookupMessage(l10n.dictionaryNoMatch)
             else if (_matches case final matches?)
-              for (final word in matches)
-                _Suggestion(word: word, onTap: () => _select(word)),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Column(
+                  children: [
+                    for (final word in matches)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _Suggestion(
+                          word: word,
+                          onTap: () => _select(word),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             const SizedBox(height: 16),
             TextField(
               key: _readingField,
@@ -352,17 +360,11 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
                   _suggesting = false;
                 });
               },
-              decoration: InputDecoration(
-                labelText: l10n.reading,
-                border: const OutlineInputBorder(),
-              ),
+              decoration: InputDecoration(labelText: l10n.reading),
             ),
             const SizedBox(height: 16),
             InputDecorator(
-              decoration: InputDecoration(
-                labelText: l10n.writingType,
-                border: const OutlineInputBorder(),
-              ),
+              decoration: InputDecoration(labelText: l10n.writingType),
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<WritingType>(
                   key: _writingTypeField,
@@ -395,6 +397,9 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
                 child: Text(
                   '${l10n.partOfSpeech}: '
                   '${_partOfSpeechLabel(_partOfSpeech, l10n)}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             TextField(
@@ -409,12 +414,11 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
                       GlossLanguage.id => l10n.languageIndonesian,
                       GlossLanguage.en => l10n.languageEnglish,
                     },
-                border: const OutlineInputBorder(),
               ),
             ),
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton.icon(
+              child: FilledButton.tonalIcon(
                 key: _suggestButton,
                 onPressed:
                     _suggesting ||
@@ -437,12 +441,11 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
                 suggestion: suggestion,
                 onAccept: _acceptSuggestion,
               ),
-            const SizedBox(height: 24),
-            Text(
-              l10n.meaningDecoys,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
             const SizedBox(height: 8),
+            SectionHeader(
+              l10n.meaningDecoys,
+              padding: const EdgeInsets.only(top: 8, bottom: 12),
+            ),
             for (var index = 0; index < _decoys.length; index++)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -451,7 +454,6 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
                   controller: _decoys[index],
                   decoration: InputDecoration(
                     labelText: l10n.meaningDecoy(index + 1),
-                    border: const OutlineInputBorder(),
                   ),
                 ),
               ),
@@ -472,11 +474,17 @@ class _AiSuggestionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
     return Card(
       key: _suggestionCard,
+      color: scheme.surfaceContainerHigh,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: scheme.primary.withValues(alpha: 0.35)),
+      ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -529,7 +537,9 @@ class _FuriganaText extends StatelessWidget {
                 Text(
                   segment.reading,
                   locale: const Locale('ja'),
-                  style: theme.textTheme.labelSmall,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               Text(
                 segment.text,
@@ -539,6 +549,29 @@ class _FuriganaText extends StatelessWidget {
             ],
           ),
       ],
+    );
+  }
+}
+
+class _LookupMessage extends StatelessWidget {
+  const _LookupMessage(this.message, {this.isError = false});
+
+  final String message;
+  final bool isError;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Text(
+        message,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: isError
+              ? theme.colorScheme.error
+              : theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
     );
   }
 }
@@ -561,13 +594,23 @@ class _Suggestion extends StatelessWidget {
 
     return Card(
       child: ListTile(
-        title: Text(word.headword, locale: const Locale('ja')),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        title: Text(
+          word.headword,
+          locale: const Locale('ja'),
+          style: theme.textTheme.titleMedium,
+        ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(details, locale: const Locale('ja')),
             if (word.definition.isNotEmpty)
-              Text(word.definition, style: theme.textTheme.bodySmall),
+              Text(
+                word.definition,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
           ],
         ),
         onTap: onTap,

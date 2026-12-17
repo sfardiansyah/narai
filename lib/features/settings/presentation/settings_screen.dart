@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/widgets/section_header.dart';
 import '../../deck/presentation/providers.dart';
 import '../domain/backup.dart';
 import '../domain/settings.dart';
@@ -199,82 +200,89 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
-            Text(
-              l10n.appearance,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<ThemeSetting>(
-              key: _themeField,
-              initialValue: settings.theme,
-              decoration: InputDecoration(
-                labelText: l10n.theme,
-                border: const OutlineInputBorder(),
-              ),
-              items: [
-                for (final theme in ThemeSetting.values)
-                  DropdownMenuItem(
-                    value: theme,
-                    child: Text(_themeLabel(theme, l10n)),
-                  ),
-              ],
-              onChanged: (theme) {
-                if (theme != null) _change(_settings!.copyWith(theme: theme));
-              },
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<QuestionFont>(
-              key: _questionFontField,
-              initialValue: settings.questionFont,
-              decoration: InputDecoration(
-                labelText: l10n.questionFont,
-                helperText: l10n.questionFontHelp,
-                helperMaxLines: 3,
-                border: const OutlineInputBorder(),
-              ),
-              items: [
-                for (final font in QuestionFont.values)
-                  DropdownMenuItem(
-                    value: font,
-                    child: Text(_fontLabel(font, l10n)),
-                  ),
-              ],
-              onChanged: (font) {
-                if (font != null) {
-                  _change(_settings!.copyWith(questionFont: font));
-                }
-              },
-            ),
-            const SizedBox(height: 24),
-            Text(l10n.backup, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    key: _exportButton,
-                    onPressed: _backupBusy ? null : _exportBackup,
-                    icon: const Icon(Icons.upload_file),
-                    label: Text(l10n.exportBackup),
-                  ),
+            SectionHeader(l10n.appearance),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DropdownButtonFormField<ThemeSetting>(
+                      isExpanded: true,
+                      key: _themeField,
+                      initialValue: settings.theme,
+                      decoration: InputDecoration(labelText: l10n.theme),
+                      items: [
+                        for (final theme in ThemeSetting.values)
+                          DropdownMenuItem(
+                            value: theme,
+                            child: Text(_themeLabel(theme, l10n)),
+                          ),
+                      ],
+                      onChanged: (theme) {
+                        if (theme != null) {
+                          _change(_settings!.copyWith(theme: theme));
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<QuestionFont>(
+                      isExpanded: true,
+                      key: _questionFontField,
+                      initialValue: settings.questionFont,
+                      decoration: InputDecoration(
+                        labelText: l10n.questionFont,
+                        helperText: l10n.questionFontHelp,
+                        helperMaxLines: 3,
+                      ),
+                      items: [
+                        for (final font in QuestionFont.values)
+                          DropdownMenuItem(
+                            value: font,
+                            child: Text(_fontLabel(font, l10n)),
+                          ),
+                      ],
+                      onChanged: (font) {
+                        if (font != null) {
+                          _change(_settings!.copyWith(questionFont: font));
+                        }
+                      },
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    key: _importButton,
-                    onPressed: _backupBusy ? null : _importBackup,
-                    icon: const Icon(Icons.download),
-                    label: Text(l10n.importBackup),
-                  ),
-                ),
-              ],
+              ),
             ),
-            if (_backupBusy) ...[
-              const SizedBox(height: 12),
-              const LinearProgressIndicator(key: _backupProgress),
-            ],
+            const SizedBox(height: 8),
+            SectionHeader(l10n.backup),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    OutlinedButton.icon(
+                      key: _exportButton,
+                      onPressed: _backupBusy ? null : _exportBackup,
+                      icon: const Icon(Icons.upload_file),
+                      label: Text(l10n.exportBackup),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      key: _importButton,
+                      onPressed: _backupBusy ? null : _importBackup,
+                      icon: const Icon(Icons.download),
+                      label: Text(l10n.importBackup),
+                    ),
+                    if (_backupBusy) ...[
+                      const SizedBox(height: 16),
+                      const LinearProgressIndicator(key: _backupProgress),
+                    ],
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),

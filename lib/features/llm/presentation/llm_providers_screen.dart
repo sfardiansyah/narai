@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/ai_consent_dialog.dart';
 import '../domain/llm.dart';
 import 'labels.dart';
@@ -55,44 +56,46 @@ class LlmProvidersScreen extends ConsumerWidget {
             ),
           ),
           data: (providers) => providers.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      l10n.llmProvidersEmpty,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
+              ? EmptyState(
+                  icon: Icons.key_outlined,
+                  message: l10n.llmProvidersEmpty,
                 )
               : ListView(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                   children: [
                     for (final provider in providers)
-                      _ProviderCard(
-                        provider: provider,
-                        onAction: (action) => switch (action) {
-                          _ProviderAction.test => _test(context, ref, provider),
-                          _ProviderAction.consent => _grantConsent(
-                            context,
-                            ref,
-                            provider,
-                          ),
-                          _ProviderAction.revoke => _revokeConsent(
-                            context,
-                            ref,
-                            provider,
-                          ),
-                          _ProviderAction.edit => _openForm(
-                            context,
-                            ref,
-                            provider,
-                          ),
-                          _ProviderAction.delete => _delete(
-                            context,
-                            ref,
-                            provider,
-                          ),
-                        },
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _ProviderCard(
+                          provider: provider,
+                          onAction: (action) => switch (action) {
+                            _ProviderAction.test => _test(
+                              context,
+                              ref,
+                              provider,
+                            ),
+                            _ProviderAction.consent => _grantConsent(
+                              context,
+                              ref,
+                              provider,
+                            ),
+                            _ProviderAction.revoke => _revokeConsent(
+                              context,
+                              ref,
+                              provider,
+                            ),
+                            _ProviderAction.edit => _openForm(
+                              context,
+                              ref,
+                              provider,
+                            ),
+                            _ProviderAction.delete => _delete(
+                              context,
+                              ref,
+                              provider,
+                            ),
+                          },
+                        ),
                       ),
                   ],
                 ),
@@ -242,6 +245,7 @@ class _ProviderCard extends ConsumerWidget {
         ? AsyncValue<List<LlmTaskUsage>>.data(const <LlmTaskUsage>[])
         : ref.watch(providerUsageProvider(id));
 
+    final theme = Theme.of(context);
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 8, 12),
@@ -250,11 +254,14 @@ class _ProviderCard extends ConsumerWidget {
           children: [
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(provider.label),
+              title: Text(provider.label, style: theme.textTheme.titleMedium),
               subtitle: Text(
                 '${providerTypeLabel(provider.type, l10n)} · ${provider.model}'
                 '${provider.enabled ? '' : ' · ${l10n.providerDisabled}'}'
                 '${provider.aiConsented ? '' : ' · ${l10n.aiConsentOff}'}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
               trailing: PopupMenuButton<_ProviderAction>(
                 onSelected: onAction,
@@ -333,7 +340,9 @@ class _Usage extends StatelessWidget {
                 row.usage.cached,
                 row.usage.output,
               ),
-              style: Theme.of(context).textTheme.bodySmall,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
         if (capped)
           Padding(

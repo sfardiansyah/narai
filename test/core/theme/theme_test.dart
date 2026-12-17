@@ -55,4 +55,38 @@ void main() {
       expect(_contrast(colors.gradeEasy, surface), greaterThanOrEqualTo(4.5));
     }
   });
+
+  test('surface containers and feedback tints keep readable contrast', () {
+    for (final theme in [seikaiLightTheme(), seikaiDarkTheme()]) {
+      final scheme = theme.colorScheme;
+      final colors = theme.extension<SeikaiColors>()!;
+      final surfaces = [
+        scheme.surface,
+        scheme.surfaceContainerLowest,
+        scheme.surfaceContainerLow,
+        scheme.surfaceContainerHigh,
+      ];
+      for (final surface in surfaces) {
+        expect(_contrast(scheme.onSurface, surface), greaterThanOrEqualTo(4.5));
+      }
+      expect(
+        _contrast(scheme.onSurfaceVariant, scheme.surface),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        _contrast(scheme.onSurfaceVariant, scheme.surfaceContainerLow),
+        greaterThanOrEqualTo(4.5),
+      );
+      for (final feedback in [colors.correct, colors.incorrect]) {
+        final tint = Color.alphaBlend(
+          feedback.withValues(alpha: 0.12),
+          scheme.surface,
+        );
+        expect(_contrast(feedback, tint), greaterThanOrEqualTo(4.5));
+      }
+      expect(theme.cardTheme.elevation, 0);
+      expect(theme.inputDecorationTheme.filled, isTrue);
+      expect(theme.inputDecorationTheme.border, isA<OutlineInputBorder>());
+    }
+  });
 }

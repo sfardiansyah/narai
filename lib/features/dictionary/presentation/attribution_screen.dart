@@ -14,15 +14,25 @@ class AttributionScreen extends StatelessWidget {
       appBar: AppBar(title: Text(l10n.attributionTitle)),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
-            Text(l10n.attributionJmdict, style: style),
-            const SizedBox(height: 16),
-            Text(l10n.attributionJlpt, style: style),
-            const SizedBox(height: 16),
-            Text(l10n.attributionFont, style: style),
-            const SizedBox(height: 16),
-            Text(l10n.attributionChanges, style: style),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l10n.attributionJmdict, style: style),
+                    const SizedBox(height: 16),
+                    Text(l10n.attributionJlpt, style: style),
+                    const SizedBox(height: 16),
+                    Text(l10n.attributionFont, style: style),
+                    const SizedBox(height: 16),
+                    Text(l10n.attributionChanges, style: style),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),

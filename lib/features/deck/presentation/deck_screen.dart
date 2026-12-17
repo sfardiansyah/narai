@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/router/routes.dart';
+import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/load_error.dart';
 import '../../note/domain/card.dart' as domain;
 import '../../note/domain/entry.dart';
@@ -88,32 +89,45 @@ class DeckScreen extends ConsumerWidget {
             onRetry: () => ref.invalidate(entriesProvider(deck.id)),
           ),
           data: (entries) => entries.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(l10n.noEntries, textAlign: TextAlign.center),
+              ? EmptyState(
+                  icon: Icons.menu_book_outlined,
+                  message: l10n.noEntries,
+                  action: FilledButton.icon(
+                    onPressed: () async {
+                      await Navigator.of(context)
+                          .pushNamed(Routes.insert, arguments: current);
+                      ref.invalidate(entriesProvider(deck.id));
+                    },
+                    icon: const Icon(Icons.note_add_outlined),
+                    label: Text(l10n.addEntry),
                   ),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                   itemCount: entries.length,
-                  itemBuilder: (context, index) => _EntryTile(
-                    entry: entries[index].entry,
-                    cards: entries[index].cards,
-                    failedPools: entries[index].failedPools,
-                    onEdit: () async {
-                      await Navigator.of(context).pushNamed(
-                        Routes.editEntry,
-                        arguments: (deck: current, entry: entries[index].entry),
-                      );
-                      ref.invalidate(entriesProvider(deck.id));
-                      ref.invalidate(deckProvider(deck.id));
-                    },
-                    onRegenerate: () => _regenerateEntry(
-                      context,
-                      ref,
-                      current,
-                      entries[index].entry,
+                  itemBuilder: (context, index) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _EntryTile(
+                      entry: entries[index].entry,
+                      cards: entries[index].cards,
+                      failedPools: entries[index].failedPools,
+                      onEdit: () async {
+                        await Navigator.of(context).pushNamed(
+                          Routes.editEntry,
+                          arguments: (
+                            deck: current,
+                            entry: entries[index].entry,
+                          ),
+                        );
+                        ref.invalidate(entriesProvider(deck.id));
+                        ref.invalidate(deckProvider(deck.id));
+                      },
+                      onRegenerate: () => _regenerateEntry(
+                        context,
+                        ref,
+                        current,
+                        entries[index].entry,
+                      ),
                     ),
                   ),
                 ),
@@ -196,6 +210,7 @@ class _EntryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final directions = [
       for (final card in cards)
         '${faceLabel(card.promptFace, l10n)} → '
@@ -211,30 +226,33 @@ class _EntryTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: Text(
-                      entry.kanji,
-                      locale: const Locale('ja'),
-                      style: theme.textTheme.titleLarge,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          entry.kanji,
+                          locale: const Locale('ja'),
+                          style: theme.textTheme.titleLarge,
+                        ),
+                        if (entry.hasReading) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            entry.reading,
+                            locale: const Locale('ja'),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  Text(
-                    l10n.cardsCount(cards.length),
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  if (failedPools.isNotEmpty)
-                    Tooltip(
-                      message: l10n.decoyPoolFailed,
-                      child: Icon(
-                        Icons.error_outline,
-                        size: 20,
-                        color: theme.colorScheme.error,
-                      ),
-                    ),
                   IconButton(
                     tooltip: l10n.editEntry,
-                    icon: const Icon(Icons.edit, size: 20),
+                    icon: const Icon(Icons.edit_outlined, size: 20),
                     onPressed: onEdit,
                   ),
                   IconButton(
@@ -244,16 +262,48 @@ class _EntryTile extends StatelessWidget {
                   ),
                 ],
               ),
-              if (entry.hasReading)
-                Text(
-                  entry.reading,
-                  locale: const Locale('ja'),
-                  style: theme.textTheme.bodyMedium,
-                ),
-              Text(entry.gloss),
+              const SizedBox(height: 2),
+              Text(entry.gloss, style: theme.textTheme.bodyLarge),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      l10n.cardsCount(cards.length),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.onSecondaryContainer,
+                      ),
+                    ),
+                  ),
+                  if (failedPools.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Tooltip(
+                      message: l10n.decoyPoolFailed,
+                      child: Icon(
+                        Icons.error_outline,
+                        size: 18,
+                        color: scheme.error,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
               if (directions.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Text(directions, style: theme.textTheme.bodySmall),
+                Text(
+                  directions,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
               ],
             ],
           ),

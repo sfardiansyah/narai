@@ -20,6 +20,9 @@ const _unlockStability = Key('settings.unlockStability');
 const _dayBoundary = Key('settings.dayBoundary');
 const _reminder = Key('settings.reminder');
 const _reminderTime = Key('settings.reminderTime');
+const _fieldBorder = OutlineInputBorder(
+  borderRadius: BorderRadius.all(Radius.circular(12)),
+);
 
 class DeckSettingsScreen extends ConsumerStatefulWidget {
   const DeckSettingsScreen({super.key, required this.deck});
@@ -235,17 +238,18 @@ class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
               decoration: InputDecoration(
                 labelText: l10n.unlockStability,
                 helperText: l10n.unlockStabilityHelp,
-                border: const OutlineInputBorder(),
+                border: _fieldBorder,
               ),
             ),
             const SizedBox(height: 12),
             const Divider(),
             DropdownButtonFormField<int>(
+              isExpanded: true,
               key: _dayBoundary,
               initialValue: _boundaryHour,
               decoration: InputDecoration(
                 labelText: l10n.dayBoundary,
-                border: const OutlineInputBorder(),
+                border: _fieldBorder,
               ),
               items: [
                 for (var hour = 0; hour < 24; hour++)
@@ -307,10 +311,7 @@ class _NumberField extends StatelessWidget {
       key: fieldKey,
       controller: controller,
       keyboardType: TextInputType.number,
-      decoration: InputDecoration(
-        labelText: label,
-        border: const OutlineInputBorder(),
-      ),
+      decoration: InputDecoration(labelText: label, border: _fieldBorder),
     ),
   );
 }

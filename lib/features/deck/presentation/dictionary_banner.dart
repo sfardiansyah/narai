@@ -20,7 +20,8 @@ class DictionaryDownloadBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return switch (status) {
+    final scheme = Theme.of(context).colorScheme;
+    final content = switch (status) {
       DictionaryReady() => const SizedBox.shrink(),
       DictionaryChecking() => ListTile(
         key: const Key('dictionary.checking'),
@@ -33,7 +34,7 @@ class DictionaryDownloadBanner extends StatelessWidget {
       DictionaryDownloading(:final received, :final total, :final fraction) =>
         Padding(
           key: const Key('dictionary.downloading'),
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -52,7 +53,15 @@ class DictionaryDownloadBanner extends StatelessWidget {
                   ),
                 ],
               ),
-              LinearProgressIndicator(value: fraction),
+              const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: LinearProgressIndicator(
+                  value: fraction,
+                  minHeight: 6,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
             ],
           ),
         ),
@@ -85,6 +94,17 @@ class DictionaryDownloadBanner extends StatelessWidget {
         ),
       ),
     };
+    if (status is DictionaryReady) return content;
+    return Material(
+      color: scheme.surfaceContainerLow,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          content,
+          Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
+        ],
+      ),
+    );
   }
 }
 

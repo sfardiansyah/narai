@@ -67,26 +67,21 @@ class _CreateDeckScreenState extends ConsumerState<CreateDeckScreen> {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
           children: [
             TextField(
               key: _nameField,
               controller: _name,
               autofocus: true,
               onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: l10n.deckName,
-                border: const OutlineInputBorder(),
-              ),
+              decoration: InputDecoration(labelText: l10n.deckName),
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<GlossLanguage>(
+              isExpanded: true,
               key: _languageField,
               initialValue: _language,
-              decoration: InputDecoration(
-                labelText: l10n.glossLanguage,
-                border: const OutlineInputBorder(),
-              ),
+              decoration: InputDecoration(labelText: l10n.glossLanguage),
               items: [
                 for (final language in GlossLanguage.values)
                   DropdownMenuItem(
@@ -97,7 +92,12 @@ class _CreateDeckScreenState extends ConsumerState<CreateDeckScreen> {
               onChanged: (language) => setState(() => _language = language),
             ),
             const SizedBox(height: 16),
-            Text(l10n.deckLanguageLocked),
+            Text(
+              l10n.deckLanguageLocked,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
           ],
         ),
       ),

@@ -229,12 +229,10 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             DropdownButtonFormField<LlmProviderType>(
+              isExpanded: true,
               key: _typeField,
               initialValue: _type,
-              decoration: InputDecoration(
-                labelText: l10n.providerType,
-                border: const OutlineInputBorder(),
-              ),
+              decoration: InputDecoration(labelText: l10n.providerType),
               items: [
                 for (final type in LlmProviderType.values)
                   DropdownMenuItem(
@@ -258,10 +256,7 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
             TextField(
               key: _labelField,
               controller: _label,
-              decoration: InputDecoration(
-                labelText: l10n.providerLabel,
-                border: const OutlineInputBorder(),
-              ),
+              decoration: InputDecoration(labelText: l10n.providerLabel),
             ),
             if (_type == LlmProviderType.custom) ...[
               const SizedBox(height: 12),
@@ -272,7 +267,6 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
                 decoration: InputDecoration(
                   labelText: l10n.providerBaseUrl,
                   hintText: 'https://openrouter.ai/api/v1',
-                  border: const OutlineInputBorder(),
                 ),
               ),
             ],
@@ -280,10 +274,7 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
             TextField(
               key: _modelField,
               controller: _model,
-              decoration: InputDecoration(
-                labelText: l10n.providerModel,
-                border: const OutlineInputBorder(),
-              ),
+              decoration: InputDecoration(labelText: l10n.providerModel),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -297,7 +288,6 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
                 helperText: _hasKey
                     ? l10n.providerApiKeySet
                     : l10n.providerApiKeyHint,
-                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
@@ -309,7 +299,6 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
                       labelText: l10n.providerDailyTokenCap,
-                      border: const OutlineInputBorder(),
                     ),
                   ),
                 ),
@@ -322,7 +311,6 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
                     ),
                     decoration: InputDecoration(
                       labelText: l10n.providerDailyCostCap,
-                      border: const OutlineInputBorder(),
                     ),
                   ),
                 ),
@@ -332,10 +320,7 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
             TextField(
               controller: _priority,
               keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: l10n.providerPriority,
-                border: const OutlineInputBorder(),
-              ),
+              decoration: InputDecoration(labelText: l10n.providerPriority),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -357,14 +342,44 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
               label: Text(l10n.testConnection),
             ),
             if (_testResult case final result?) ...[
-              const SizedBox(height: 8),
-              Text(
-                result,
-                style: TextStyle(
-                  color: _testOk
-                      ? Theme.of(context).colorScheme.primary
-                      : Theme.of(context).colorScheme.error,
-                ),
+              const SizedBox(height: 12),
+              Builder(
+                builder: (context) {
+                  final theme = Theme.of(context);
+                  final scheme = theme.colorScheme;
+                  final accent = _testOk ? scheme.primary : scheme.error;
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Color.alphaBlend(
+                        accent.withValues(alpha: 0.1),
+                        scheme.surface,
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _testOk
+                              ? Icons.check_circle_outline
+                              : Icons.error_outline,
+                          size: 20,
+                          color: accent,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            result,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ],
           ],

@@ -242,7 +242,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
           appBar: AppBar(title: Text(l10n.review)),
           body: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
               child: _body(session, questionFamily),
             ),
           ),
@@ -323,11 +323,13 @@ class _CardView extends StatelessWidget {
                     locale: const Locale('ja'),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 Text(
                   l10n.answerPrompt,
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyLarge,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const Spacer(),
                 for (final option in sessionCard.options) ...[
@@ -355,33 +357,56 @@ class _CardView extends StatelessWidget {
                   const SizedBox(height: 12),
                 ],
                 if (answered) ...[
-                  const SizedBox(height: 4),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        review!.correct ? Icons.check_circle : Icons.cancel,
-                        color: review!.correct
-                            ? context.semanticColors.gradeGood
-                            : context.semanticColors.incorrect,
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          review!.correct
-                              ? l10n.correct
-                              : l10n.incorrect(sessionCard.answer),
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: review!.correct
-                                ? context.semanticColors.gradeGood
-                                : context.semanticColors.incorrect,
+                  const SizedBox(height: 8),
+                  Builder(
+                    builder: (context) {
+                      final feedbackColor = review!.correct
+                          ? context.semanticColors.correct
+                          : context.semanticColors.incorrect;
+                      final feedbackSurface = Color.alphaBlend(
+                        feedbackColor.withValues(alpha: 0.12),
+                        theme.colorScheme.surface,
+                      );
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: feedbackSurface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: feedbackColor.withValues(alpha: 0.35),
                           ),
                         ),
-                      ),
-                    ],
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              review!.correct
+                                  ? Icons.check_circle
+                                  : Icons.cancel,
+                              color: feedbackColor,
+                              size: 22,
+                            ),
+                            const SizedBox(width: 10),
+                            Flexible(
+                              child: Text(
+                                review!.correct
+                                    ? l10n.correct
+                                    : l10n.incorrect(sessionCard.answer),
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: feedbackColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       if (onUndo != null)
@@ -429,6 +454,7 @@ class _RecapView extends ConsumerWidget {
     final theme = Theme.of(context);
     final reviewCount = ref.watch(reviewCountProvider);
 
+    final scheme = theme.colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -436,10 +462,38 @@ class _RecapView extends ConsumerWidget {
           l10n.roundRecap(recap.roundNo),
           style: theme.textTheme.headlineSmall,
         ),
-        const SizedBox(height: 8),
-        Text(l10n.roundScore(recap.correct, recap.size)),
-        Text(l10n.averageResponse(_seconds(recap.averageMs))),
-        Text(l10n.remainingCards(recap.remaining)),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: scheme.outlineVariant),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.roundScore(recap.correct, recap.size),
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.averageResponse(_seconds(recap.averageMs)),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.remainingCards(recap.remaining),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: 16),
         Expanded(
           child: ListView(
@@ -482,9 +536,11 @@ class _RecapView extends ConsumerWidget {
           Text(l10n.averageResponse(_seconds(totals.averageMs))),
           const SizedBox(height: 12),
         ],
-        if (!recap.last)
+        if (!recap.last) ...[
+          const SizedBox(height: 12),
           FilledButton(onPressed: onNextRound, child: Text(l10n.nextRound)),
-        if (!recap.last) const SizedBox(height: 8),
+        ],
+        const SizedBox(height: 8),
         OutlinedButton(onPressed: onFinish, child: Text(l10n.finishReview)),
       ],
     );
@@ -502,26 +558,59 @@ class _FinishedView extends ConsumerWidget {
     final theme = Theme.of(context);
     final reviewCount = ref.watch(reviewCountProvider);
 
+    final scheme = theme.colorScheme;
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(l10n.noCardsDue, textAlign: TextAlign.center),
-          const SizedBox(height: 8),
-          reviewCount.when(
-            loading: () => const SizedBox.shrink(),
-            error: (error, stackTrace) => const SizedBox.shrink(),
-            data: (count) => Text(l10n.reviewCount(count)),
-          ),
-          if (totals.answers > 0) ...[
-            const SizedBox(height: 16),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHigh,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.task_alt_rounded,
+                size: 32,
+                color: scheme.primary,
+              ),
+            ),
+            const SizedBox(height: 20),
             Text(
-              l10n.sessionScore(totals.correct, totals.answers),
+              l10n.noCardsDue,
+              textAlign: TextAlign.center,
               style: theme.textTheme.titleMedium,
             ),
-            Text(l10n.averageResponse(_seconds(totals.averageMs))),
+            const SizedBox(height: 8),
+            reviewCount.when(
+              loading: () => const SizedBox.shrink(),
+              error: (error, stackTrace) => const SizedBox.shrink(),
+              data: (count) => Text(
+                l10n.reviewCount(count),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            if (totals.answers > 0) ...[
+              const SizedBox(height: 16),
+              Text(
+                l10n.sessionScore(totals.correct, totals.answers),
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.averageResponse(_seconds(totals.averageMs)),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -558,6 +647,7 @@ class _OptionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final semantic = context.semanticColors;
     Color? background;
     Color? foreground;
@@ -570,6 +660,8 @@ class _OptionButton extends StatelessWidget {
         foreground = semantic.onIncorrect;
       }
     }
+    final neutralBackground = scheme.surfaceContainerLowest;
+    final mutedNeutral = scheme.onSurface.withValues(alpha: 0.6);
     final showCheck = answered && isAnswer;
     final showCross = answered && isChosen && !isAnswer;
 
@@ -578,14 +670,16 @@ class _OptionButton extends StatelessWidget {
       child: FilledButton(
         onPressed: enabled ? onPressed : null,
         style: FilledButton.styleFrom(
-          backgroundColor: background,
-          disabledBackgroundColor: background,
-          foregroundColor: foreground,
+          backgroundColor: background ?? neutralBackground,
+          disabledBackgroundColor: background ?? neutralBackground,
+          foregroundColor: foreground ?? scheme.onSurface,
           disabledForegroundColor:
-              foreground ??
-              (answered
-                  ? theme.colorScheme.onSurface.withValues(alpha: 0.6)
-                  : null),
+              foreground ?? (answered ? mutedNeutral : scheme.onSurface),
+          side: BorderSide(
+            color: background == null
+                ? scheme.outlineVariant
+                : Colors.transparent,
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           textStyle: theme.textTheme.titleMedium?.copyWith(
             fontFamily: questionFamily,

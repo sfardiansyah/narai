@@ -4,9 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/widgets/section_header.dart';
 import '../../deck/domain/deck.dart';
 import '../application/edit_entry.dart';
-import '../domain/card.dart';
+import '../domain/card.dart' hide Card;
 import '../domain/entry.dart';
 import '../domain/face.dart';
 import 'providers.dart';
@@ -207,6 +208,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
     if (!_loaded) {
       return Scaffold(
         appBar: AppBar(title: Text(l10n.editEntry)),
@@ -232,17 +234,14 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
           children: [
             TextField(
               key: _kanjiField,
               controller: _kanji,
               style: const TextStyle(locale: Locale('ja')),
               onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: l10n.japaneseSpelling,
-                border: const OutlineInputBorder(),
-              ),
+              decoration: InputDecoration(labelText: l10n.japaneseSpelling),
             ),
             const SizedBox(height: 16),
             TextField(
@@ -250,17 +249,11 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
               controller: _reading,
               style: const TextStyle(locale: Locale('ja')),
               onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: l10n.reading,
-                border: const OutlineInputBorder(),
-              ),
+              decoration: InputDecoration(labelText: l10n.reading),
             ),
             const SizedBox(height: 16),
             InputDecorator(
-              decoration: InputDecoration(
-                labelText: l10n.writingType,
-                border: const OutlineInputBorder(),
-              ),
+              decoration: InputDecoration(labelText: l10n.writingType),
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<WritingType>(
                   key: _writingTypeField,
@@ -295,7 +288,6 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
               decoration: InputDecoration(
                 labelText: l10n.partOfSpeech,
                 helperText: l10n.partOfSpeechHelp,
-                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -304,72 +296,69 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
               controller: _exampleJa,
               style: const TextStyle(locale: Locale('ja')),
               maxLines: 2,
-              decoration: InputDecoration(
-                labelText: l10n.exampleSentence,
-                border: const OutlineInputBorder(),
-              ),
+              decoration: InputDecoration(labelText: l10n.exampleSentence),
             ),
             const SizedBox(height: 16),
             TextField(
               key: _exampleTrField,
               controller: _exampleTr,
               maxLines: 2,
-              decoration: InputDecoration(
-                labelText: l10n.exampleTranslation,
-                border: const OutlineInputBorder(),
-              ),
+              decoration: InputDecoration(labelText: l10n.exampleTranslation),
             ),
             const SizedBox(height: 16),
             TextField(
               key: _glossField,
               controller: _gloss,
               onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: l10n.gloss,
-                border: const OutlineInputBorder(),
-              ),
+              decoration: InputDecoration(labelText: l10n.gloss),
             ),
-            const SizedBox(height: 24),
-            Text(
+            const SizedBox(height: 8),
+            SectionHeader(
               l10n.decoyPools,
-              style: Theme.of(context).textTheme.titleMedium,
+              padding: const EdgeInsets.only(top: 8, bottom: 4),
             ),
             for (final face in _answerFaces)
               Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+                padding: const EdgeInsets.only(top: 12),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Text(
-                            '${_faceLabel(face, l10n)} · ${l10n.decoyPool}',
-                            style: Theme.of(context).textTheme.titleSmall,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${_faceLabel(face, l10n)} · ${l10n.decoyPool}',
+                                style: theme.textTheme.titleSmall,
+                              ),
+                            ),
+                            IconButton(
+                              key: poolRegenerateButton(face),
+                              tooltip: l10n.regeneratePool,
+                              icon: const Icon(Icons.refresh, size: 20),
+                              onPressed: () => _regeneratePool(face),
+                            ),
+                          ],
+                        ),
+                        for (var index = 0; index < 3; index++)
+                          Padding(
+                            padding: EdgeInsets.only(
+                              bottom: index < 2 ? 12 : 0,
+                            ),
+                            child: TextField(
+                              key: poolDecoyField(face, index),
+                              controller: _poolControllers[face]![index],
+                              style: const TextStyle(locale: Locale('ja')),
+                              decoration: InputDecoration(
+                                labelText: l10n.meaningDecoy(index + 1),
+                              ),
+                            ),
                           ),
-                        ),
-                        IconButton(
-                          key: poolRegenerateButton(face),
-                          tooltip: l10n.regeneratePool,
-                          icon: const Icon(Icons.refresh, size: 20),
-                          onPressed: () => _regeneratePool(face),
-                        ),
                       ],
                     ),
-                    for (var index = 0; index < 3; index++)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: TextField(
-                          key: poolDecoyField(face, index),
-                          controller: _poolControllers[face]![index],
-                          style: const TextStyle(locale: Locale('ja')),
-                          decoration: InputDecoration(
-                            labelText: l10n.meaningDecoy(index + 1),
-                            border: const OutlineInputBorder(),
-                          ),
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
               ),
           ],
