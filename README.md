@@ -40,6 +40,11 @@ dart run build_runner build --delete-conflicting-outputs
 flutter run
 ```
 
+Debug and profile builds install as **Seikai Dev**, with their own app ID and
+data. Release builds install as **Seikai** and use the production app ID, so
+`flutter run --release` replaces the production app; use `flutter run` or
+`flutter run --profile` for development.
+
 ## Test the dictionary download on a device
 
 Serve a locally built pack and point the app at its manifest:
