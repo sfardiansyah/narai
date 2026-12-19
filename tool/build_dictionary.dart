@@ -15,9 +15,9 @@ import 'dictionary_builder.dart';
 ///   --out jmdict-n5-n1.sqlite \
 ///   --manifest dictionary-manifest.json \
 ///   --version 2026-12-09 \
-///   --url https://github.com/sfardiansyah/seikai/releases/download/.../jmdict-n5-n1.sqlite \
+///   --url https://github.com/sfardiansyah/narai/releases/download/.../jmdict-n5-n1.sqlite \
 ///   --font BIZUDMincho-Regular.ttf \
-///   --font-url https://github.com/sfardiansyah/seikai/releases/download/.../BIZUDMincho-Regular.ttf
+///   --font-url https://github.com/sfardiansyah/narai/releases/download/.../BIZUDMincho-Regular.ttf
 /// ```
 ///
 /// Sources:

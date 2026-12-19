@@ -99,9 +99,9 @@ dart run tool/build_dictionary.dart \
   --out jmdict-n5-n1.sqlite \
   --manifest dictionary-manifest.json \
   --version 2026-12-09 \
-  --url https://github.com/sfardiansyah/seikai/releases/download/dictionary-2026-12-09/jmdict-n5-n1.sqlite \
+  --url https://github.com/sfardiansyah/narai/releases/download/dictionary-2026-12-09/jmdict-n5-n1.sqlite \
   --font BIZUDMincho-Regular.ttf \
-  --font-url https://github.com/sfardiansyah/seikai/releases/download/dictionary-2026-12-09/BIZUDMincho-Regular.ttf
+  --font-url https://github.com/sfardiansyah/narai/releases/download/dictionary-2026-12-09/BIZUDMincho-Regular.ttf
 ```
 
 `--levels` narrows the pack for a fixture or a smaller build; without it the
