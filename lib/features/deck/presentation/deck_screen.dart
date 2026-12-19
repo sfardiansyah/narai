@@ -11,6 +11,8 @@ import '../../../core/widgets/load_error.dart';
 import '../../note/domain/card.dart' as domain;
 import '../../note/domain/entry.dart';
 import '../../note/domain/face.dart';
+import '../../settings/domain/settings.dart';
+import '../../settings/presentation/providers.dart';
 import 'labels.dart';
 import 'providers.dart';
 import '../domain/deck.dart';
@@ -28,6 +30,9 @@ class DeckScreen extends ConsumerWidget {
     final current = ref.watch(deckProvider(deck.id)).value ?? deck;
     final entries = ref.watch(entriesProvider(deck.id));
     final hasEntries = entries.value?.isNotEmpty ?? false;
+    final fontController = ref.watch(questionFontControllerProvider);
+    final settings =
+        ref.watch(appSettingsProvider).value ?? const AppSettings();
 
     return Scaffold(
       appBar: AppBar(
@@ -82,52 +87,58 @@ class DeckScreen extends ConsumerWidget {
               ),
             )
           : null,
-      body: SafeArea(
-        child: entries.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, stackTrace) => LoadError(
-            onRetry: () => ref.invalidate(entriesProvider(deck.id)),
-          ),
-          data: (entries) => entries.isEmpty
-              ? EmptyState(
-                  icon: Icons.menu_book_outlined,
-                  message: l10n.noEntries,
-                  action: FilledButton.icon(
-                    key: const Key('deck.addEntry'),
-                    onPressed: () => _addEntry(context, ref, current),
-                    icon: const Icon(Icons.note_add_outlined),
-                    label: Text(l10n.addEntry),
-                  ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                  itemCount: entries.length,
-                  itemBuilder: (context, index) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _EntryTile(
-                      entry: entries[index].entry,
-                      cards: entries[index].cards,
-                      failedPools: entries[index].failedPools,
-                      onEdit: () async {
-                        await Navigator.of(context).pushNamed(
-                          Routes.editEntry,
-                          arguments: (
-                            deck: current,
-                            entry: entries[index].entry,
-                          ),
-                        );
-                        ref.invalidate(entriesProvider(deck.id));
-                        ref.invalidate(deckProvider(deck.id));
-                      },
-                      onRegenerate: () => _regenerateEntry(
-                        context,
-                        ref,
-                        current,
-                        entries[index].entry,
+      body: ListenableBuilder(
+        listenable: fontController,
+        builder: (context, _) => SafeArea(
+          child: entries.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, stackTrace) => LoadError(
+              onRetry: () => ref.invalidate(entriesProvider(deck.id)),
+            ),
+            data: (entries) => entries.isEmpty
+                ? EmptyState(
+                    icon: Icons.menu_book_outlined,
+                    message: l10n.noEntries,
+                    action: FilledButton.icon(
+                      key: const Key('deck.addEntry'),
+                      onPressed: () => _addEntry(context, ref, current),
+                      icon: const Icon(Icons.note_add_outlined),
+                      label: Text(l10n.addEntry),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                    itemCount: entries.length,
+                    itemBuilder: (context, index) => Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _EntryTile(
+                        entry: entries[index].entry,
+                        cards: entries[index].cards,
+                        failedPools: entries[index].failedPools,
+                        questionFamily: fontController.familyFor(
+                          settings.questionFont,
+                        ),
+                        onEdit: () async {
+                          await Navigator.of(context).pushNamed(
+                            Routes.editEntry,
+                            arguments: (
+                              deck: current,
+                              entry: entries[index].entry,
+                            ),
+                          );
+                          ref.invalidate(entriesProvider(deck.id));
+                          ref.invalidate(deckProvider(deck.id));
+                        },
+                        onRegenerate: () => _regenerateEntry(
+                          context,
+                          ref,
+                          current,
+                          entries[index].entry,
+                        ),
                       ),
                     ),
                   ),
-                ),
+          ),
         ),
       ),
     );
@@ -216,6 +227,7 @@ class _EntryTile extends StatelessWidget {
     required this.entry,
     required this.cards,
     required this.failedPools,
+    required this.questionFamily,
     required this.onEdit,
     required this.onRegenerate,
   });
@@ -223,6 +235,7 @@ class _EntryTile extends StatelessWidget {
   final Entry entry;
   final List<domain.Card> cards;
   final Set<Face> failedPools;
+  final String? questionFamily;
   final VoidCallback onEdit;
   final VoidCallback onRegenerate;
 
@@ -255,7 +268,9 @@ class _EntryTile extends StatelessWidget {
                         Text(
                           entry.kanji,
                           locale: const Locale('ja'),
-                          style: theme.textTheme.titleLarge,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontFamily: questionFamily,
+                          ),
                         ),
                         if (entry.hasReading) ...[
                           const SizedBox(height: 2),
@@ -263,6 +278,7 @@ class _EntryTile extends StatelessWidget {
                             entry.reading,
                             locale: const Locale('ja'),
                             style: theme.textTheme.bodyMedium?.copyWith(
+                              fontFamily: questionFamily,
                               color: scheme.onSurfaceVariant,
                             ),
                           ),

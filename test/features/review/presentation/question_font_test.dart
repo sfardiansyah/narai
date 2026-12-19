@@ -1,0 +1,129 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:narai/core/database/database.dart';
+import 'package:narai/core/di/providers.dart';
+import 'package:narai/core/router/app.dart';
+import 'package:narai/core/theme/question_font.dart';
+import 'package:narai/features/deck/data/deck_repository.dart';
+import 'package:narai/features/note/data/entry_repository.dart';
+import 'package:narai/features/note/domain/face.dart';
+import 'package:narai/features/review/data/review_repository.dart';
+import 'package:narai/features/review/data/study_repository.dart';
+import 'package:narai/features/settings/data/settings_repository.dart';
+import 'package:narai/features/settings/domain/settings.dart';
+
+import '../../../support/seed.dart';
+
+class _LoadedFontController extends QuestionFontController {
+  @override
+  String? familyFor(QuestionFont setting) =>
+      setting == QuestionFont.mincho ? minchoFontFamily : null;
+}
+
+void main() {
+  late AppDatabase db;
+
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    await seedReviewableEntry(db);
+  });
+
+  tearDown(() => db.close());
+
+  Future<void> pumpReview(WidgetTester tester) async {
+    final fontController = _LoadedFontController();
+    addTearDown(fontController.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          questionFontControllerProvider.overrideWithValue(fontController),
+          deckRepositoryProvider.overrideWithValue(DriftDeckRepository(db)),
+          entryRepositoryProvider.overrideWithValue(DriftEntryRepository(db)),
+          studyRepositoryProvider.overrideWithValue(DriftStudyRepository(db)),
+          reviewRepositoryProvider.overrideWithValue(DriftReviewRepository(db)),
+          settingsRepositoryProvider.overrideWithValue(
+            DriftSettingsRepository(db),
+          ),
+        ],
+        child: const NaraiApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Test deck'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('deck.startReview')));
+    await tester.pumpAndSettle();
+  }
+
+  String? optionFamily(WidgetTester tester, String label) {
+    final button = tester.widget<FilledButton>(
+      find
+          .ancestor(of: find.text(label), matching: find.byType(FilledButton))
+          .first,
+    );
+    return button.style?.textStyle?.resolve(<WidgetState>{})?.fontFamily;
+  }
+
+  testWidgets('kanji prompt uses Mincho while gloss options stay system', (
+    tester,
+  ) async {
+    await pumpReview(tester);
+
+    final prompt = tester.widget<Text>(find.text('猫'));
+    expect(prompt.style?.fontFamily, minchoFontFamily);
+    expect(prompt.locale, const Locale('ja'));
+    final optionContext = tester.element(find.text('kucing'));
+    final systemFamily = Theme.of(optionContext)
+        .textTheme
+        .titleMedium
+        ?.fontFamily;
+    expect(optionFamily(tester, 'kucing'), systemFamily);
+    expect(optionFamily(tester, 'anjing'), systemFamily);
+  });
+
+  testWidgets('gloss prompt stays system while kanji options use Mincho', (
+    tester,
+  ) async {
+    await db.delete(db.cards).go();
+    final entry = (await db.select(db.entries).get()).single;
+    final now = DateTime.now();
+    await db
+        .into(db.cards)
+        .insert(
+          CardsCompanion.insert(
+            entryId: entry.id,
+            promptFace: Face.gloss.name,
+            answerFace: Face.kanji.name,
+            due: now.subtract(const Duration(minutes: 1)),
+          ),
+        );
+    await db
+        .into(db.decoyPools)
+        .insert(
+          DecoyPoolsCompanion.insert(
+            entryId: entry.id,
+            face: Face.kanji.name,
+            items: jsonEncode(['犬', '鳥', '魚']),
+            status: const Value('ready'),
+            source: const Value('test'),
+            updatedAt: now,
+          ),
+        );
+
+    await pumpReview(tester);
+
+    final prompt = tester.widget<Text>(find.text('kucing'));
+    final systemFamily = Theme.of(tester.element(find.text('kucing')))
+        .textTheme
+        .displayLarge
+        ?.fontFamily;
+    expect(prompt.style?.fontFamily, systemFamily);
+    expect(prompt.locale, isNull);
+    expect(optionFamily(tester, '猫'), minchoFontFamily);
+  });
+}

@@ -16,8 +16,16 @@ import 'package:narai/core/router/app.dart';
 import 'package:narai/features/deck/presentation/deck_screen.dart';
 import 'package:narai/core/l10n/app_localizations.dart';
 import 'package:narai/core/di/providers.dart';
+import 'package:narai/core/theme/question_font.dart';
+import 'package:narai/features/settings/domain/settings.dart';
 
 import '../../../support/seed.dart';
+
+class _LoadedFontController extends QuestionFontController {
+  @override
+  String? familyFor(QuestionFont setting) =>
+      setting == QuestionFont.mincho ? minchoFontFamily : null;
+}
 
 void main() {
   late AppDatabase db;
@@ -28,10 +36,16 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<void> showDeck(WidgetTester tester, Deck deck) async {
+  Future<void> showDeck(
+    WidgetTester tester,
+    Deck deck, {
+    QuestionFontController? fontController,
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          if (fontController != null)
+            questionFontControllerProvider.overrideWithValue(fontController),
           deckRepositoryProvider.overrideWithValue(DriftDeckRepository(db)),
           settingsRepositoryProvider.overrideWithValue(
             DriftSettingsRepository(db),
@@ -90,6 +104,40 @@ void main() {
     expect(find.text('2 kartu'), findsOneWidget);
     expect(find.textContaining('bacaan → arti'), findsOneWidget);
     expect(find.text('kanji → arti · arti → kanji'), findsOneWidget);
+  });
+
+  testWidgets('entry kanji and reading use the loaded question font', (
+    tester,
+  ) async {
+    final entries = DriftEntryRepository(db);
+    final deck = await seedDeck(db);
+    const word = Entry(
+      id: 0,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+    );
+    await entries.add(deck.id, word, materialiseCards(word), DateTime.now());
+    final fontController = _LoadedFontController();
+    addTearDown(fontController.dispose);
+
+    await showDeck(tester, deck, fontController: fontController);
+
+    expect(
+      tester.widget<Text>(find.text('猫')).style?.fontFamily,
+      minchoFontFamily,
+    );
+    expect(
+      tester.widget<Text>(find.text('ねこ')).style?.fontFamily,
+      minchoFontFamily,
+    );
+    final gloss = tester.widget<Text>(find.text('kucing'));
+    final systemFamily = Theme.of(tester.element(find.text('kucing')))
+        .textTheme
+        .bodyLarge
+        ?.fontFamily;
+    expect(gloss.style?.fontFamily, systemFamily);
   });
 
   testWidgets('an empty deck invites the user to add a word', (tester) async {

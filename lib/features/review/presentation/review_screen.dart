@@ -7,6 +7,7 @@ import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/widgets/load_error.dart';
+import '../../note/domain/face.dart';
 import '../../settings/domain/settings.dart';
 import '../domain/build_session.dart';
 import '../domain/grade.dart';
@@ -333,6 +334,8 @@ class _CardView extends StatelessWidget {
       roundSize,
     );
     final progress = (answeredInRound / roundSize).clamp(0.0, 1.0);
+    final promptIsJapanese = sessionCard.card.promptFace != Face.gloss;
+    final answerIsJapanese = sessionCard.card.answerFace != Face.gloss;
 
     return LayoutBuilder(
       builder: (context, constraints) => Column(
@@ -369,10 +372,14 @@ class _CardView extends StatelessWidget {
                         Text(
                           sessionCard.prompt,
                           textAlign: TextAlign.center,
-                          locale: const Locale('ja'),
+                          locale: promptIsJapanese ? const Locale('ja') : null,
                           style: theme.textTheme.displayLarge?.copyWith(
-                            fontFamily: questionFamily,
-                            locale: const Locale('ja'),
+                            fontFamily: promptIsJapanese
+                                ? questionFamily
+                                : null,
+                            locale: promptIsJapanese
+                                ? const Locale('ja')
+                                : null,
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -390,7 +397,10 @@ class _CardView extends StatelessWidget {
                               Expanded(
                                 child: _OptionButton(
                                   label: option,
-                                  questionFamily: questionFamily,
+                                  questionFamily: answerIsJapanese
+                                      ? questionFamily
+                                      : null,
+                                  japanese: answerIsJapanese,
                                   isAnswer: option == sessionCard.answer,
                                   isChosen: option == review?.chosen,
                                   answered: answered,
@@ -749,6 +759,7 @@ class _OptionButton extends StatelessWidget {
   const _OptionButton({
     required this.label,
     required this.questionFamily,
+    required this.japanese,
     required this.isAnswer,
     required this.isChosen,
     required this.answered,
@@ -758,6 +769,7 @@ class _OptionButton extends StatelessWidget {
 
   final String label;
   final String? questionFamily;
+  final bool japanese;
   final bool isAnswer;
   final bool isChosen;
   final bool answered;
@@ -803,7 +815,7 @@ class _OptionButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           textStyle: theme.textTheme.titleMedium?.copyWith(
             fontFamily: questionFamily,
-            locale: const Locale('ja'),
+            locale: japanese ? const Locale('ja') : null,
           ),
         ),
         child: Row(
@@ -822,7 +834,7 @@ class _OptionButton extends StatelessWidget {
               child: Text(
                 label,
                 textAlign: TextAlign.center,
-                locale: const Locale('ja'),
+                locale: japanese ? const Locale('ja') : null,
               ),
             ),
           ],
