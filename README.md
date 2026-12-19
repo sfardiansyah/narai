@@ -124,7 +124,8 @@ The downloaded Dictionary Pack is a modified, reduced subset of:
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
   Changes: reduced to the N5–N1 word list, readings and parts of speech
   normalised into the app's pack schema, short English definitions kept as
-  insert hints, and JLPT levels joined in.
+  insert hints, and JLPT levels joined in, plus a full-JMdict normal-form index
+  used to reject same-Reading kanji Decoys (search-only forms excluded).
 - **JLPT vocabulary lists** by Jonathan Waller
   ([tanos.co.uk](https://www.tanos.co.uk/jlpt/)), licensed under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), distributed as

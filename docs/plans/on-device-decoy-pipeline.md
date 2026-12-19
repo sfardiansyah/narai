@@ -103,8 +103,8 @@ valid unknown words, zero valid-alternative Decoys, p95 ≤30 s.
 - Superseded for v1; the reconciliation above lists the decisions.
 - ADR-0001 is amended to “frozen when the pool is ready”; ADR-0002 is
   superseded by ADR-0005.
-- The debug-only bake-off screen remains as research; it and the model
-  dependencies leave the release build (issue #14).
+- The debug-only bake-off and embedding-spike screens and their native model
+  dependencies were removed from the app; the experiment results remain below.
 - Qwen3 0.6B and EmbeddingGemma 2 load and run on the Pixel 7 Pro; the results
   still stand as the reason v1 does not ship them.
 

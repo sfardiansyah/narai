@@ -48,6 +48,7 @@ abstract interface class ReadingSource {
   /// Words whose spelling or Reading exactly matches [text].
   Future<List<DictionaryWord>> search(String text);
 
-  /// Words read as [reading], the homophone candidates for Reading Decoys.
+  /// Every normal spelling read as [reading] in full JMdict, used to reject
+  /// kanji Decoys that would also be correct answers.
   Future<List<DictionaryWord>> homophones(String reading);
 }

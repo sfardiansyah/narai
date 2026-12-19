@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,7 +15,7 @@ import 'labels.dart';
 import 'providers.dart';
 import '../domain/deck.dart';
 
-enum _DeckAction { settings, regenerate, about, bakeOff, embeddingSpike }
+enum _DeckAction { settings, regenerate, about }
 
 class DeckScreen extends ConsumerWidget {
   const DeckScreen({super.key, required this.deck});
@@ -50,16 +49,6 @@ class DeckScreen extends ConsumerWidget {
                 value: _DeckAction.about,
                 child: Text(l10n.attributionTitle),
               ),
-              if (kDebugMode)
-                const PopupMenuItem(
-                  value: _DeckAction.bakeOff,
-                  child: Text('Model bake-off'),
-                ),
-              if (kDebugMode)
-                const PopupMenuItem(
-                  value: _DeckAction.embeddingSpike,
-                  child: Text('Ruri embedding spike'),
-                ),
             ],
           ),
         ],
@@ -164,10 +153,6 @@ class DeckScreen extends ConsumerWidget {
         await _regenerateDeck(context, ref, current);
       case _DeckAction.about:
         await Navigator.of(context).pushNamed(Routes.attribution);
-      case _DeckAction.bakeOff:
-        await Navigator.of(context).pushNamed(Routes.bakeOff);
-      case _DeckAction.embeddingSpike:
-        await Navigator.of(context).pushNamed(Routes.embeddingSpike);
     }
   }
 

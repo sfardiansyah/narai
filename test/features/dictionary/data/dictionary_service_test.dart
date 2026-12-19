@@ -165,6 +165,34 @@ void main() {
     },
   );
 
+  test('an installed pack without forms is discarded and replaced', () async {
+    final legacy = File('${directory.path}/${dictionaryFileName('legacy')}');
+    legacy.writeAsBytesSync(packV1);
+    final sqlite = sqlite3.open(legacy.path);
+    sqlite.execute('DROP TABLE forms');
+    sqlite.close();
+    await db
+        .into(db.dictionaryMeta)
+        .insert(
+          DictionaryMetaCompanion.insert(
+            version: 'legacy',
+            checksum: '0' * 64,
+            downloadedAt: DateTime.utc(2026, 12, 8),
+          ),
+        );
+    final dictionary = service();
+    addTearDown(dictionary.close);
+
+    await dictionary.start();
+    expect(dictionary.status, isA<DictionaryUnavailable>());
+    expect(await legacy.exists(), isFalse);
+
+    await dictionary.refresh();
+    expect(dictionary.status, isA<DictionaryReady>());
+    expect(await dictionary.search('猫'), hasLength(1));
+    expect((await db.select(db.dictionaryMeta).getSingle()).version, 'v1');
+  });
+
   test('the question font downloads with the pack and verifies', () async {
     final dictionary = service();
     addTearDown(dictionary.close);

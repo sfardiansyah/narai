@@ -26,14 +26,16 @@ over HTTPS, directly from the device:
 
 - the Japanese word and its Reading;
 - the Gloss and part of speech;
+- locally generated kanji candidates, used as hints for kanji decoys;
 - a few answers from other Entries in the same Deck, used as Decoy candidates.
 
 A Suggest request sends the word, Reading and part of speech, plus an optional
-short dictionary hint; decoy generation also uses the Gloss and same-Deck
-answers. Nothing else is sent. The developer never receives this data, does not
-store it on a server, and does not share it with anyone else. The chosen
-provider processes the data under its own privacy policy and terms. The
-connection test sends only "Reply with OK" and no user content.
+short dictionary hint; decoy generation also uses the Gloss, locally generated
+kanji candidates and same-Deck answers. Nothing else is sent. The developer
+never receives this data, does not store it on a server, and does not share it
+with anyone else. The chosen provider processes the data under its own privacy
+policy and terms. The connection test sends only "Reply with OK" and no user
+content.
 
 ## Crash reports
 

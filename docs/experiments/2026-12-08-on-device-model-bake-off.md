@@ -12,9 +12,9 @@
 - **Runtime:** `flutter_edge_ai` 2.8.0, `flutter_edge_ai_litertlm` 1.23.1.
 - **Text model:** Qwen3 0.6B, `dynamic-int4`, 345 MB `.litertlm`.
 - **Embedding model:** EmbeddingGemma 2 Text 270M, 165 MB, 768 dimensions.
-- **Harness:** `lib/presentation/bake_off_screen.dart`, opened from the deck in
-  debug builds. The screen installs the models, runs the cases, and shows raw
-  output and latency.
+- **Harness:** the debug-only bake-off screen, since removed from the app with
+  its native runtime dependencies. The screen installed the models, ran the
+  cases, and showed raw output and latency.
 
 The screen was run on the Pixel. Both models downloaded and loaded. Qwen3
 reported structured-output support (`structuredOutputSupport.isSupported`).
@@ -121,11 +121,6 @@ it needs calibration before it can be a hard gate.
 
 ## Reproduce
 
-1. Build and install the debug app.
-2. Open the deck, tap the **Model bake-off** flask.
-3. Tap **Load Qwen3 0.6B** and **Load EmbeddingGemma 2**.
-4. Tap **Run validation cases**, **Run decoy cases**, or **Run embedding
-   cases**.
-5. Expand a result to see the raw JSON and latency.
-
-The cases and prompts are in `lib/presentation/bake_off_screen.dart`.
+The debug-only harness and its native runtime dependencies were removed from
+the app. Rerunning these cases requires restoring the spike screen and
+dependencies in a branch.

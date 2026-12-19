@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:narai/core/database/database.dart';
@@ -14,6 +16,7 @@ import 'package:narai/features/note/domain/entry.dart';
 import 'package:narai/features/note/domain/face.dart';
 import 'package:narai/features/review/data/study_repository.dart';
 
+import '../../../support/fixture_dictionary.dart';
 import '../../../support/seed.dart';
 
 void main() {
@@ -90,7 +93,11 @@ void main() {
     },
   );
 
-  test('kanji Decoys for 至る preserve trailing hiragana', () async {
+  test('kanji Decoys for 至る keep hiragana and reject 到る', () async {
+    final directory = await Directory.systemTemp.createTemp('seikai_guard');
+    addTearDown(() => directory.delete(recursive: true));
+    final source = await openFixtureDictionary(directory);
+    addTearDown(source.close);
     const entry = Entry(
       id: 0,
       kanji: '至る',
@@ -98,11 +105,54 @@ void main() {
       gloss: 'mencapai',
       glossLanguage: GlossLanguage.id,
     );
-    final saved = await add(entry);
+    final saved = await entries.add(
+      deckId,
+      entry,
+      materialiseCards(entry),
+      now,
+    );
+    await FillDecoyPools(decoys: decoys, readings: source).forEntry(
+      saved,
+      deckId: deckId,
+      answerFaces: const {Face.kanji},
+      now: now,
+    );
 
     final kanji = (await decoys.poolFor(saved.id, Face.kanji))!;
     expect(kanji.status, DecoyPoolStatus.ready);
-    expect(kanji.decoys, ['到る', '致る', '室る']);
+    expect(kanji.decoys, ['致る', '室る', '窒る']);
+    expect(kanji.decoys, isNot(contains('到る')));
+  });
+
+  test('the full dictionary rejects another real homophone', () async {
+    final directory = await Directory.systemTemp.createTemp('seikai_guard');
+    addTearDown(() => directory.delete(recursive: true));
+    final source = await openFixtureDictionary(directory);
+    addTearDown(source.close);
+    const entry = Entry(
+      id: 0,
+      kanji: '反映',
+      reading: 'はんえい',
+      gloss: 'pantulan',
+      glossLanguage: GlossLanguage.id,
+    );
+    final saved = await entries.add(
+      deckId,
+      entry,
+      materialiseCards(entry),
+      now,
+    );
+    await FillDecoyPools(decoys: decoys, readings: source).forEntry(
+      saved,
+      deckId: deckId,
+      answerFaces: const {Face.kanji},
+      now: now,
+    );
+
+    final kanji = (await decoys.poolFor(saved.id, Face.kanji))!;
+    expect(kanji.status, DecoyPoolStatus.pending);
+    expect(kanji.decoys, isNot(contains('反英')));
+    expect(kanji.decoys, ['反央', '反暎']);
   });
 
   test('manual meaning Decoys make a ready gloss pool', () async {

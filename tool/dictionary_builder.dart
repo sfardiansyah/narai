@@ -28,6 +28,7 @@ class DictionaryBuilder {
     final jlpt = _readJlpt(jsonDecode(await jlptJson.readAsString()) as Map);
     final words = (jmdict['words'] as List).cast<Map>();
     final rows = <String, _WordRow>{};
+    final guardForms = _guardForms(words);
 
     // Some JLPT entries are keyed by kana (e.g. ここ) while JMdict keeps the
     // kanji forms. Resolve a kana key to a kanji row only when it names one
@@ -152,6 +153,14 @@ class DictionaryBuilder {
       ''');
       db.execute('CREATE INDEX words_headword ON words (headword)');
       db.execute('CREATE INDEX words_reading ON words (reading)');
+      db.execute('''
+        CREATE TABLE forms (
+          headword TEXT NOT NULL,
+          reading TEXT NOT NULL,
+          PRIMARY KEY (headword, reading)
+        )
+      ''');
+      db.execute('CREATE INDEX forms_reading ON forms (reading)');
       // The pack is read-only after it is built, so the FTS index can be
       // populated once; no triggers are needed.
       db.execute('''
@@ -165,6 +174,9 @@ class DictionaryBuilder {
         '(headword, reading, part_of_speech, jlpt_level, common, jmdict_id, '
         'definition, frequency_tags, uk) '
         'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      );
+      final insertForm = db.prepare(
+        'INSERT INTO forms (headword, reading) VALUES (?, ?)',
       );
       db.execute('BEGIN');
       db.execute('INSERT INTO pack_meta (version) VALUES (?)', [version]);
@@ -183,6 +195,10 @@ class DictionaryBuilder {
         ]);
       }
       insert.close();
+      for (final (headword, reading) in guardForms) {
+        insertForm.execute([headword, reading]);
+      }
+      insertForm.close();
       db.execute('INSERT INTO words_fts(words_fts) VALUES (\'rebuild\')');
 
       db.execute('COMMIT');
@@ -192,6 +208,34 @@ class DictionaryBuilder {
     }
 
     return rows.length;
+  }
+
+  /// Every normal kanji spelling and reading in full JMdict, for Decoy
+  /// validation. Search-only `sK` forms are excluded rather than treated as
+  /// valid answers.
+  Set<(String, String)> _guardForms(List<Map> words) {
+    final forms = <(String, String)>{};
+    for (final word in words) {
+      final kanji = [
+        for (final form in (word['kanji'] as List? ?? const []).cast<Map>())
+          if (!((form['tags'] as List? ?? const []).contains('sK')))
+            form['text'] as String,
+      ];
+      if (kanji.isEmpty) continue;
+      for (final kana in (word['kana'] as List? ?? const []).cast<Map>()) {
+        if ((kana['tags'] as List? ?? const []).contains('sk')) continue;
+        final reading = kana['text'] as String;
+        final applies =
+            (kana['appliesToKanji'] as List?)?.cast<String>() ?? const ['*'];
+        final all = applies.contains('*');
+        if (!all && applies.isEmpty) continue;
+        for (final headword in kanji) {
+          if (!all && !applies.contains(headword)) continue;
+          forms.add((headword, reading));
+        }
+      }
+    }
+    return forms;
   }
 
   String _definitions(Map word) {

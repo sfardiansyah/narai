@@ -75,6 +75,58 @@ void main() {
     expect(words.every((word) => word.reading == 'こうこう'), isTrue);
   });
 
+  test(
+    'homophones includes full JMdict forms outside the trimmed pack',
+    () async {
+      final source = SqliteDictionarySource.open(pack);
+      addTearDown(source.close);
+
+      expect(await source.search('至る'), isEmpty);
+      expect(
+        (await source.homophones('いたる')).map((word) => word.headword),
+        containsAll(['至る', '到る']),
+      );
+      expect(
+        (await source.homophones('はんえい')).map((word) => word.headword),
+        containsAll(['反映', '反英']),
+      );
+    },
+  );
+
+  test('homophones excludes search-only forms', () async {
+    final source = SqliteDictionarySource.open(pack);
+    addTearDown(source.close);
+
+    final headwords = (await source.homophones('しゅくしょう'))
+        .map((word) => word.headword);
+
+    expect(headwords, contains('縮小'));
+    expect(headwords, isNot(contains('縮少')));
+  });
+
+  test('homophones respects appliesToKanji', () async {
+    final source = SqliteDictionarySource.open(pack);
+    addTearDown(source.close);
+
+    expect((await source.homophones('おとな')).map((word) => word.headword), [
+      '大人',
+    ]);
+    expect((await source.homophones('だいにん')).map((word) => word.headword), [
+      '大入',
+    ]);
+  });
+
+  test('a pack without the forms table is incomplete', () {
+    final db = sqlite3.open(pack.path);
+    db.execute('DROP TABLE forms');
+    db.close();
+
+    final source = SqliteDictionarySource.open(pack);
+    addTearDown(source.close);
+
+    expect(source.isComplete, isFalse);
+  });
+
   test('kana-keyed JLPT words are searchable as typed', () async {
     final source = SqliteDictionarySource.open(pack);
     addTearDown(source.close);

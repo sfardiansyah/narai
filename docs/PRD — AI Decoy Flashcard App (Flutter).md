@@ -113,10 +113,10 @@ Each pool stores exactly 3 decoys, so every question shows 4 options. The genera
 | Pool | Source | JLPT-style patterns | Must never be |
 | --- | --- | --- | --- |
 | Reading | Local `ReadingMutator`, no AI | Voicing (けいけん / けいげん), long vs short vowel (こうこう / ここう), small っ, ゃゅょ, wrong on'yomi; for katakana words: ー, ッ, look-alikes シ/ツ and ソ/ン | The answer, or anything not in the word's own script (hiragana or katakana) |
-| Kanji | Local look-alike kanji table; LLM only when the table has no match | Similar parts (経 / 軽 / 径), a same-reading kanji swapped in, made-up compounds like 表記 questions | A real word with the same reading as the answer |
+| Kanji | Local look-alike kanji table, then LLM upgrade using local candidates as optional hints or generating its own | Similar parts (経 / 軽 / 径), a same-reading kanji swapped in, made-up compounds like 表記 questions | A real word with the same reading as the answer |
 | Meaning | LLM, written in the deck's language | Same part of speech, word form and length; same topic area | A synonym or another correct translation |
 
-**Validation (local).** Remove duplicates after normalizing, check the script, check length against the answer, and use JMdict to reject real homophones in the kanji pool.
+**Validation (local).** Remove duplicates after normalizing, check the script, check length against the answer, and use the full JMdict normal-form index to reject real same-Reading words and alternate spellings in the kanji pool. Search-only `sK` forms are not valid answers.
 
 **Verification (LLM, meaning pool only).** Ask which options could also be a correct translation of the word. The model replies with indices only, and flagged options are dropped.
 
@@ -130,7 +130,7 @@ Each pool stores exactly 3 decoys, so every question shows 4 options. The genera
 
 A new Indonesian deck with few notes has little for source 3 to draw on, so its first cards may have weaker decoys until the user types some or adds a key.
 
-**Precedence and status.** Sources rank manual first, then LLM, then fallback. Each pool is `pending`, `ready` or `failed`, and until it is ready its cards use the fallback sources. Each pool records the prompt version that produced it, so pools can be regenerated selectively after prompts improve. Any pool can be edited in the note editor, which makes it `manual`. When a key is added later, **Upgrade fallback decoys with AI** regenerates only `fallback` pools.
+**Precedence and status.** Sources rank manual first, then LLM, then fallback. Each pool is `pending`, `ready` or `failed`, and until it is ready its cards use the fallback sources. Each pool records the prompt version that produced it, so pools can be regenerated selectively after prompts improve. Any pool can be edited in the note editor, which makes it `manual`. When a key or consent is added later, the LLM upgrade regenerates `fallback` meaning pools and `fallback` or `dictionary` kanji pools; it never overwrites `manual` pools.
 
 **Bad decoy.** During review, the user can mark an option as a bad decoy. It is removed from the pool, and that pool is refilled back to 3.
 
@@ -253,7 +253,7 @@ Users add their own API keys for one or more providers, and the app calls those 
 
 The pipeline sends the LLM only what local data can't handle, because output tokens are the main cost.
 
-1. **Local first.** Readings come from rules; kanji decoys come from the look-alike table, checked against JMdict. The LLM handles only enrichment, meaning decoys and verification.
+1. **Local first.** Readings come from rules; kanji decoys start from the look-alike table, checked against JMdict. The LLM handles enrichment, meaning decoys, kanji decoys and verification, using local kanji candidates as optional hints.
 2. **One call per note.** Enrich runs only when the user taps Suggest with AI, and returns the meaning and meaning decoys together. Otherwise, meaning decoys are generated in background batches. Search-as-you-type uses local JMdict and costs no tokens.
 3. **Tiny verifier replies.** The verifier returns indices only, for example `[2]`.
 4. **Batching.** The background queue sends 10 to 20 notes per request and gets back a JSON array keyed by note id.

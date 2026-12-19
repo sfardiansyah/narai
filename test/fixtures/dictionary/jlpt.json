@@ -1,8 +1,44 @@
 {
-  "猫": [{ "reading": "ねこ", "level": 5 }],
-  "ねこ": [{ "reading": "ねこ", "level": 5 }],
-  "学校": [{ "reading": "がっこう", "level": 5 }],
-  "高校": [{ "reading": "こうこう", "level": 4 }],
-  "孝行": [{ "reading": "こうこう", "level": 4 }],
-  "挨拶": [{ "reading": "あいさつ", "level": 3 }]
+  "猫": [
+    {
+      "reading": "ねこ",
+      "level": 5
+    }
+  ],
+  "ねこ": [
+    {
+      "reading": "ねこ",
+      "level": 5
+    }
+  ],
+  "学校": [
+    {
+      "reading": "がっこう",
+      "level": 5
+    }
+  ],
+  "高校": [
+    {
+      "reading": "こうこう",
+      "level": 4
+    }
+  ],
+  "孝行": [
+    {
+      "reading": "こうこう",
+      "level": 4
+    }
+  ],
+  "挨拶": [
+    {
+      "reading": "あいさつ",
+      "level": 3
+    }
+  ],
+  "至る": [
+    {
+      "reading": "いたる",
+      "level": 3
+    }
+  ]
 }

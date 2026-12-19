@@ -10,9 +10,10 @@ import 'decoy_validator.dart';
 import 'generation_job.dart';
 import 'repositories.dart';
 
-/// Upgrades locally filled `fallback` Decoy Pools through the user's LLM. One
-/// call covers a batch of Entries, keyed by Entry id. Local validation always
-/// runs before a candidate is stored; the verifier can only drop candidates.
+/// Upgrades local Decoy Pools through the user's LLM: `fallback` meaning pools
+/// and `fallback` or `dictionary` kanji pools. One call covers a batch of
+/// Entries, keyed by Entry id. Local validation always runs before a candidate
+/// is stored; the verifier can only drop candidates.
 class UpgradeDecoyPools {
   UpgradeDecoyPools({
     required this.decoys,
@@ -28,7 +29,7 @@ class UpgradeDecoyPools {
   final DecoyValidator validator;
   final int batchSize;
 
-  static const promptVersion = 'decoys-v2';
+  static const promptVersion = 'decoys-v3';
 
   static const _candidateCount = 5;
 
@@ -49,13 +50,16 @@ class UpgradeDecoyPools {
   static const _kanjiSystem =
       'You write wrong Japanese spellings for a kanji quiz. Reply with one '
       'JSON object only.\n'
-      'The user message maps Entry ids to Japanese words and readings. Return '
-      'an object with the same ids as keys and, for each, exactly five '
-      'plausible but incorrect alternative spellings of the same length. '
-      'Keep every kana character exactly where it is in the correct spelling '
-      'and replace only kanji characters with other kanji. Never return a '
-      'real word read the same way as the correct word. No explanations and '
-      'no markdown.';
+      'The user message maps Entry ids to Japanese words and readings, and '
+      'includes local_candidates from an offline look-alike table. Treat '
+      'local_candidates as optional hints, not a fixed list: use them only '
+      'when they are plausible, and also generate your own better candidates '
+      'from kanji components and visual similarity. Return an object with '
+      'the same ids as keys and, for each, exactly five plausible but '
+      'incorrect alternative spellings of the same length. Keep every kana '
+      'character exactly where it is in the correct spelling and replace '
+      'only kanji characters with other kanji. Never return a real word read '
+      'the same way as the correct word. No explanations and no markdown.';
 
   static const _verifierSystem =
       'You check multiple-choice options for a Japanese vocabulary quiz. '
@@ -193,7 +197,7 @@ class UpgradeDecoyPools {
           source: DecoySources.llm,
           promptVersion: promptVersion,
           now: now,
-          replaceSource: DecoySources.fallback,
+          replaceSource: target.pool.source,
         );
         if (!replaced) {
           // Another writer changed the pool; it is no longer our target.
@@ -228,6 +232,7 @@ class UpgradeDecoyPools {
               '${target.entry.id}': {
                 'word': target.entry.kanji,
                 'reading': target.entry.reading,
+                if (face == Face.kanji) 'local_candidates': target.pool.decoys,
                 if (face == Face.gloss) 'gloss': target.entry.gloss,
                 if (face == Face.gloss)
                   'language': target.entry.glossLanguage.englishName,
@@ -279,7 +284,7 @@ class UpgradeDecoyPools {
     }
   }
 
-  /// Records a failed batch: already usable fallback pools stay reviewable,
+  /// Records a failed batch: already usable local pools stay reviewable,
   /// while pending ones surface `failed`. The Generation Job backs off.
   Future<void> _fail(
     List<DecoyUpgradeTarget> targets,
@@ -289,7 +294,9 @@ class UpgradeDecoyPools {
     for (final target in targets) {
       final id = target.entry.id;
       final current = await decoys.poolFor(id, face);
-      if (current == null || current.source != DecoySources.fallback) continue;
+      if (current == null || !_isUpgradeableSource(current.source, face)) {
+        continue;
+      }
       if (current.status != DecoyPoolStatus.ready) {
         final replaced = await decoys.savePool(
           entryId: id,
@@ -300,13 +307,17 @@ class UpgradeDecoyPools {
           source: current.source,
           promptVersion: current.promptVersion,
           now: now,
-          replaceSource: DecoySources.fallback,
+          replaceSource: current.source,
         );
         if (!replaced) continue;
       }
       await _recordFailure(id, face, now);
     }
   }
+
+  static bool _isUpgradeableSource(String source, Face face) =>
+      source == DecoySources.fallback ||
+      (face == Face.kanji && source == DecoySources.dictionary);
 
   Future<void> _recordFailure(int entryId, Face face, DateTime now) async {
     var job = await decoys.jobFor(entryId);

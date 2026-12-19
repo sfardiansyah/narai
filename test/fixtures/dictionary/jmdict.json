@@ -161,6 +161,198 @@
           ]
         }
       ]
+    },
+    {
+      "id": "6",
+      "kanji": [
+        {
+          "common": true,
+          "text": "至る",
+          "tags": []
+        },
+        {
+          "common": false,
+          "text": "到る",
+          "tags": []
+        }
+      ],
+      "kana": [
+        {
+          "common": true,
+          "text": "いたる",
+          "tags": [],
+          "appliesToKanji": [
+            "*"
+          ]
+        }
+      ],
+      "sense": [
+        {
+          "partOfSpeech": [
+            "v5r"
+          ],
+          "gloss": [
+            {
+              "lang": "eng",
+              "text": "to reach"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "7",
+      "kanji": [
+        {
+          "common": true,
+          "text": "縮小",
+          "tags": []
+        },
+        {
+          "common": false,
+          "text": "縮少",
+          "tags": [
+            "sK"
+          ]
+        }
+      ],
+      "kana": [
+        {
+          "common": true,
+          "text": "しゅくしょう",
+          "tags": [],
+          "appliesToKanji": [
+            "*"
+          ]
+        }
+      ],
+      "sense": [
+        {
+          "partOfSpeech": [
+            "n",
+            "vs"
+          ],
+          "gloss": [
+            {
+              "lang": "eng",
+              "text": "shrinking"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "8",
+      "kanji": [
+        {
+          "common": true,
+          "text": "反映",
+          "tags": []
+        }
+      ],
+      "kana": [
+        {
+          "common": true,
+          "text": "はんえい",
+          "tags": [],
+          "appliesToKanji": [
+            "*"
+          ]
+        }
+      ],
+      "sense": [
+        {
+          "partOfSpeech": [
+            "n",
+            "vs"
+          ],
+          "gloss": [
+            {
+              "lang": "eng",
+              "text": "reflection"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "9",
+      "kanji": [
+        {
+          "common": true,
+          "text": "反英",
+          "tags": []
+        }
+      ],
+      "kana": [
+        {
+          "common": true,
+          "text": "はんえい",
+          "tags": [],
+          "appliesToKanji": [
+            "*"
+          ]
+        }
+      ],
+      "sense": [
+        {
+          "partOfSpeech": [
+            "n"
+          ],
+          "gloss": [
+            {
+              "lang": "eng",
+              "text": "anti-British"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "10",
+      "kanji": [
+        {
+          "common": true,
+          "text": "大人",
+          "tags": []
+        },
+        {
+          "common": false,
+          "text": "大入",
+          "tags": []
+        }
+      ],
+      "kana": [
+        {
+          "common": true,
+          "text": "おとな",
+          "tags": [],
+          "appliesToKanji": [
+            "大人"
+          ]
+        },
+        {
+          "common": false,
+          "text": "だいにん",
+          "tags": [],
+          "appliesToKanji": [
+            "大入"
+          ]
+        }
+      ],
+      "sense": [
+        {
+          "partOfSpeech": [
+            "n"
+          ],
+          "gloss": [
+            {
+              "lang": "eng",
+              "text": "adult"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

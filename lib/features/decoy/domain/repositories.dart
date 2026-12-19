@@ -45,8 +45,9 @@ abstract interface class DecoyRepository {
 
   Future<List<GenerationJob>> dueJobs(DateTime now);
 
-  /// Up to [limit] `fallback` meaning or kanji pools whose Generation Job is
-  /// not backing off past [now], for an LLM upgrade.
+  /// Up to [limit] `fallback` meaning pools or `fallback`/`dictionary` kanji
+  /// pools whose Generation Job is not backing off past [now], for an LLM
+  /// upgrade.
   Future<List<DecoyUpgradeTarget>> upgradeTargets({
     required DateTime now,
     int limit = 20,

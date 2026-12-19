@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,8 +6,6 @@ import '../../features/deck/presentation/create_deck_screen.dart';
 import '../../features/deck/presentation/deck_list_screen.dart';
 import '../../features/deck/presentation/deck_screen.dart';
 import '../../features/deck/presentation/deck_settings_screen.dart';
-import '../../features/decoy/presentation/bake_off_screen.dart';
-import '../../features/decoy/presentation/embedding_spike_screen.dart';
 import '../../features/dictionary/presentation/attribution_screen.dart';
 import '../../features/llm/presentation/llm_providers_screen.dart';
 import '../../features/note/presentation/edit_entry_screen.dart';
@@ -71,6 +68,4 @@ Map<String, WidgetBuilder> naraiRoutes() => {
   Routes.attribution: (_) => const AttributionScreen(),
   Routes.llmProviders: (_) => const LlmProvidersScreen(),
   Routes.settings: (_) => const SettingsScreen(),
-  if (kDebugMode) Routes.bakeOff: (_) => const BakeOffScreen(),
-  if (kDebugMode) Routes.embeddingSpike: (_) => const EmbeddingSpikeScreen(),
 };

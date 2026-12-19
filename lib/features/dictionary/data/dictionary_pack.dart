@@ -28,6 +28,7 @@ class SqliteDictionarySource implements ReadingSource {
         'SELECT headword, reading, part_of_speech, jlpt_level, common, '
         'definition, frequency_tags, uk FROM words LIMIT 1',
       );
+      _db.select('SELECT headword, reading FROM forms LIMIT 1');
       return true;
     } on SqliteException {
       return false;
@@ -46,13 +47,22 @@ class SqliteDictionarySource implements ReadingSource {
   );
 
   @override
-  Future<List<DictionaryWord>> homophones(String reading) async => _query(
-    'SELECT headword, reading, part_of_speech, jlpt_level, common, '
-    'definition, frequency_tags, uk '
-    'FROM words WHERE reading = ? '
-    'ORDER BY common DESC, jlpt_level DESC, headword',
-    [reading],
-  );
+  Future<List<DictionaryWord>> homophones(String reading) async {
+    final query = reading.trim();
+    if (query.isEmpty) return const [];
+    return [
+      for (final row in _db.select(
+        'SELECT headword, reading FROM forms WHERE reading = ? '
+        'ORDER BY headword',
+        [query],
+      ))
+        DictionaryWord(
+          headword: row['headword'] as String,
+          reading: row['reading'] as String,
+          partOfSpeech: const [],
+        ),
+    ];
+  }
 
   List<DictionaryWord> _query(String sql, List<Object?> parameters) {
     final query = (parameters.first as String).trim();

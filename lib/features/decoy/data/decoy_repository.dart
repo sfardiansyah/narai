@@ -213,8 +213,10 @@ class DriftDecoyRepository implements DecoyRepository {
     final rows =
         await (db.select(db.decoyPools)..where(
               (pool) =>
-                  pool.source.equals(DecoySources.fallback) &
-                  pool.face.isIn([Face.gloss.name, Face.kanji.name]),
+                  (pool.source.equals(DecoySources.fallback) &
+                      pool.face.isIn([Face.gloss.name, Face.kanji.name])) |
+                  (pool.source.equals(DecoySources.dictionary) &
+                      pool.face.equals(Face.kanji.name)),
             ))
             .get();
     final targets = <DecoyUpgradeTarget>[];
@@ -240,8 +242,10 @@ class DriftDecoyRepository implements DecoyRepository {
     final rows =
         await (db.select(db.decoyPools)..where(
               (pool) =>
-                  pool.source.equals(DecoySources.fallback) &
-                  pool.face.isIn([Face.gloss.name, Face.kanji.name]),
+                  (pool.source.equals(DecoySources.fallback) &
+                      pool.face.isIn([Face.gloss.name, Face.kanji.name])) |
+                  (pool.source.equals(DecoySources.dictionary) &
+                      pool.face.equals(Face.kanji.name)),
             ))
             .get();
     DateTime? earliest;
