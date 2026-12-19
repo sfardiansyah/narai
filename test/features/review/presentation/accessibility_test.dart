@@ -91,6 +91,8 @@ void main() {
     await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('anjing'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('anjing'));
     await tester.pumpAndSettle();
 
