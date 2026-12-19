@@ -73,7 +73,8 @@ class EnrichEntry {
             'sense_hint': senseHint.trim(),
         }),
         json: true,
-        maxTokens: 360,
+        // Thinking tokens share the output budget with the JSON reply.
+        maxTokens: 4096,
         cacheKey: LlmCacheKey(
           word: word,
           reading: reading,

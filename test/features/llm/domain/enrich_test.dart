@@ -96,7 +96,7 @@ void main() {
     final request = client.requests.single;
     expect(request.task, LlmTask.enrich);
     expect(request.json, isTrue);
-    expect(request.maxTokens, lessThanOrEqualTo(400));
+    expect(request.maxTokens, 4096);
     expect(request.system.toLowerCase(), contains('json'));
     expect(
       request.cacheKey,
