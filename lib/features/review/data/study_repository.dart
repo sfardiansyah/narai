@@ -21,7 +21,13 @@ class DriftStudyRepository implements StudyRepository {
     int? deckId,
     Set<int> skip = const {},
   }) async {
-    final cards = await _due(now, deckId: deckId, skip: skip, limit: 1);
+    final cards = await _due(
+      now,
+      deckId: deckId,
+      skip: skip,
+      limit: 1,
+      randomOrder: true,
+    );
     return cards.firstOrNull;
   }
 
@@ -29,12 +35,14 @@ class DriftStudyRepository implements StudyRepository {
   Future<List<Card>> dueCards(DateTime now, {int? deckId}) =>
       _due(now, deckId: deckId);
 
-  /// The eligible due Cards in due order; [limit] keeps the earliest.
+  /// The eligible due Cards in due order, or in random order when
+  /// [randomOrder] is set; [limit] applies after ordering.
   Future<List<Card>> _due(
     DateTime now, {
     int? deckId,
     Set<int> skip = const {},
     int? limit,
+    bool randomOrder = false,
   }) async {
     final query =
         db.select(db.cards).join([
@@ -50,7 +58,11 @@ class DriftStudyRepository implements StudyRepository {
             db.cards.due.isSmallerOrEqualValue(now) &
                 db.cards.suspended.equals(false),
           )
-          ..orderBy([OrderingTerm.asc(db.cards.due)]);
+          ..orderBy([
+            randomOrder
+                ? OrderingTerm.random()
+                : OrderingTerm.asc(db.cards.due),
+          ]);
     if (deckId != null) {
       query.where(db.entries.deckId.equals(deckId));
     }

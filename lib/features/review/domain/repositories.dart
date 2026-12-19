@@ -7,9 +7,9 @@ import 'review.dart';
 import 'scheduler.dart';
 
 abstract interface class StudyRepository {
-  /// The earliest Card due at or before [now], optionally in one Deck.
-  /// Cards in [skip] are ignored; [BuildSession] uses it to pass over locked
-  /// directions without re-reading them.
+  /// A ready Card due at or before [now], picked at random, optionally in one
+  /// Deck. Cards in [skip] are ignored; [BuildSession] uses it to pass over
+  /// locked directions without re-reading them.
   Future<Card?> nextDueCard(
     DateTime now, {
     int? deckId,

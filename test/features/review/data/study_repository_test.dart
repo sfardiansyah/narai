@@ -97,6 +97,37 @@ void main() {
     expect(await study.nextDueCard(DateTime.now(), skip: {card.id}), isNull);
   });
 
+  test('nextDueCard picks randomly among due Cards', () async {
+    for (var i = 0; i < 4; i++) {
+      await seedReviewableEntry(db);
+    }
+    final cards = await db.select(db.cards).get();
+    for (var i = 0; i < cards.length; i++) {
+      await (db.update(
+        db.cards,
+      )..where((row) => row.id.equals(cards[i].id))).write(
+        CardsCompanion(
+          due: Value(now.subtract(Duration(days: cards.length - i))),
+        ),
+      );
+    }
+
+    final picked = <int>{};
+    for (var i = 0; i < 20; i++) {
+      picked.add((await study.nextDueCard(now))!.id);
+    }
+    expect(picked.length, greaterThan(1));
+
+    // Skip keeps random picks inside the remaining due Cards.
+    final skipped = <int>{};
+    for (var i = 0; i < cards.length; i++) {
+      final card = await study.nextDueCard(now, skip: skipped);
+      expect(card, isNotNull);
+      expect(skipped.add(card!.id), isTrue);
+    }
+    expect(await study.nextDueCard(now, skip: skipped), isNull);
+  });
+
   test('dueCards returns every ready Card due at or before now', () async {
     await seedReviewableEntry(db);
     await seedReviewableEntry(db);
