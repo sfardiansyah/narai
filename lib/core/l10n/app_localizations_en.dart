@@ -38,8 +38,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'The gloss language cannot be changed. To study in another language, create a new deck.';
 
   @override
-  String deckDetails(int entries, int due) {
-    return '$entries entries · $due due';
+  String entriesCount(int count) {
+    return '$count entries';
+  }
+
+  @override
+  String dueCount(int count) {
+    return '$count due';
   }
 
   @override
@@ -378,7 +383,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nextRound => 'Next round';
 
   @override
-  String get finishReview => 'Finish';
+  String get finishReview => 'Finish session';
+
+  @override
+  String get doneReview => 'Done';
+
+  @override
+  String get sessionFinished => 'Session finished.';
+
+  @override
+  String get reviewDailyLimit => 'Daily review limit reached.';
+
+  @override
+  String reviewPosition(int round, int card) {
+    return 'Round $round · Card $card';
+  }
 
   @override
   String get gradeAgain => 'Again';
@@ -548,6 +567,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settings => 'Settings';
+
+  @override
+  String get more => 'More';
 
   @override
   String get appearance => 'Appearance';

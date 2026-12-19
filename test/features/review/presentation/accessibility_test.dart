@@ -49,13 +49,59 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Test deck'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Start review'));
+    await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
 
     final prompt = tester.widget<Text>(find.text('猫'));
     expect(prompt.locale, const Locale('ja'));
     expect(prompt.style?.locale, const Locale('ja'));
     expect(prompt.style?.fontFamily, isNot(minchoFontFamily));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('answered controls and decoy reports stay reachable at 2x text', (
+    tester,
+  ) async {
+    tester.binding.platformDispatcher.localesTestValue = const [Locale('en')];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          deckRepositoryProvider.overrideWithValue(DriftDeckRepository(db)),
+          entryRepositoryProvider.overrideWithValue(DriftEntryRepository(db)),
+          studyRepositoryProvider.overrideWithValue(DriftStudyRepository(db)),
+          reviewRepositoryProvider.overrideWithValue(DriftReviewRepository(db)),
+          settingsRepositoryProvider.overrideWithValue(
+            DriftSettingsRepository(db),
+          ),
+        ],
+        child: const SeikaiApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Test deck'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('deck.startReview')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('anjing'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Wrong.'), findsOneWidget);
+    expect(find.text('Next').hitTestable(), findsOneWidget);
+    expect(find.text('Undo').hitTestable(), findsOneWidget);
+    final flag = find.byTooltip('Report bad decoy');
+    expect(flag, findsWidgets);
+    await tester.ensureVisible(flag.first);
+    await tester.pumpAndSettle();
+    expect(flag.first.hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

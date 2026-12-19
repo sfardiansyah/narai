@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/router/routes.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../deck/presentation/providers.dart';
 import '../domain/backup.dart';
@@ -281,6 +282,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ],
                   ],
                 ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SectionHeader(l10n.more),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    key: const Key('settings.llmProviders'),
+                    leading: const Icon(Icons.vpn_key_outlined),
+                    title: Text(l10n.llmProviders),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () =>
+                        Navigator.of(context).pushNamed(Routes.llmProviders),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    key: const Key('settings.about'),
+                    leading: const Icon(Icons.info_outline),
+                    title: Text(l10n.attributionTitle),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () =>
+                        Navigator.of(context).pushNamed(Routes.attribution),
+                  ),
+                ],
               ),
             ),
           ],

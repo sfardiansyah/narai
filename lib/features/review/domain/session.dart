@@ -10,6 +10,8 @@ import 'submit_answer.dart';
 
 enum ReviewPhase { card, recap, finished }
 
+enum ReviewEndReason { noCards, dailyLimit, ended }
+
 /// One answered Card on a Round.
 class SessionAnswer {
   const SessionAnswer({
@@ -88,6 +90,7 @@ class ReviewSession {
   int? _sessionId;
   int _roundNo = 1;
   ReviewPhase _phase = ReviewPhase.finished;
+  ReviewEndReason _endReason = ReviewEndReason.ended;
   final List<SessionAnswer> _roundAnswers = [];
   final List<SessionAnswer> _allAnswers = [];
   final List<SessionCard> _carry = [];
@@ -104,6 +107,8 @@ class ReviewSession {
   bool _undoing = false;
 
   ReviewPhase get phase => _phase;
+  ReviewEndReason get endReason => _endReason;
+  int get answeredInRound => _roundAnswers.length;
   SessionCard? get current => _current;
   Review? get lastReview => _lastReview;
   RoundRecap? get recap => _recap;
@@ -137,6 +142,7 @@ class ReviewSession {
     _sessionId = await reviews.startSession(settings.roundSize, now);
 
     if (_reviewsToday >= settings.dailyReviews) {
+      _endReason = ReviewEndReason.dailyLimit;
       _phase = ReviewPhase.finished;
       await _endSession();
       return;
@@ -223,6 +229,7 @@ class ReviewSession {
   }
 
   Future<void> finish() async {
+    _endReason = ReviewEndReason.ended;
     _phase = ReviewPhase.finished;
     _current = null;
     _recap = null;
@@ -369,6 +376,9 @@ class ReviewSession {
 
   Future<void> _enterRecap() async {
     if (_roundAnswers.isEmpty) {
+      _endReason = _reviewsToday >= settings.dailyReviews
+          ? ReviewEndReason.dailyLimit
+          : ReviewEndReason.noCards;
       _phase = ReviewPhase.finished;
       _current = null;
       _recap = null;

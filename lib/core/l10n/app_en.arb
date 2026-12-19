@@ -9,7 +9,22 @@
   "languageIndonesian": "Indonesian",
   "languageEnglish": "English",
   "deckLanguageLocked": "The gloss language cannot be changed. To study in another language, create a new deck.",
-  "deckDetails": "{entries} entries · {due} due",
+  "entriesCount": "{count} entries",
+  "@entriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dueCount": "{count} due",
+  "@dueCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "deckSettings": "Deck settings",
   "enabledDirections": "Enabled directions",
   "dailyLimits": "Daily limits",
@@ -159,7 +174,21 @@
     }
   },
   "nextRound": "Next round",
-  "finishReview": "Finish",
+  "finishReview": "Finish session",
+  "doneReview": "Done",
+  "sessionFinished": "Session finished.",
+  "reviewDailyLimit": "Daily review limit reached.",
+  "reviewPosition": "Round {round} · Card {card}",
+  "@reviewPosition": {
+    "placeholders": {
+      "round": {
+        "type": "int"
+      },
+      "card": {
+        "type": "int"
+      }
+    }
+  },
   "gradeAgain": "Again",
   "gradeHard": "Hard",
   "gradeGood": "Good",
@@ -265,6 +294,7 @@
   "taskEnrich": "Enrichment",
   "taskSuggest": "Suggestions",
   "settings": "Settings",
+  "more": "More",
   "appearance": "Appearance",
   "theme": "Theme",
   "themeSystem": "System",

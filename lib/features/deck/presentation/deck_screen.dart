@@ -16,6 +16,8 @@ import 'labels.dart';
 import 'providers.dart';
 import '../domain/deck.dart';
 
+enum _DeckAction { settings, regenerate, about, bakeOff, embeddingSpike }
+
 class DeckScreen extends ConsumerWidget {
   const DeckScreen({super.key, required this.deck});
 
@@ -26,62 +28,71 @@ class DeckScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final current = ref.watch(deckProvider(deck.id)).value ?? deck;
     final entries = ref.watch(entriesProvider(deck.id));
+    final hasEntries = entries.value?.isNotEmpty ?? false;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(current.name, locale: const Locale('ja')),
         actions: [
-          IconButton(
-            tooltip: l10n.attributionTitle,
-            icon: const Icon(Icons.info_outline),
-            onPressed: () =>
-                Navigator.of(context).pushNamed(Routes.attribution),
+          PopupMenuButton<_DeckAction>(
+            key: const Key('deck.menu'),
+            onSelected: (action) => _onMenu(context, ref, current, action),
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: _DeckAction.settings,
+                child: Text(l10n.deckSettings),
+              ),
+              PopupMenuItem(
+                value: _DeckAction.regenerate,
+                child: Text(l10n.regenerateDecoys),
+              ),
+              PopupMenuItem(
+                value: _DeckAction.about,
+                child: Text(l10n.attributionTitle),
+              ),
+              if (kDebugMode)
+                const PopupMenuItem(
+                  value: _DeckAction.bakeOff,
+                  child: Text('Model bake-off'),
+                ),
+              if (kDebugMode)
+                const PopupMenuItem(
+                  value: _DeckAction.embeddingSpike,
+                  child: Text('Ruri embedding spike'),
+                ),
+            ],
           ),
-          IconButton(
-            tooltip: l10n.deckSettings,
-            icon: const Icon(Icons.settings),
-            onPressed: () async {
-              await Navigator.of(context)
-                  .pushNamed(Routes.deckSettings, arguments: current);
-              ref.invalidate(deckProvider(deck.id));
-            },
-          ),
-          IconButton(
-            tooltip: l10n.regenerateDecoys,
-            icon: const Icon(Icons.refresh),
-            onPressed: () => _regenerateDeck(context, ref, current),
-          ),
-          IconButton(
-            tooltip: l10n.startReview,
-            icon: const Icon(Icons.play_arrow),
-            onPressed: () =>
-                Navigator.of(context)
-                    .pushNamed(Routes.review, arguments: current),
-          ),
-          IconButton(
-            tooltip: l10n.addEntry,
-            icon: const Icon(Icons.add),
-            onPressed: () async {
-              await Navigator.of(context)
-                  .pushNamed(Routes.insert, arguments: current);
-              ref.invalidate(entriesProvider(deck.id));
-            },
-          ),
-          if (kDebugMode)
-            IconButton(
-              tooltip: 'Model bake-off',
-              icon: const Icon(Icons.science),
-              onPressed: () => Navigator.of(context).pushNamed(Routes.bakeOff),
-            ),
-          if (kDebugMode)
-            IconButton(
-              tooltip: 'Ruri embedding spike',
-              icon: const Icon(Icons.science_outlined),
-              onPressed: () =>
-                  Navigator.of(context).pushNamed(Routes.embeddingSpike),
-            ),
         ],
       ),
+      bottomNavigationBar: hasEntries
+          ? SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        key: const Key('deck.addEntry'),
+                        onPressed: () => _addEntry(context, ref, current),
+                        child: Text(l10n.addEntry),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        key: const Key('deck.startReview'),
+                        onPressed: () =>
+                            Navigator.of(context)
+                                .pushNamed(Routes.review, arguments: current),
+                        child: Text(l10n.review),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : null,
       body: SafeArea(
         child: entries.when(
           loading: () => const Center(child: CircularProgressIndicator()),
@@ -93,11 +104,8 @@ class DeckScreen extends ConsumerWidget {
                   icon: Icons.menu_book_outlined,
                   message: l10n.noEntries,
                   action: FilledButton.icon(
-                    onPressed: () async {
-                      await Navigator.of(context)
-                          .pushNamed(Routes.insert, arguments: current);
-                      ref.invalidate(entriesProvider(deck.id));
-                    },
+                    key: const Key('deck.addEntry'),
+                    onPressed: () => _addEntry(context, ref, current),
                     icon: const Icon(Icons.note_add_outlined),
                     label: Text(l10n.addEntry),
                   ),
@@ -134,6 +142,33 @@ class DeckScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _addEntry(BuildContext context, WidgetRef ref, Deck deck) async {
+    await Navigator.of(context).pushNamed(Routes.insert, arguments: deck);
+    ref.invalidate(entriesProvider(deck.id));
+  }
+
+  Future<void> _onMenu(
+    BuildContext context,
+    WidgetRef ref,
+    Deck current,
+    _DeckAction action,
+  ) async {
+    switch (action) {
+      case _DeckAction.settings:
+        await Navigator.of(context)
+            .pushNamed(Routes.deckSettings, arguments: current);
+        ref.invalidate(deckProvider(deck.id));
+      case _DeckAction.regenerate:
+        await _regenerateDeck(context, ref, current);
+      case _DeckAction.about:
+        await Navigator.of(context).pushNamed(Routes.attribution);
+      case _DeckAction.bakeOff:
+        await Navigator.of(context).pushNamed(Routes.bakeOff);
+      case _DeckAction.embeddingSpike:
+        await Navigator.of(context).pushNamed(Routes.embeddingSpike);
+    }
   }
 
   Future<void> _regenerateDeck(

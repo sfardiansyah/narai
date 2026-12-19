@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' show LinearProgressIndicator;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:seikai/core/database/database.dart';
 import 'package:seikai/features/deck/data/deck_repository.dart';
@@ -70,7 +71,7 @@ void main() {
     await pumpApp(tester);
 
     expect(find.text('猫'), findsOneWidget);
-    await tester.tap(find.byTooltip('Mulai ulasan'));
+    await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
 
     expect(find.text('Pilih arti yang benar'), findsOneWidget);
@@ -87,12 +88,17 @@ void main() {
     await tester.tap(find.text('Berikutnya'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Tidak ada kartu yang jatuh tempo.'), findsOneWidget);
+    expect(find.text('Ronde 1'), findsOneWidget);
+    expect(find.text('1 dari 1 benar'), findsOneWidget);
     expect(find.text('Ulasan tersimpan: 1'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('review.done')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('deck.startReview')), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await pumpApp(tester);
-    await tester.tap(find.byTooltip('Mulai ulasan'));
+    await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
 
     expect(find.text('Tidak ada kartu yang jatuh tempo.'), findsOneWidget);
@@ -106,7 +112,7 @@ void main() {
     addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
 
     await pumpApp(tester);
-    await tester.tap(find.byTooltip('Mulai ulasan'));
+    await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('kucing'));
     await tester.pumpAndSettle();
@@ -129,7 +135,7 @@ void main() {
     await DriftSettingsRepository(db).save(const AppSettings(roundSize: 1));
 
     await pumpApp(tester);
-    await tester.tap(find.byTooltip('Mulai ulasan'));
+    await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('kucing'));
     await tester.pumpAndSettle();
@@ -140,11 +146,11 @@ void main() {
     expect(find.text('1 dari 1 benar'), findsOneWidget);
     expect(find.text('Selesai'), findsOneWidget);
 
-    await tester.tap(find.text('Selesai'));
+    await tester.tap(find.byKey(const Key('review.done')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Tidak ada kartu yang jatuh tempo.'), findsOneWidget);
-    expect(find.text('Ulasan tersimpan: 1'), findsOneWidget);
+    expect(find.byKey(const Key('deck.startReview')), findsOneWidget);
+    expect(find.text('Sesi selesai.'), findsNothing);
   });
 
   testWidgets('reopening review does not replay an answered Card', (
@@ -155,7 +161,7 @@ void main() {
 
     await pumpApp(tester);
 
-    await tester.tap(find.byTooltip('Mulai ulasan'));
+    await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('kucing'));
     await tester.pumpAndSettle();
@@ -164,7 +170,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Mulai ulasan'));
+    await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
 
     expect(find.text('Tidak ada kartu yang jatuh tempo.'), findsOneWidget);
@@ -178,7 +184,7 @@ void main() {
     addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
 
     await pumpApp(tester);
-    await tester.tap(find.byTooltip('Mulai ulasan'));
+    await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -207,7 +213,7 @@ void main() {
     );
 
     await pumpApp(tester);
-    await tester.tap(find.byTooltip('Mulai ulasan'));
+    await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
 
     expect(find.text('猫'), findsOneWidget);
@@ -222,7 +228,8 @@ void main() {
     await tester.tap(find.text('Berikutnya'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Tidak ada kartu yang jatuh tempo.'), findsOneWidget);
+    expect(find.text('Ronde 1'), findsOneWidget);
+    expect(find.text('Sesi: 2 dari 2 benar'), findsOneWidget);
     expect(find.text('Ulasan tersimpan: 2'), findsOneWidget);
   });
 
@@ -236,7 +243,7 @@ void main() {
     );
 
     await pumpApp(tester);
-    await tester.tap(find.byTooltip('Mulai ulasan'));
+    await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('kucing'));
     await tester.pumpAndSettle();
@@ -246,7 +253,7 @@ void main() {
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Mulai ulasan'));
+    await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
 
     expect(find.text('ねこ'), findsOneWidget);
@@ -261,6 +268,85 @@ void main() {
     expect(second.buriedUntil!.isAfter(DateTime.now()), isTrue);
   });
 
+  testWidgets('shows round position and keeps answered actions on screen', (
+    tester,
+  ) async {
+    tester.binding.platformDispatcher.localesTestValue = const [Locale('en')];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await DriftSettingsRepository(db).save(const AppSettings(roundSize: 7));
+
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const Key('deck.startReview')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Round 1 · Card 1'), findsOneWidget);
+    await tester.tap(find.text('kucing'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Next').hitTestable(), findsOneWidget);
+    expect(find.text('Undo').hitTestable(), findsOneWidget);
+    final progress = tester.widget<LinearProgressIndicator>(
+      find.byKey(const Key('review.progress')),
+    );
+    expect(progress.value, closeTo(1 / 7, 0.001));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a round can end before its configured size', (tester) async {
+    tester.binding.platformDispatcher.localesTestValue = const [Locale('id')];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    await DriftSettingsRepository(db)
+        .save(const AppSettings(roundSize: 7, dailyReviews: 1));
+
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const Key('deck.startReview')));
+    await tester.pumpAndSettle();
+    expect(find.text('Ronde 1 · Kartu 1'), findsOneWidget);
+
+    await tester.tap(find.text('kucing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Berikutnya'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ronde berikutnya'), findsNothing);
+    await tester.tap(find.byKey(const Key('review.done')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('deck.startReview')), findsOneWidget);
+  });
+
+  testWidgets('finishing early shows a summary before returning', (
+    tester,
+  ) async {
+    tester.binding.platformDispatcher.localesTestValue = const [Locale('en')];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    await addReadingDirection(
+      buriedUntil: DateTime.now().add(const Duration(days: 1)),
+    );
+    await DriftSettingsRepository(db).save(const AppSettings(roundSize: 1));
+
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const Key('deck.startReview')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('kucing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Next round'), findsOneWidget);
+    expect(find.text('Done'), findsNothing);
+    await tester.tap(find.text('Finish session'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Session finished.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('review.done')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('deck.startReview')), findsOneWidget);
+  });
+
   testWidgets('falls back to English when the device is in English', (
     tester,
   ) async {
@@ -270,7 +356,7 @@ void main() {
     await pumpApp(tester);
 
     expect(find.text('Test deck'), findsOneWidget);
-    await tester.tap(find.byTooltip('Start review'));
+    await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
 
     expect(find.text('Choose the correct meaning'), findsOneWidget);
@@ -285,7 +371,7 @@ void main() {
     await pumpApp(tester);
 
     expect(find.text('Test deck'), findsOneWidget);
-    await tester.tap(find.byTooltip('Start review'));
+    await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
 
     expect(find.text('Choose the correct meaning'), findsOneWidget);

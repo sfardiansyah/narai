@@ -121,7 +121,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Mulai ulasan'));
+    await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
 
     expect(find.text('猫'), findsOneWidget);
@@ -136,14 +136,16 @@ void main() {
     final deck = await seedDeck(db);
     await showDeck(tester, deck);
 
-    await tester.tap(find.byTooltip('Pengaturan dek'));
+    await tester.tap(find.byKey(const Key('deck.menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pengaturan dek'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('kanji → bacaan'));
     await tester.pump();
     await tester.tap(find.byKey(const Key('settings.save')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Tambah entri'));
+    await tester.tap(find.byKey(const Key('deck.addEntry')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('entry.kanji')), '猫');
     await tester.pump(const Duration(milliseconds: 300));
@@ -178,7 +180,7 @@ void main() {
 
     await tester.tap(find.text('Test deck'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Tambah entri'));
+    await tester.tap(find.byKey(const Key('deck.addEntry')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('entry.kanji')), '犬');
     await tester.pump(const Duration(milliseconds: 300));

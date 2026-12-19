@@ -74,7 +74,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Test deck'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Mulai ulasan'));
+    await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
 
     // Unanswered options must look identical, or the missing report button

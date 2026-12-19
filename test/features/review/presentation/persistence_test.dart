@@ -47,7 +47,7 @@ void main() {
 
     await pumpApp(tester);
 
-    await tester.tap(find.byTooltip('Mulai ulasan'));
+    await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
 
     expect(find.text('猫'), findsOneWidget);
@@ -65,12 +65,12 @@ void main() {
     await tester.tap(find.text('Berikutnya'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Tidak ada kartu yang jatuh tempo.'), findsOneWidget);
+    expect(find.text('Sesi: 1 dari 1 benar'), findsOneWidget);
     expect(find.text('Ulasan tersimpan: 1'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await pumpApp(tester);
-    await tester.tap(find.byTooltip('Mulai ulasan'));
+    await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
 
     expect(find.text('Tidak ada kartu yang jatuh tempo.'), findsOneWidget);
@@ -86,7 +86,7 @@ void main() {
     await pumpApp(tester);
 
     expect(find.text('Test deck'), findsOneWidget);
-    await tester.tap(find.byTooltip('Start review'));
+    await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
 
     expect(find.text('Choose the correct meaning'), findsOneWidget);
@@ -101,7 +101,7 @@ void main() {
     await pumpApp(tester);
 
     expect(find.text('Test deck'), findsOneWidget);
-    await tester.tap(find.byTooltip('Start review'));
+    await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
 
     expect(find.text('Choose the correct meaning'), findsOneWidget);

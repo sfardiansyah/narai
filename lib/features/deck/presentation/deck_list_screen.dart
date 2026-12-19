@@ -32,20 +32,6 @@ class DeckListScreen extends ConsumerWidget {
             icon: const Icon(Icons.settings_outlined),
             onPressed: () => Navigator.of(context).pushNamed(Routes.settings),
           ),
-          IconButton(
-            key: const Key('deck.about'),
-            tooltip: l10n.attributionTitle,
-            icon: const Icon(Icons.info_outline),
-            onPressed: () =>
-                Navigator.of(context).pushNamed(Routes.attribution),
-          ),
-          IconButton(
-            key: const Key('deck.llmProviders'),
-            tooltip: l10n.llmProviders,
-            icon: const Icon(Icons.vpn_key_outlined),
-            onPressed: () =>
-                Navigator.of(context).pushNamed(Routes.llmProviders),
-          ),
         ],
       ),
       floatingActionButton: decks.value?.isNotEmpty ?? false
@@ -84,6 +70,8 @@ class DeckListScreen extends ConsumerWidget {
                           child: _DeckTile(
                             summary: decks[index],
                             onTap: () => _open(context, ref, decks[index].deck),
+                            onReview: () =>
+                                _review(context, ref, decks[index].deck),
                           ),
                         ),
                       ),
@@ -95,13 +83,22 @@ class DeckListScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _create(BuildContext context, WidgetRef ref) async {
-    await Navigator.of(context).pushNamed(Routes.createDeck);
-    ref.invalidate(decksProvider);
-  }
+  Future<void> _create(BuildContext context, WidgetRef ref) =>
+      _pushAndRefresh(context, ref, Routes.createDeck);
 
-  Future<void> _open(BuildContext context, WidgetRef ref, Deck deck) async {
-    await Navigator.of(context).pushNamed(Routes.deck, arguments: deck);
+  Future<void> _open(BuildContext context, WidgetRef ref, Deck deck) =>
+      _pushAndRefresh(context, ref, Routes.deck, deck);
+
+  Future<void> _review(BuildContext context, WidgetRef ref, Deck deck) =>
+      _pushAndRefresh(context, ref, Routes.review, deck);
+
+  Future<void> _pushAndRefresh(
+    BuildContext context,
+    WidgetRef ref,
+    String route, [
+    Object? arguments,
+  ]) async {
+    await Navigator.of(context).pushNamed(route, arguments: arguments);
     ref.invalidate(decksProvider);
   }
 }
@@ -128,10 +125,15 @@ class _EmptyDecks extends StatelessWidget {
 }
 
 class _DeckTile extends StatelessWidget {
-  const _DeckTile({required this.summary, required this.onTap});
+  const _DeckTile({
+    required this.summary,
+    required this.onTap,
+    required this.onReview,
+  });
 
   final DeckWithCounts summary;
   final VoidCallback onTap;
+  final VoidCallback onReview;
 
   @override
   Widget build(BuildContext context) {
@@ -139,59 +141,104 @@ class _DeckTile extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final deck = summary.deck;
+    final hasDue = summary.dueCount > 0;
     return Card(
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  Icons.style_outlined,
-                  color: scheme.onPrimaryContainer,
-                ),
+      child: Column(
+        children: [
+          InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(
+                      Icons.style_outlined,
+                      color: scheme.onPrimaryContainer,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          deck.name,
+                          locale: const Locale('ja'),
+                          style: theme.textTheme.titleLarge,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          glossLanguageLabel(deck.language, l10n),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              l10n.entriesCount(summary.entryCount),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: hasDue
+                                    ? scheme.primaryContainer
+                                    : scheme.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                l10n.dueCount(summary.dueCount),
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: hasDue
+                                      ? scheme.onPrimaryContainer
+                                      : scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+                ],
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      deck.name,
-                      locale: const Locale('ja'),
-                      style: theme.textTheme.titleLarge,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      glossLanguageLabel(deck.language, l10n),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      l10n.deckDetails(summary.entryCount, summary.dueCount),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
-            ],
+            ),
           ),
-        ),
+          if (hasDue)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  key: Key('deck.review.${deck.id}'),
+                  onPressed: onReview,
+                  icon: const Icon(Icons.play_arrow),
+                  label: Text(l10n.review),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

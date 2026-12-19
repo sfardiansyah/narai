@@ -171,14 +171,23 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
     _startTimerAfterFrame();
   }
 
-  Future<void> _finish() async {
+  Future<bool> _endSession() async {
     final session = _session;
-    if (session == null) return;
-    await session.finish();
-    if (!mounted) return;
-    setState(() {});
+    if (session != null) await session.finish();
+    if (!mounted) return false;
     ref.invalidate(reviewCountProvider);
     _syncReminder();
+    return true;
+  }
+
+  Future<void> _finish() async {
+    if (!await _endSession()) return;
+    setState(() {});
+  }
+
+  Future<void> _done() async {
+    if (!await _endSession() || !mounted) return;
+    Navigator.of(context).maybePop();
   }
 
   Future<void> _undo() async {
@@ -262,6 +271,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
         review: session.lastReview,
         submitting: false,
         questionFamily: questionFamily,
+        roundNo: session.roundNo,
+        answeredInRound: session.answeredInRound,
+        roundSize: session.settings.roundSize,
         onSelect: (option) => _select(session.current!, option),
         onReport: (option) => _report(session.current!, option),
         onNext: _next,
@@ -272,8 +284,13 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
         totals: session.totals,
         onNextRound: _nextRound,
         onFinish: _finish,
+        onDone: _done,
       ),
-      _ => _FinishedView(totals: session.totals),
+      _ => _FinishedView(
+        reason: session.endReason,
+        totals: session.totals,
+        onDone: () => Navigator.of(context).maybePop(),
+      ),
     };
   }
 }
@@ -284,6 +301,9 @@ class _CardView extends StatelessWidget {
     required this.review,
     required this.submitting,
     required this.questionFamily,
+    required this.roundNo,
+    required this.answeredInRound,
+    required this.roundSize,
     required this.onSelect,
     required this.onReport,
     required this.onNext,
@@ -294,6 +314,9 @@ class _CardView extends StatelessWidget {
   final Review? review;
   final bool submitting;
   final String? questionFamily;
+  final int roundNo;
+  final int answeredInRound;
+  final int roundSize;
   final ValueChanged<String> onSelect;
   final ValueChanged<String> onReport;
   final VoidCallback onNext;
@@ -303,133 +326,199 @@ class _CardView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final answered = review != null;
+    final cardNumber = (answeredInRound + (answered ? 0 : 1)).clamp(
+      1,
+      roundSize,
+    );
+    final progress = (answeredInRound / roundSize).clamp(0.0, 1.0);
 
     return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: constraints.maxHeight),
-          child: IntrinsicHeight(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Spacer(),
-                Text(
-                  sessionCard.prompt,
-                  textAlign: TextAlign.center,
-                  locale: const Locale('ja'),
-                  style: theme.textTheme.displayLarge?.copyWith(
-                    fontFamily: questionFamily,
-                    locale: const Locale('ja'),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  l10n.answerPrompt,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const Spacer(),
-                for (final option in sessionCard.options) ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _OptionButton(
-                          label: option,
-                          questionFamily: questionFamily,
-                          isAnswer: option == sessionCard.answer,
-                          isChosen: option == review?.chosen,
-                          answered: answered,
-                          enabled: !answered && !submitting,
-                          onPressed: () => onSelect(option),
-                        ),
-                      ),
-                      if (answered && option != sessionCard.answer)
-                        IconButton(
-                          tooltip: l10n.reportDecoy,
-                          icon: const Icon(Icons.flag_outlined),
-                          onPressed: submitting ? null : () => onReport(option),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                if (answered) ...[
-                  const SizedBox(height: 8),
-                  Builder(
-                    builder: (context) {
-                      final feedbackColor = review!.correct
-                          ? context.semanticColors.correct
-                          : context.semanticColors.incorrect;
-                      final feedbackSurface = Color.alphaBlend(
-                        feedbackColor.withValues(alpha: 0.12),
-                        theme.colorScheme.surface,
-                      );
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: feedbackSurface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: feedbackColor.withValues(alpha: 0.35),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              review!.correct
-                                  ? Icons.check_circle
-                                  : Icons.cancel,
-                              color: feedbackColor,
-                              size: 22,
-                            ),
-                            const SizedBox(width: 10),
-                            Flexible(
-                              child: Text(
-                                review!.correct
-                                    ? l10n.correct
-                                    : l10n.incorrect(sessionCard.answer),
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  color: feedbackColor,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      if (onUndo != null)
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: onUndo,
-                            child: Text(l10n.undo),
-                          ),
-                        ),
-                      if (onUndo != null) const SizedBox(width: 12),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: onNext,
-                          child: Text(l10n.next),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
+      builder: (context, constraints) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.reviewPosition(roundNo, cardNumber),
+            key: const Key('review.position'),
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: scheme.onSurfaceVariant,
             ),
           ),
-        ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              key: const Key('review.progress'),
+              value: progress,
+              minHeight: 6,
+            ),
+          ),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, contentConstraints) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: contentConstraints.maxHeight,
+                  ),
+                  child: IntrinsicHeight(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Spacer(),
+                        Text(
+                          sessionCard.prompt,
+                          textAlign: TextAlign.center,
+                          locale: const Locale('ja'),
+                          style: theme.textTheme.displayLarge?.copyWith(
+                            fontFamily: questionFamily,
+                            locale: const Locale('ja'),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          l10n.answerPrompt,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const Spacer(),
+                        for (final option in sessionCard.options) ...[
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _OptionButton(
+                                  label: option,
+                                  questionFamily: questionFamily,
+                                  isAnswer: option == sessionCard.answer,
+                                  isChosen: option == review?.chosen,
+                                  answered: answered,
+                                  enabled: !answered && !submitting,
+                                  onPressed: () => onSelect(option),
+                                ),
+                              ),
+                              if (answered && option != sessionCard.answer)
+                                IconButton(
+                                  tooltip: l10n.reportDecoy,
+                                  icon: const Icon(Icons.flag_outlined),
+                                  onPressed: submitting
+                                      ? null
+                                      : () => onReport(option),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (answered)
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: constraints.maxHeight * 0.6,
+              ),
+              child: _AnsweredFooter(
+                review: review!,
+                answer: sessionCard.answer,
+                onUndo: onUndo,
+                onNext: onNext,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AnsweredFooter extends StatelessWidget {
+  const _AnsweredFooter({
+    required this.review,
+    required this.answer,
+    required this.onUndo,
+    required this.onNext,
+  });
+
+  final Review review;
+  final String answer;
+  final VoidCallback? onUndo;
+  final VoidCallback onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final feedbackColor = review.correct
+        ? context.semanticColors.correct
+        : context.semanticColors.incorrect;
+    final feedbackSurface = Color.alphaBlend(
+      feedbackColor.withValues(alpha: 0.12),
+      theme.colorScheme.surface,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: feedbackSurface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: feedbackColor.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      review.correct ? Icons.check_circle : Icons.cancel,
+                      color: feedbackColor,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        review.correct ? l10n.correct : l10n.incorrect(answer),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: feedbackColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              if (onUndo != null)
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: onUndo,
+                    child: Text(l10n.undo),
+                  ),
+                ),
+              if (onUndo != null) const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(onPressed: onNext, child: Text(l10n.next)),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -441,60 +530,50 @@ class _RecapView extends ConsumerWidget {
     required this.totals,
     required this.onNextRound,
     required this.onFinish,
+    required this.onDone,
   });
 
   final RoundRecap recap;
   final SessionTotals totals;
   final VoidCallback onNextRound;
   final VoidCallback onFinish;
+  final VoidCallback onDone;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final reviewCount = ref.watch(reviewCountProvider);
-
     final scheme = theme.colorScheme;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           l10n.roundRecap(recap.roundNo),
+          style: theme.textTheme.labelLarge?.copyWith(color: scheme.primary),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          l10n.roundScore(recap.correct, recap.size),
           style: theme.textTheme.headlineSmall,
         ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: scheme.outlineVariant),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l10n.roundScore(recap.correct, recap.size),
-                style: theme.textTheme.titleMedium,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                l10n.averageResponse(_seconds(recap.averageMs)),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                l10n.remainingCards(recap.remaining),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+        const SizedBox(height: 8),
+        Text(
+          l10n.averageResponse(_seconds(recap.averageMs)),
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: scheme.onSurfaceVariant,
           ),
         ),
-        const SizedBox(height: 16),
+        if (!recap.last) ...[
+          const SizedBox(height: 2),
+          Text(
+            l10n.remainingCards(recap.remaining),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
         Expanded(
           child: ListView(
             children: [
@@ -516,49 +595,57 @@ class _RecapView extends ConsumerWidget {
                     ),
                   ),
                 ),
+              if (recap.last) ...[
+                const SizedBox(height: 12),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: _SessionSummary(totals: totals),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
-        if (recap.last) ...[
-          const Divider(),
-          Text(l10n.noCardsDue),
-          const SizedBox(height: 8),
-          reviewCount.when(
-            loading: () => const SizedBox.shrink(),
-            error: (error, stackTrace) => const SizedBox.shrink(),
-            data: (count) => Text(l10n.reviewCount(count)),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            l10n.sessionScore(totals.correct, totals.answers),
-            style: theme.textTheme.titleMedium,
-          ),
-          Text(l10n.averageResponse(_seconds(totals.averageMs))),
-          const SizedBox(height: 12),
-        ],
-        if (!recap.last) ...[
-          const SizedBox(height: 12),
+        const SizedBox(height: 12),
+        if (recap.last)
+          FilledButton(
+            key: const Key('review.done'),
+            onPressed: onDone,
+            child: Text(l10n.doneReview),
+          )
+        else ...[
           FilledButton(onPressed: onNextRound, child: Text(l10n.nextRound)),
+          const SizedBox(height: 8),
+          OutlinedButton(onPressed: onFinish, child: Text(l10n.finishReview)),
         ],
-        const SizedBox(height: 8),
-        OutlinedButton(onPressed: onFinish, child: Text(l10n.finishReview)),
       ],
     );
   }
 }
 
 class _FinishedView extends ConsumerWidget {
-  const _FinishedView({required this.totals});
+  const _FinishedView({
+    required this.reason,
+    required this.totals,
+    required this.onDone,
+  });
 
+  final ReviewEndReason reason;
   final SessionTotals totals;
+  final VoidCallback onDone;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final reviewCount = ref.watch(reviewCountProvider);
-
     final scheme = theme.colorScheme;
+    final heading = switch (reason) {
+      ReviewEndReason.noCards => l10n.noCardsDue,
+      ReviewEndReason.dailyLimit => l10n.reviewDailyLimit,
+      ReviewEndReason.ended => l10n.sessionFinished,
+    };
+
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -580,38 +667,71 @@ class _FinishedView extends ConsumerWidget {
             ),
             const SizedBox(height: 20),
             Text(
-              l10n.noCardsDue,
+              heading,
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium,
+              style: theme.textTheme.titleLarge,
             ),
-            const SizedBox(height: 8),
-            reviewCount.when(
-              loading: () => const SizedBox.shrink(),
-              error: (error, stackTrace) => const SizedBox.shrink(),
-              data: (count) => Text(
-                l10n.reviewCount(count),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
+            const SizedBox(height: 16),
+            _SessionSummary(totals: totals, centered: true),
+            const SizedBox(height: 24),
+            FilledButton(
+              key: const Key('review.done'),
+              onPressed: onDone,
+              child: Text(l10n.doneReview),
             ),
-            if (totals.answers > 0) ...[
-              const SizedBox(height: 16),
-              Text(
-                l10n.sessionScore(totals.correct, totals.answers),
-                style: theme.textTheme.titleMedium,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                l10n.averageResponse(_seconds(totals.averageMs)),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
           ],
         ),
       ),
+    );
+  }
+}
+
+class _SessionSummary extends ConsumerWidget {
+  const _SessionSummary({required this.totals, this.centered = false});
+
+  final SessionTotals totals;
+  final bool centered;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final reviewCount = ref.watch(reviewCountProvider);
+    final alignment = centered
+        ? CrossAxisAlignment.center
+        : CrossAxisAlignment.start;
+
+    return Column(
+      crossAxisAlignment: alignment,
+      children: [
+        if (totals.answers > 0) ...[
+          Text(
+            l10n.sessionScore(totals.correct, totals.answers),
+            style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            l10n.averageResponse(_seconds(totals.averageMs)),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        reviewCount.when(
+          loading: () => const SizedBox.shrink(),
+          error: (error, stackTrace) => const SizedBox.shrink(),
+          data: (count) => Padding(
+            padding: EdgeInsets.only(top: totals.answers > 0 ? 4 : 0),
+            child: Text(
+              l10n.reviewCount(count),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

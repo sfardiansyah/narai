@@ -9,13 +9,18 @@
   "languageIndonesian": "Bahasa Indonesia",
   "languageEnglish": "Inggris",
   "deckLanguageLocked": "Bahasa arti tidak dapat diubah. Untuk belajar dalam bahasa lain, buat dek baru.",
-  "deckDetails": "{entries} entri · {due} jatuh tempo",
-  "@deckDetails": {
+  "entriesCount": "{count} entri",
+  "@entriesCount": {
     "placeholders": {
-      "entries": {
+      "count": {
         "type": "int"
-      },
-      "due": {
+      }
+    }
+  },
+  "dueCount": "{count} jatuh tempo",
+  "@dueCount": {
+    "placeholders": {
+      "count": {
         "type": "int"
       }
     }
@@ -197,7 +202,21 @@
     }
   },
   "nextRound": "Ronde berikutnya",
-  "finishReview": "Selesai",
+  "finishReview": "Akhiri sesi",
+  "doneReview": "Selesai",
+  "sessionFinished": "Sesi selesai.",
+  "reviewDailyLimit": "Batas ulasan harian tercapai.",
+  "reviewPosition": "Ronde {round} · Kartu {card}",
+  "@reviewPosition": {
+    "placeholders": {
+      "round": {
+        "type": "int"
+      },
+      "card": {
+        "type": "int"
+      }
+    }
+  },
   "gradeAgain": "Ulangi",
   "gradeHard": "Sulit",
   "gradeGood": "Baik",
@@ -303,6 +322,7 @@
   "taskEnrich": "Pengayaan",
   "taskSuggest": "Saran",
   "settings": "Pengaturan",
+  "more": "Lainnya",
   "appearance": "Tampilan",
   "theme": "Tema",
   "themeSystem": "Sistem",

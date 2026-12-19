@@ -149,11 +149,17 @@ abstract class AppLocalizations {
   /// **'Bahasa arti tidak dapat diubah. Untuk belajar dalam bahasa lain, buat dek baru.'**
   String get deckLanguageLocked;
 
-  /// No description provided for @deckDetails.
+  /// No description provided for @entriesCount.
   ///
   /// In id, this message translates to:
-  /// **'{entries} entri · {due} jatuh tempo'**
-  String deckDetails(int entries, int due);
+  /// **'{count} entri'**
+  String entriesCount(int count);
+
+  /// No description provided for @dueCount.
+  ///
+  /// In id, this message translates to:
+  /// **'{count} jatuh tempo'**
+  String dueCount(int count);
 
   /// No description provided for @deckSettings.
   ///
@@ -764,8 +770,32 @@ abstract class AppLocalizations {
   /// No description provided for @finishReview.
   ///
   /// In id, this message translates to:
-  /// **'Selesai'**
+  /// **'Akhiri sesi'**
   String get finishReview;
+
+  /// No description provided for @doneReview.
+  ///
+  /// In id, this message translates to:
+  /// **'Selesai'**
+  String get doneReview;
+
+  /// No description provided for @sessionFinished.
+  ///
+  /// In id, this message translates to:
+  /// **'Sesi selesai.'**
+  String get sessionFinished;
+
+  /// No description provided for @reviewDailyLimit.
+  ///
+  /// In id, this message translates to:
+  /// **'Batas ulasan harian tercapai.'**
+  String get reviewDailyLimit;
+
+  /// No description provided for @reviewPosition.
+  ///
+  /// In id, this message translates to:
+  /// **'Ronde {round} · Kartu {card}'**
+  String reviewPosition(int round, int card);
 
   /// No description provided for @gradeAgain.
   ///
@@ -1072,6 +1102,12 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Pengaturan'**
   String get settings;
+
+  /// No description provided for @more.
+  ///
+  /// In id, this message translates to:
+  /// **'Lainnya'**
+  String get more;
 
   /// No description provided for @appearance.
   ///

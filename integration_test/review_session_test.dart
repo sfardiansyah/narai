@@ -61,7 +61,7 @@ void main() {
   testWidgets('runs a review Round and keeps the answer', (tester) async {
     await pumpApp(tester);
 
-    await tester.tap(find.byTooltip('Start review'));
+    await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
 
     expect(find.text('猫'), findsOneWidget);
@@ -76,12 +76,12 @@ void main() {
 
     expect(find.text('Round 1'), findsOneWidget);
     expect(find.text('1 of 1 correct'), findsOneWidget);
+    expect(find.text('Reviews saved: 1'), findsOneWidget);
 
-    await tester.tap(find.text('Finish'));
+    await tester.tap(find.byKey(const Key('review.done')));
     await tester.pumpAndSettle();
 
-    expect(find.text('No cards are due.'), findsOneWidget);
-    expect(find.text('Reviews saved: 1'), findsOneWidget);
+    expect(find.byKey(const Key('deck.startReview')), findsOneWidget);
 
     final log = (await db.select(db.reviewLogs).get()).single;
     expect(log.correct, isTrue);
@@ -91,7 +91,7 @@ void main() {
 
   testWidgets('undo removes the saved Review', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.byTooltip('Start review'));
+    await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('kucing'));

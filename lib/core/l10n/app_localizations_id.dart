@@ -38,8 +38,13 @@ class AppLocalizationsId extends AppLocalizations {
       'Bahasa arti tidak dapat diubah. Untuk belajar dalam bahasa lain, buat dek baru.';
 
   @override
-  String deckDetails(int entries, int due) {
-    return '$entries entri · $due jatuh tempo';
+  String entriesCount(int count) {
+    return '$count entri';
+  }
+
+  @override
+  String dueCount(int count) {
+    return '$count jatuh tempo';
   }
 
   @override
@@ -376,7 +381,21 @@ class AppLocalizationsId extends AppLocalizations {
   String get nextRound => 'Ronde berikutnya';
 
   @override
-  String get finishReview => 'Selesai';
+  String get finishReview => 'Akhiri sesi';
+
+  @override
+  String get doneReview => 'Selesai';
+
+  @override
+  String get sessionFinished => 'Sesi selesai.';
+
+  @override
+  String get reviewDailyLimit => 'Batas ulasan harian tercapai.';
+
+  @override
+  String reviewPosition(int round, int card) {
+    return 'Ronde $round · Kartu $card';
+  }
 
   @override
   String get gradeAgain => 'Ulangi';
@@ -547,6 +566,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get settings => 'Pengaturan';
+
+  @override
+  String get more => 'Lainnya';
 
   @override
   String get appearance => 'Tampilan';

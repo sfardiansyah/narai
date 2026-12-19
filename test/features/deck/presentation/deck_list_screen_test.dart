@@ -10,6 +10,11 @@ import 'package:seikai/features/deck/data/deck_repository.dart';
 import 'package:seikai/features/deck/domain/deck.dart';
 import 'package:seikai/features/deck/presentation/deck_list_screen.dart';
 import 'package:seikai/features/note/data/entry_repository.dart';
+import 'package:seikai/features/review/data/review_repository.dart';
+import 'package:seikai/features/review/data/study_repository.dart';
+import 'package:seikai/features/settings/data/settings_repository.dart';
+
+import '../../../support/seed.dart';
 
 const _createButton = Key('deck.create');
 const _nameField = Key('deck.name');
@@ -31,6 +36,11 @@ void main() {
         overrides: [
           deckRepositoryProvider.overrideWithValue(DriftDeckRepository(db)),
           entryRepositoryProvider.overrideWithValue(DriftEntryRepository(db)),
+          studyRepositoryProvider.overrideWithValue(DriftStudyRepository(db)),
+          reviewRepositoryProvider.overrideWithValue(DriftReviewRepository(db)),
+          settingsRepositoryProvider.overrideWithValue(
+            DriftSettingsRepository(db),
+          ),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -58,7 +68,11 @@ void main() {
   testWidgets('About is reachable before any Deck exists', (tester) async {
     await pumpApp(tester);
 
-    await tester.tap(find.byKey(const Key('deck.about')));
+    await tester.tap(find.byKey(const Key('deck.settings')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('settings.about')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('settings.about')));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('BIZ UDMincho'), findsOneWidget);
@@ -88,7 +102,8 @@ void main() {
 
     expect(find.text('Bahasa'), findsOneWidget);
     expect(find.textContaining('Bahasa Indonesia'), findsOneWidget);
-    expect(find.textContaining('0 entri · 0 jatuh tempo'), findsOneWidget);
+    expect(find.text('0 entri'), findsOneWidget);
+    expect(find.text('0 jatuh tempo'), findsOneWidget);
   });
 
   testWidgets('a second Deck can show a different language', (tester) async {
@@ -108,5 +123,27 @@ void main() {
     expect(find.text('Bahasa'), findsOneWidget);
     expect(find.text('English'), findsOneWidget);
     expect(find.textContaining('Inggris'), findsOneWidget);
+  });
+
+  testWidgets('a due Deck can be reviewed directly from the list', (
+    tester,
+  ) async {
+    final deck = await seedReviewableEntry(db);
+    await pumpApp(tester);
+
+    expect(find.text('1 jatuh tempo'), findsOneWidget);
+    await tester.tap(find.byKey(Key('deck.review.${deck.id}')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pilih arti yang benar'), findsOneWidget);
+    await tester.tap(find.text('kucing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Berikutnya'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('review.done')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('0 jatuh tempo'), findsOneWidget);
+    expect(find.byKey(Key('deck.review.${deck.id}')), findsNothing);
   });
 }
