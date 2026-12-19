@@ -204,6 +204,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not get a suggestion. Type the meaning yourself.';
 
   @override
+  String get suggestTemporaryFailure =>
+      'AI is temporarily unavailable. Try again or type the meaning yourself.';
+
+  @override
+  String get suggestSetupFailure =>
+      'Could not use the AI provider. Check its settings, or type the meaning yourself.';
+
+  @override
+  String get suggestDailyLimit =>
+      'The AI provider\'s daily limit is reached. Try again tomorrow or type the meaning yourself.';
+
+  @override
   String get meaningDecoys => 'Meaning decoys (optional)';
 
   @override

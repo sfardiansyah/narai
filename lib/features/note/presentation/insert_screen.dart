@@ -222,7 +222,15 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
         }
       }
       if (!mounted) return;
-      _show(AppLocalizations.of(context).suggestFailed);
+      final l10n = AppLocalizations.of(context);
+      _show(switch (failure.kind) {
+        LlmFailureKind.capped => l10n.suggestDailyLimit,
+        LlmFailureKind.noProvider ||
+        LlmFailureKind.auth ||
+        LlmFailureKind.invalidRequest ||
+        LlmFailureKind.consentRequired => l10n.suggestSetupFailure,
+        _ => l10n.suggestTemporaryFailure,
+      });
     } catch (_) {
       if (!mounted || request != _suggestRequest) return;
       setState(() => _suggesting = false);

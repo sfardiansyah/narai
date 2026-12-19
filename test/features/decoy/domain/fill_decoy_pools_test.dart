@@ -90,6 +90,21 @@ void main() {
     },
   );
 
+  test('kanji Decoys for 至る preserve trailing hiragana', () async {
+    const entry = Entry(
+      id: 0,
+      kanji: '至る',
+      reading: 'いたる',
+      gloss: 'mencapai',
+      glossLanguage: GlossLanguage.id,
+    );
+    final saved = await add(entry);
+
+    final kanji = (await decoys.poolFor(saved.id, Face.kanji))!;
+    expect(kanji.status, DecoyPoolStatus.ready);
+    expect(kanji.decoys, ['到る', '致る', '室る']);
+  });
+
   test('manual meaning Decoys make a ready gloss pool', () async {
     const entry = Entry(
       id: 0,
@@ -368,6 +383,35 @@ void main() {
     expect(kanji.status, DecoyPoolStatus.pending);
   });
 
+  test('a homophone is rejected for a mixed kanji spelling', () async {
+    const entry = Entry(
+      id: 0,
+      kanji: '至る',
+      reading: 'いたる',
+      gloss: 'mencapai',
+      glossLanguage: GlossLanguage.id,
+    );
+    final saved = await entries.add(
+      deckId,
+      entry,
+      materialiseCards(entry),
+      now,
+    );
+    await FillDecoyPools(
+      decoys: decoys,
+      readings: const _ItaruHomophoneReadingSource(),
+    ).forEntry(
+      saved,
+      deckId: deckId,
+      answerFaces: const {Face.kanji},
+      now: now,
+    );
+
+    final kanji = (await decoys.poolFor(saved.id, Face.kanji))!;
+    expect(kanji.status, DecoyPoolStatus.ready);
+    expect(kanji.decoys, ['致る', '室る', '窒る']);
+  });
+
   test(
     'a first Entry with no table match and no meaning stays out of review',
     () async {
@@ -631,6 +675,38 @@ void main() {
     },
   );
 
+  test(
+    'regeneration keeps manual kanji choices that change hiragana',
+    () async {
+      const entry = Entry(
+        id: 0,
+        kanji: '至る',
+        reading: 'いたる',
+        gloss: 'mencapai',
+        glossLanguage: GlossLanguage.id,
+      );
+      final saved = await add(entry);
+      await EditDecoyPool(decoys)(
+        entry: saved,
+        answerFace: Face.kanji,
+        decoys: const ['到ろ', '致る', '室る'],
+        now: now,
+      );
+
+      await fill.forEntry(
+        saved,
+        deckId: deckId,
+        answerFaces: const {Face.kanji},
+        now: now.add(const Duration(hours: 1)),
+        regenerate: true,
+      );
+
+      final kanji = (await decoys.poolFor(saved.id, Face.kanji))!;
+      expect(kanji.source, DecoySources.manual);
+      expect(kanji.decoys, ['到ろ', '致る', '室る']);
+    },
+  );
+
   test('explicit regeneration keeps Review history', () async {
     const entry = Entry(
       id: 0,
@@ -689,6 +765,18 @@ class _HomophoneReadingSource implements ReadingSource {
   @override
   Future<List<DictionaryWord>> homophones(String reading) async => const [
     DictionaryWord(headword: '描', reading: 'ねこ', partOfSpeech: ['n']),
+  ];
+}
+
+class _ItaruHomophoneReadingSource implements ReadingSource {
+  const _ItaruHomophoneReadingSource();
+
+  @override
+  Future<List<DictionaryWord>> search(String text) async => const [];
+
+  @override
+  Future<List<DictionaryWord>> homophones(String reading) async => const [
+    DictionaryWord(headword: '到る', reading: 'いたる', partOfSpeech: ['v5r']),
   ];
 }
 

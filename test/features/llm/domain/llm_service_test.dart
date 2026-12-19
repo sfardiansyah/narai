@@ -1,9 +1,11 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:seikai/features/llm/domain/enrich.dart';
 import 'package:seikai/features/llm/domain/llm.dart';
 import 'package:seikai/features/llm/domain/llm_service.dart';
 import 'package:seikai/features/llm/domain/repositories.dart';
+import 'package:seikai/features/deck/domain/gloss_language.dart';
 
 class _FakeRepository implements LlmRepository {
   _FakeRepository({
@@ -56,6 +58,13 @@ class _FakeRepository implements LlmRepository {
     required DateTime at,
   }) async {
     recorded.add((providerId: providerId, task: task, usage: usage));
+    this.usage = {
+      ...this.usage,
+      providerId: [
+        ...(this.usage[providerId] ?? const []),
+        LlmTaskUsage(task: task, usage: usage),
+      ],
+    };
   }
 
   @override
@@ -131,6 +140,12 @@ const _response = LlmResponse(
   text: '{"decoys":["犬","鳥","魚"]}',
   model: 'model-2',
   usage: LlmTokenUsage(input: 100, cached: 20, output: 30),
+);
+
+const _enrichResponse = LlmResponse(
+  text: '{"gloss":"kucing"}',
+  model: 'model-1',
+  usage: LlmTokenUsage(input: 50, output: 10),
 );
 
 void main() {
@@ -252,31 +267,285 @@ void main() {
   });
 
   test(
-    'a transient failure that keeps failing is not sent elsewhere',
+    'a transient failure retries the provider then falls back to the next',
     () async {
       final first = _FakeAdapter(
         (_) async => throw const LlmFailure(LlmFailureKind.network, 'offline'),
       );
       final second = _FakeAdapter((_) async => _response);
 
-      await expectLater(
-        service(
-          repository(),
-          {1: first, 2: second},
-          retryDelays: const [Duration.zero],
-        ).complete(request),
-        throwsA(
-          isA<LlmFailure>().having(
-            (failure) => failure.kind,
-            'kind',
-            LlmFailureKind.network,
-          ),
-        ),
-      );
+      final response = await service(
+        repository(),
+        {1: first, 2: second},
+        retryDelays: const [Duration.zero],
+      ).complete(request);
+
       expect(first.requests, hasLength(2));
-      expect(second.requests, isEmpty);
+      expect(second.requests, hasLength(1));
+      expect(response.text, _response.text);
     },
   );
+
+  test('transient failures on every provider are bounded', () async {
+    final first = _FakeAdapter(
+      (_) async => throw const LlmFailure(LlmFailureKind.network, 'offline'),
+    );
+    final second = _FakeAdapter(
+      (_) async => throw const LlmFailure(LlmFailureKind.network, 'offline'),
+    );
+
+    await expectLater(
+      service(
+        repository(),
+        {1: first, 2: second},
+        retryDelays: const [Duration.zero],
+      ).complete(request),
+      throwsA(
+        isA<LlmFailure>().having(
+          (failure) => failure.kind,
+          'kind',
+          LlmFailureKind.network,
+        ),
+      ),
+    );
+    expect(first.requests, hasLength(2));
+    expect(second.requests, hasLength(2));
+  });
+
+  test('permanent setup failures try each provider once', () async {
+    final first = _FakeAdapter(
+      (_) async => throw const LlmFailure(LlmFailureKind.auth, 'bad key'),
+    );
+    final second = _FakeAdapter(
+      (_) async =>
+          throw const LlmFailure(LlmFailureKind.invalidRequest, 'bad model'),
+    );
+
+    await expectLater(
+      service(
+        repository(),
+        {1: first, 2: second},
+        retryDelays: const [Duration.zero],
+      ).complete(request),
+      throwsA(
+        isA<LlmFailure>().having(
+          (failure) => failure.kind,
+          'kind',
+          LlmFailureKind.invalidRequest,
+        ),
+      ),
+    );
+    expect(first.requests, hasLength(1));
+    expect(second.requests, hasLength(1));
+  });
+
+  test('consent revoked before a fallback stops the call', () async {
+    final repo = repository();
+    final first = _FakeAdapter(
+      (_) async => throw const LlmFailure(LlmFailureKind.network, 'offline'),
+    );
+    final second = _FakeAdapter((_) async => _response);
+
+    await expectLater(
+      service(
+        repo,
+        {1: first, 2: second},
+        retryDelays: const [Duration.zero],
+        delay: (_) => repo.setConsent(2, false),
+      ).complete(request),
+      throwsA(
+        isA<LlmFailure>().having(
+          (failure) => failure.kind,
+          'kind',
+          LlmFailureKind.network,
+        ),
+      ),
+    );
+    expect(first.requests, hasLength(2));
+    expect(second.requests, isEmpty);
+  });
+
+  test('the spending cap is rechecked before retrying a bad reply', () async {
+    final repo = repository(providers: [_provider(1, tokenCap: 10)]);
+    var pauses = 0;
+    final adapter = _FakeAdapter(
+      (_) async => const LlmResponse(
+        text: 'not json',
+        model: 'model-1',
+        usage: LlmTokenUsage(input: 10),
+      ),
+    );
+
+    await expectLater(
+      EnrichEntry(
+        service(
+          repo,
+          {1: adapter},
+          retryDelays: const [Duration.zero],
+          onCapReached: () async => pauses++,
+        ),
+      ).call(word: '猫', reading: 'ねこ', language: GlossLanguage.id),
+      throwsA(isA<LlmFailure>()),
+    );
+    expect(adapter.requests, hasLength(1));
+    expect(repo.recorded, hasLength(1));
+    expect(pauses, 1);
+  });
+
+  test('a permanent failure is not retried in later chain rounds', () async {
+    final first = _FakeAdapter(
+      (_) async => throw const LlmFailure(LlmFailureKind.auth, 'bad key'),
+    );
+    final second = _FakeAdapter(
+      (_) async => throw const LlmFailure(LlmFailureKind.server, 'down'),
+    );
+
+    await expectLater(
+      service(
+        repository(),
+        {1: first, 2: second},
+        retryDelays: const [Duration.zero],
+      ).complete(request),
+      throwsA(
+        isA<LlmFailure>().having(
+          (failure) => failure.kind,
+          'kind',
+          LlmFailureKind.server,
+        ),
+      ),
+    );
+    expect(first.requests, hasLength(1));
+    expect(second.requests, hasLength(2));
+  });
+
+  test(
+    'a transient failure retries when another provider is permanent',
+    () async {
+      var serverAttempts = 0;
+      final first = _FakeAdapter((_) async {
+        if (++serverAttempts == 1) {
+          throw const LlmFailure(LlmFailureKind.server, 'down');
+        }
+        return _response;
+      });
+      final second = _FakeAdapter(
+        (_) async => throw const LlmFailure(LlmFailureKind.auth, 'bad key'),
+      );
+
+      final response = await service(
+        repository(),
+        {1: first, 2: second},
+        retryDelays: const [Duration.zero],
+      ).complete(request);
+
+      expect(first.requests, hasLength(2));
+      expect(second.requests, hasLength(1));
+      expect(response.text, _response.text);
+    },
+  );
+
+  test('a malformed enrichment cache entry is ignored and replaced', () async {
+    final repo = repository()
+      ..cacheMap[cacheKey] = jsonEncode({
+        'task': LlmTask.enrich.name,
+        'text': 'not json',
+      });
+    final adapter = _FakeAdapter((_) async => _enrichResponse);
+
+    final result = await EnrichEntry(service(repo, {1: adapter}))
+        .call(word: '猫', reading: 'ねこ', language: GlossLanguage.id);
+
+    expect(result.gloss, 'kucing');
+    expect(adapter.requests, hasLength(1));
+    final stored = jsonDecode(repo.cacheMap[cacheKey]!) as Map;
+    expect(stored['text'], _enrichResponse.text);
+    expect(repo.recorded.single.task, LlmTask.enrich);
+  });
+
+  test(
+    'a malformed live enrichment reply is retried without caching it',
+    () async {
+      var attempts = 0;
+      final first = _FakeAdapter((_) async {
+        attempts++;
+        return attempts == 1
+            ? const LlmResponse(
+                text: 'not json',
+                model: 'model-1',
+                usage: LlmTokenUsage(input: 40, output: 5),
+              )
+            : _enrichResponse;
+      });
+      final repo = repository();
+      final delays = <Duration>[];
+
+      final result = await EnrichEntry(
+        service(
+          repo,
+          {1: first},
+          retryDelays: const [Duration(milliseconds: 5)],
+          delay: (duration) async => delays.add(duration),
+        ),
+      ).call(word: '猫', reading: 'ねこ', language: GlossLanguage.id);
+
+      expect(result.gloss, 'kucing');
+      expect(attempts, 2);
+      expect(delays, [const Duration(milliseconds: 5)]);
+      expect(repo.recorded, hasLength(2));
+      expect(repo.recorded.first.usage.input, 40);
+      final stored = jsonDecode(repo.cacheMap[cacheKey]!) as Map;
+      expect(stored['text'], _enrichResponse.text);
+    },
+  );
+
+  test('an unusable enrichment reply is never cached', () async {
+    final repo = repository(providers: [_provider(1)]);
+    final adapter = _FakeAdapter(
+      (_) async => const LlmResponse(
+        text: '{"gloss":""}',
+        model: 'model-1',
+        usage: LlmTokenUsage(input: 30, output: 5),
+      ),
+    );
+
+    await expectLater(
+      EnrichEntry(
+        service(repo, {1: adapter}, retryDelays: const [Duration.zero]),
+      ).call(word: '猫', reading: 'ねこ', language: GlossLanguage.id),
+      throwsA(
+        isA<LlmFailure>().having(
+          (failure) => failure.kind,
+          'kind',
+          LlmFailureKind.invalidResponse,
+        ),
+      ),
+    );
+    expect(repo.cacheMap, isEmpty);
+    expect(repo.recorded, hasLength(2));
+  });
+
+  test('a malformed enrichment reply falls back to another provider', () async {
+    final first = _FakeAdapter(
+      (_) async => const LlmResponse(
+        text: 'not json',
+        model: 'model-1',
+        usage: LlmTokenUsage(input: 40, output: 5),
+      ),
+    );
+    final second = _FakeAdapter((_) async => _enrichResponse);
+    final repo = repository();
+
+    final result = await EnrichEntry(
+      service(repo, {1: first, 2: second}, retryDelays: const [Duration.zero]),
+    ).call(word: '猫', reading: 'ねこ', language: GlossLanguage.id);
+
+    expect(result.gloss, 'kucing');
+    expect(first.requests, hasLength(2));
+    expect(second.requests, hasLength(1));
+    expect(repo.recorded.map((usage) => usage.providerId), [1, 1, 2]);
+    final stored = jsonDecode(repo.cacheMap[cacheKey]!) as Map;
+    expect(stored['text'], _enrichResponse.text);
+  });
 
   test('a cached result is reused without calling a provider', () async {
     final repo = repository()

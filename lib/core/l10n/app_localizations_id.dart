@@ -202,6 +202,18 @@ class AppLocalizationsId extends AppLocalizations {
   String get suggestFailed => 'Saran gagal dimuat. Ketik arti sendiri.';
 
   @override
+  String get suggestTemporaryFailure =>
+      'AI sedang tidak tersedia. Coba lagi atau ketik arti sendiri.';
+
+  @override
+  String get suggestSetupFailure =>
+      'Penyedia AI tidak dapat digunakan. Periksa pengaturannya, atau ketik arti sendiri.';
+
+  @override
+  String get suggestDailyLimit =>
+      'Batas harian penyedia AI sudah tercapai. Coba lagi besok atau ketik arti sendiri.';
+
+  @override
   String get meaningDecoys => 'Pengecoh arti (opsional)';
 
   @override

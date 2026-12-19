@@ -54,9 +54,7 @@ class DriftDeckRepository implements DeckRepository {
               ),
             ])..where(
               db.cards.due.isSmallerOrEqualValue(now) &
-                  db.cards.suspended.equals(false) &
-                  (db.cards.buriedUntil.isNull() |
-                      db.cards.buriedUntil.isSmallerOrEqualValue(now)),
+                  db.cards.suspended.equals(false),
             ))
             .get();
 

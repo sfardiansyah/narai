@@ -67,30 +67,28 @@ void main() {
     expect(card!.answerFace, Face.gloss);
   });
 
-  test('buried and suspended Cards are not offered', () async {
-    await seedReviewableEntry(db);
-    final card = (await db.select(db.cards).get()).single;
-    final at = DateTime.now();
+  test(
+    'legacy bury timestamps are ignored and suspended Cards are hidden',
+    () async {
+      await seedReviewableEntry(db);
+      final card = (await db.select(db.cards).get()).single;
+      final at = DateTime.now();
 
-    await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
-      CardsCompanion(buriedUntil: Value(at.add(const Duration(hours: 2)))),
-    );
-    expect(await study.nextDueCard(at), isNull);
-    expect(await study.dueCount(at), 0);
+      await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
+        CardsCompanion(buriedUntil: Value(at.add(const Duration(hours: 2)))),
+      );
+      expect(await study.nextDueCard(at), isNotNull);
+      expect(await study.dueCount(at), 1);
+      expect(await study.dueCards(at), hasLength(1));
 
-    await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
-      const CardsCompanion(buriedUntil: Value(null)),
-    );
-    await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
-      const CardsCompanion(suspended: Value(true)),
-    );
-    expect(await study.nextDueCard(at), isNull);
-
-    await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
-      const CardsCompanion(suspended: Value(false)),
-    );
-    expect(await study.nextDueCard(at), isNotNull);
-  });
+      await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
+        const CardsCompanion(suspended: Value(true)),
+      );
+      expect(await study.nextDueCard(at), isNull);
+      expect(await study.dueCount(at), 0);
+      expect(await study.dueCards(at), isEmpty);
+    },
+  );
 
   test('skip excludes Cards already presented in the session', () async {
     await seedReviewableEntry(db);

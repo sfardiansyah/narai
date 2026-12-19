@@ -85,6 +85,9 @@
   "suggestWithAi": "Saran dengan AI",
   "useSuggestion": "Pakai saran",
   "suggestFailed": "Saran gagal dimuat. Ketik arti sendiri.",
+  "suggestTemporaryFailure": "AI sedang tidak tersedia. Coba lagi atau ketik arti sendiri.",
+  "suggestSetupFailure": "Penyedia AI tidak dapat digunakan. Periksa pengaturannya, atau ketik arti sendiri.",
+  "suggestDailyLimit": "Batas harian penyedia AI sudah tercapai. Coba lagi besok atau ketik arti sendiri.",
   "meaningDecoys": "Pengecoh arti (opsional)",
   "meaningDecoy": "Pengecoh {number}",
   "@meaningDecoy": {

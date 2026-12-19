@@ -40,12 +40,10 @@ abstract interface class StudyRepository {
 
 abstract interface class ReviewRepository {
   /// Persists [review] and applies [schedule] to its Card in one transaction.
-  /// When [buryUntil] is given, the Entry's other Cards are buried until then.
   /// A Card reaching [leechThreshold] lapses is suspended.
   Future<void> record(
     Review review,
     ScheduledCard schedule, {
-    DateTime? buryUntil,
     int leechThreshold = 8,
   });
 

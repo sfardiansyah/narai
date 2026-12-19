@@ -578,7 +578,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Saran gagal dimuat. Ketik arti sendiri.'),
+      find.text('AI sedang tidak tersedia. Coba lagi atau ketik arti sendiri.'),
       findsOneWidget,
     );
     expect(textOf(tester, _glossField), 'kucing manual');
@@ -588,6 +588,41 @@ void main() {
     await tester.tap(find.byKey(_saveButton));
     await tester.pumpAndSettle();
     expect(entries.entries.single.gloss, 'kucing manual');
+  });
+
+  testWidgets('a suggestion failure explains actionable problems', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    for (final (kind, message) in [
+      (
+        LlmFailureKind.capped,
+        'Batas harian penyedia AI sudah tercapai. Coba lagi besok atau ketik arti sendiri.',
+      ),
+      (
+        LlmFailureKind.auth,
+        'Penyedia AI tidak dapat digunakan. Periksa pengaturannya, atau ketik arti sendiri.',
+      ),
+    ]) {
+      final client = FakeLlmClient(_enrichJson)
+        ..error = LlmFailure(kind, 'failed');
+      await tester.pumpWidget(app(llm: client));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(_kanjiField), '猫');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byKey(_suggestButton));
+      await tester.tap(find.byKey(_suggestButton));
+      await tester.pumpAndSettle();
+
+      expect(find.text(message), findsOneWidget, reason: kind.name);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('a suggestion for a previous word is discarded', (tester) async {

@@ -176,6 +176,7 @@ const Map<String, List<String>> kanjiLookAlikes = {
   '楽': ['薬', '栃'],
   '薬': ['楽', '菜'],
   '歌': ['哥', '河'],
+  '至': ['到', '致', '室', '窒'],
 };
 
 /// Every spelling produced by substituting one character with a look-alike.

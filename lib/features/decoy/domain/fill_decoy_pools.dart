@@ -184,15 +184,25 @@ class FillDecoyPools {
           return _Attempt(manual ? seeds : const [], source);
         }
         forbidden.addAll(homophones);
-        return _Attempt(
-          validator.valid(
-            face: face,
-            answer: entry.kanji,
-            candidates: [...seeds, ...generated],
-            forbidden: forbidden,
-          ),
-          source,
+        final preserved = validator.valid(
+          face: face,
+          answer: entry.kanji,
+          candidates: seeds,
+          forbidden: forbidden,
+          requireKanjiShape: false,
         );
+        if (preserved.length < 3) {
+          preserved.addAll(
+            validator.valid(
+              face: face,
+              answer: entry.kanji,
+              candidates: generated,
+              forbidden: [...forbidden, ...preserved],
+              limit: 3 - preserved.length,
+            ),
+          );
+        }
+        return _Attempt(preserved, source);
 
       case Face.gloss:
         final others = await decoys.entriesInDeck(deckId);

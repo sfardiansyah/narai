@@ -28,7 +28,7 @@ class UpgradeDecoyPools {
   final DecoyValidator validator;
   final int batchSize;
 
-  static const promptVersion = 'decoys-v1';
+  static const promptVersion = 'decoys-v2';
 
   static const _candidateCount = 5;
 
@@ -51,9 +51,11 @@ class UpgradeDecoyPools {
       'JSON object only.\n'
       'The user message maps Entry ids to Japanese words and readings. Return '
       'an object with the same ids as keys and, for each, exactly five '
-      'plausible but incorrect alternative spellings with the same character '
-      'count. Use kanji only. Never return a real word read the same way as '
-      'the correct word. No explanations and no markdown.';
+      'plausible but incorrect alternative spellings of the same length. '
+      'Keep every kana character exactly where it is in the correct spelling '
+      'and replace only kanji characters with other kanji. Never return a '
+      'real word read the same way as the correct word. No explanations and '
+      'no markdown.';
 
   static const _verifierSystem =
       'You check multiple-choice options for a Japanese vocabulary quiz. '

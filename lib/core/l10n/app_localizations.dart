@@ -461,6 +461,24 @@ abstract class AppLocalizations {
   /// **'Saran gagal dimuat. Ketik arti sendiri.'**
   String get suggestFailed;
 
+  /// No description provided for @suggestTemporaryFailure.
+  ///
+  /// In id, this message translates to:
+  /// **'AI sedang tidak tersedia. Coba lagi atau ketik arti sendiri.'**
+  String get suggestTemporaryFailure;
+
+  /// No description provided for @suggestSetupFailure.
+  ///
+  /// In id, this message translates to:
+  /// **'Penyedia AI tidak dapat digunakan. Periksa pengaturannya, atau ketik arti sendiri.'**
+  String get suggestSetupFailure;
+
+  /// No description provided for @suggestDailyLimit.
+  ///
+  /// In id, this message translates to:
+  /// **'Batas harian penyedia AI sudah tercapai. Coba lagi besok atau ketik arti sendiri.'**
+  String get suggestDailyLimit;
+
   /// No description provided for @meaningDecoys.
   ///
   /// In id, this message translates to:

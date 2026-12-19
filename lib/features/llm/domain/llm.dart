@@ -289,13 +289,6 @@ class LlmFailure implements Exception {
   /// [LlmFailureKind.consentRequired].
   final int? providerId;
 
-  /// Auth, rate limits and server errors are another provider's problem;
-  /// other failures are retried against the same provider with backoff.
-  bool get tryNextProvider =>
-      kind == LlmFailureKind.auth ||
-      kind == LlmFailureKind.rateLimit ||
-      kind == LlmFailureKind.server;
-
   @override
   String toString() => 'LlmFailure(${kind.name}): $message';
 }

@@ -48,9 +48,7 @@ class DriftStudyRepository implements StudyRepository {
           ])
           ..where(
             db.cards.due.isSmallerOrEqualValue(now) &
-                db.cards.suspended.equals(false) &
-                (db.cards.buriedUntil.isNull() |
-                    db.cards.buriedUntil.isSmallerOrEqualValue(now)),
+                db.cards.suspended.equals(false),
           )
           ..orderBy([OrderingTerm.asc(db.cards.due)]);
     if (deckId != null) {
@@ -90,9 +88,7 @@ class DriftStudyRepository implements StudyRepository {
           ..addColumns([count])
           ..where(
             db.cards.due.isSmallerOrEqualValue(now) &
-                db.cards.suspended.equals(false) &
-                (db.cards.buriedUntil.isNull() |
-                    db.cards.buriedUntil.isSmallerOrEqualValue(now)),
+                db.cards.suspended.equals(false),
           );
     if (deckId != null) {
       query.where(db.entries.deckId.equals(deckId));

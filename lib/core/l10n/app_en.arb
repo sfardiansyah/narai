@@ -61,6 +61,9 @@
   "suggestWithAi": "Suggest with AI",
   "useSuggestion": "Use suggestion",
   "suggestFailed": "Could not get a suggestion. Type the meaning yourself.",
+  "suggestTemporaryFailure": "AI is temporarily unavailable. Try again or type the meaning yourself.",
+  "suggestSetupFailure": "Could not use the AI provider. Check its settings, or type the meaning yourself.",
+  "suggestDailyLimit": "The AI provider's daily limit is reached. Try again tomorrow or type the meaning yourself.",
   "meaningDecoys": "Meaning decoys (optional)",
   "meaningDecoy": "Decoy {number}",
   "@meaningDecoy": {

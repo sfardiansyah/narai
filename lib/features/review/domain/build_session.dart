@@ -35,7 +35,7 @@ class BuildSession {
 
   final StudyRepository study;
 
-  /// The next presentable Card, passing over suspended, buried, locked and
+  /// The next presentable Card, passing over suspended, locked and
   /// (when [allowNew] is false) fresh Cards. [skip] holds Cards already
   /// presented in the current session.
   Future<SessionCard?> call(

@@ -112,6 +112,17 @@ void main() {
       db.cards,
     )..where((card) => card.entryId.equals(saved.id))).get()).first;
     await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
+      CardsCompanion(buriedUntil: Value(now.add(const Duration(hours: 12)))),
+    );
+    final ignoredBury = {
+      for (final summary in await decks.all(
+        now.add(const Duration(minutes: 1)),
+      ))
+        summary.deck.name: summary,
+    };
+    expect(ignoredBury['Indonesian']!.dueCount, 6);
+
+    await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
       const CardsCompanion(suspended: Value(true)),
     );
     final suspended = {

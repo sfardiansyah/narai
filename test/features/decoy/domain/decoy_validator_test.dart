@@ -70,4 +70,56 @@ void main() {
 
     expect(valid, ['倉べる', '養べる', '飲べる']);
   });
+
+  test('a kanji Decoy keeps trailing hiragana in place', () {
+    final valid = validator.valid(
+      face: Face.kanji,
+      answer: '至る',
+      candidates: const ['至る', '到る', '致る', '室る', '到', 'る至', '到ろ', '到るる'],
+    );
+
+    expect(valid, ['到る', '致る', '室る']);
+  });
+
+  test('a kanji Decoy keeps hiragana inside the word in place', () {
+    final valid = validator.valid(
+      face: Face.kanji,
+      answer: '取り戻す',
+      candidates: const [
+        '取り戻す',
+        '耳り戻す',
+        '取り戾す',
+        '取る戻す',
+        '取戻りす',
+        '取り戻',
+        '取り戻しす',
+        '最り戾す',
+        '取リ戻ス',
+      ],
+    );
+
+    expect(valid, ['耳り戻す', '取り戾す', '最り戾す']);
+  });
+
+  test(
+    'a kanji Decoy keeps an iteration mark and surviving Latin in place',
+    () {
+      expect(
+        validator.valid(
+          face: Face.kanji,
+          answer: '時々',
+          candidates: const ['時々', '日々', '時時'],
+        ),
+        ['日々'],
+      );
+      expect(
+        validator.valid(
+          face: Face.kanji,
+          answer: 'T字',
+          candidates: const ['T字', 'T宇', 'U字', 'T宁'],
+        ),
+        ['T宇', 'T宁'],
+      );
+    },
+  );
 }

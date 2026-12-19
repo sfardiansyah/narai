@@ -20,7 +20,6 @@ class SubmitAnswer {
     bool guessed = false,
     int? sessionId,
     int roundNo = 0,
-    DateTime? buryUntil,
     int leechThreshold = 8,
   }) async {
     final correct = chosen == sessionCard.answer;
@@ -51,12 +50,7 @@ class SubmitAnswer {
       card: sessionCard.card,
     );
 
-    await reviews.record(
-      review,
-      schedule,
-      buryUntil: buryUntil,
-      leechThreshold: leechThreshold,
-    );
+    await reviews.record(review, schedule, leechThreshold: leechThreshold);
     return review;
   }
 }

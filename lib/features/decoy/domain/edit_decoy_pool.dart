@@ -22,6 +22,7 @@ class EditDecoyPool {
       face: answerFace,
       answer: entry.valueFor(answerFace),
       candidates: decoys,
+      requireKanjiShape: false,
     );
     await this.decoys.savePool(
       entryId: entry.id,

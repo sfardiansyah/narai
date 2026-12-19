@@ -171,7 +171,6 @@ class ReviewSession {
         guessed: guessed,
         sessionId: _sessionId,
         roundNo: _roundNo,
-        buryUntil: studyDayEnd(now, settings.dayBoundaryHour),
         leechThreshold: settings.leechThreshold,
       );
 

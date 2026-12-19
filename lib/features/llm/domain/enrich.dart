@@ -81,13 +81,13 @@ class EnrichEntry {
         ),
       ),
     );
-    return _parse(response);
+    return parse(response.text);
   }
 
-  static Enrichment _parse(LlmResponse response) {
+  static Enrichment parse(String text) {
     Object? decoded;
     try {
-      decoded = jsonDecode(response.text);
+      decoded = jsonDecode(text);
     } on FormatException {
       throw _invalid();
     }

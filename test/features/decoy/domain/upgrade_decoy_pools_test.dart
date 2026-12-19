@@ -297,6 +297,29 @@ void main() {
     expect(client.requests, hasLength(3));
   });
 
+  test('AI kanji decoys preserve hiragana in place', () async {
+    final entry = await addEntry('至る', 'いたる', 'mencapai');
+    await savePool(entry, Face.kanji);
+
+    final client = _BatchClient(
+      candidates: const ['到る', '至', 'る至', '致る', '室る'],
+    );
+    await UpgradeDecoyPools(
+      decoys: decoys,
+      llm: client,
+      readings: const _NoReadings(),
+    ).run(now);
+
+    final pool = (await decoys.poolFor(entry.id, Face.kanji))!;
+    expect(pool.status, DecoyPoolStatus.ready);
+    expect(pool.source, DecoySources.llm);
+    expect(pool.decoys, ['到る', '致る', '室る']);
+    final generation = client.requests.singleWhere(
+      (request) => request.task == LlmTask.decoys,
+    );
+    expect(generation.system, contains('Keep every kana character'));
+  });
+
   test('upgrades only kanji pools with no look-alike match', () async {
     final matched = await addEntry('猫', 'ねこ', 'kucing');
     await savePool(

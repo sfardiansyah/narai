@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:seikai/core/database/database.dart';
 import 'package:seikai/features/deck/data/deck_repository.dart';
 import 'package:seikai/features/note/data/entry_repository.dart';
+import 'package:seikai/features/note/domain/face.dart';
 import 'package:seikai/features/review/data/review_repository.dart';
 import 'package:seikai/features/review/data/study_repository.dart';
 import 'package:seikai/features/settings/data/settings_repository.dart';
@@ -23,6 +25,21 @@ void main() {
   });
 
   tearDown(() => db.close());
+
+  Future<int> addReadingDirection({DateTime? buriedUntil}) async {
+    final first = (await db.select(db.cards).get()).single;
+    return db
+        .into(db.cards)
+        .insert(
+          CardsCompanion.insert(
+            entryId: first.entryId,
+            promptFace: Face.reading.name,
+            answerFace: Face.gloss.name,
+            due: first.due.add(const Duration(milliseconds: 1)),
+            buriedUntil: Value(buriedUntil),
+          ),
+        );
+  }
 
   Future<void> pumpApp(WidgetTester tester) async {
     await tester.pumpWidget(
@@ -178,6 +195,70 @@ void main() {
     final review = (await db.select(db.reviewLogs).get()).single;
     expect(review.correct, isTrue);
     expect(review.responseMs, lessThan(1000));
+  });
+
+  testWidgets('two due directions of one Entry are reviewed independently', (
+    tester,
+  ) async {
+    tester.binding.platformDispatcher.localesTestValue = const [Locale('id')];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    await addReadingDirection(
+      buriedUntil: DateTime.now().add(const Duration(days: 1)),
+    );
+
+    await pumpApp(tester);
+    await tester.tap(find.byTooltip('Mulai ulasan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('猫'), findsOneWidget);
+    await tester.tap(find.text('kucing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Berikutnya'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ねこ'), findsOneWidget);
+    await tester.tap(find.text('kucing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Berikutnya'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tidak ada kartu yang jatuh tempo.'), findsOneWidget);
+    expect(find.text('Ulasan tersimpan: 2'), findsOneWidget);
+  });
+
+  testWidgets('an unanswered direction remains after restarting review', (
+    tester,
+  ) async {
+    tester.binding.platformDispatcher.localesTestValue = const [Locale('id')];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    await addReadingDirection(
+      buriedUntil: DateTime.now().add(const Duration(days: 1)),
+    );
+
+    await pumpApp(tester);
+    await tester.tap(find.byTooltip('Mulai ulasan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('kucing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Berikutnya'));
+    await tester.pumpAndSettle();
+    expect(find.text('ねこ'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Mulai ulasan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ねこ'), findsOneWidget);
+    final cards = await db.select(db.cards).get();
+    final first = cards.firstWhere(
+      (card) => card.promptFace == Face.kanji.name,
+    );
+    final second = cards.firstWhere(
+      (card) => card.promptFace == Face.reading.name,
+    );
+    expect(first.due.isAfter(DateTime.now()), isTrue);
+    expect(second.buriedUntil!.isAfter(DateTime.now()), isTrue);
   });
 
   testWidgets('falls back to English when the device is in English', (

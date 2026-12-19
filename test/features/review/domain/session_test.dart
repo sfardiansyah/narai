@@ -352,7 +352,6 @@ class FakeReviews implements ReviewRepository {
   Future<void> record(
     Review review,
     ScheduledCard schedule, {
-    DateTime? buryUntil,
     int leechThreshold = 8,
   }) async {
     logs.add(review);

@@ -183,7 +183,7 @@ A very slow correct answer usually means the user eliminated options or guessed 
 
 **Scheduling rules**
 
-- Siblings are buried: at most one direction of the same note is shown per day.
+- Each direction is scheduled independently: answering one direction of a note does not hide the others.
 - Harder directions (meaning → kanji, meaning → reading) unlock only after the easier directions of that note reach a set stability.
 - Every review is logged with its response time, chosen option, "I guessed" flag and rating, so the thresholds and FSRS parameters can be tuned later from real history.
 
@@ -198,12 +198,12 @@ Reviews are split into rounds of 7 cards by default. After each round, a recap s
 - Buttons: **Next** starts the next round, and **Finish** ends the session.
 - A break has no time limit. The response timer isn't running during the recap, so break time never affects ratings.
 - The last round can be shorter. When no due cards remain, the final recap shows totals for the whole session.
-- Sibling burying still applies across rounds.
+- Directions remain independent across rounds.
 - Every answer is saved as it happens, so closing the app mid-round loses nothing. The next launch starts a new round.
 
 **Daily limits and other review rules**
 
-- **Day boundary:** a study day starts at 4 AM local time (adjustable). Due dates and sibling burying use this boundary, so late-night sessions count toward the right day.
+- **Day boundary:** a study day starts at 4 AM local time (adjustable). Due dates and daily limits use this boundary, so late-night sessions count toward the right day.
 - **Daily limits:** a "new notes per day" limit (each note adds up to 6 cards) and a daily review cap, both adjustable.
 - **Undo:** the last answer can be undone, restoring the card's previous SRS state, so a mis-tap doesn't create a lapse.
 - **Leeches:** a card with 8 lapses is flagged and suspended (threshold adjustable), and the user can unsuspend it after editing the note.
@@ -373,7 +373,7 @@ v1 is published on the App Store and Google Play with bring-your-own-key AI, so 
 
 Each phase produces a usable app. Because of the decoy interface, phases 2 to 4 don't touch the review logic.
 
-1. **MVP:** decks, notes, 6 directions, and FSRS reviews with decoys taken from the same deck. Includes timing-based ratings, "I guessed", sibling burying, daily limits, the 4 AM day boundary, undo, leech handling, and database export and import.
+1. **MVP:** decks, notes, 6 directions, and FSRS reviews with decoys taken from the same deck. Includes timing-based ratings, "I guessed", independent review directions, daily limits, the 4 AM day boundary, undo, leech handling, and database export and import.
    - Done when: daily reviews work fully offline.
 2. **Local decoys:** JMdict download on first launch, `ReadingMutator`, the look-alike kanji table, homophone checks, the "bad decoy" flow, search-as-you-type entry, manual decoys, and meaning fallbacks from JMdict and the user's own notes.
    - Done when: all three pools are filled without any API key.

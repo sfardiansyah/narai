@@ -10,13 +10,16 @@ class DecoyValidator {
 
   /// Returns at most [limit] valid, de-duplicated candidates in [candidates]'
   /// order. [forbidden] holds values that would also be valid answers, such as
-  /// a homophone or another Reading of the same spelling.
+  /// a homophone or another Reading of the same spelling. When
+  /// [requireKanjiShape] is false, existing manual choices keep the older
+  /// script and length checks.
   List<String> valid({
     required Face face,
     required String answer,
     required Iterable<String> candidates,
     Iterable<String> forbidden = const [],
     int limit = 3,
+    bool requireKanjiShape = true,
   }) {
     final correct = _normalize(answer);
     final seen = <String>{
@@ -30,7 +33,7 @@ class DecoyValidator {
       if (candidate.isEmpty) continue;
       final key = _normalize(candidate);
       if (!seen.add(key)) continue;
-      if (!_scriptOk(face, candidate)) continue;
+      if (!_scriptOk(face, answer, candidate, requireKanjiShape)) continue;
       if (!_lengthOk(face, answer, candidate)) continue;
       if (face == Face.gloss && _overlaps(answer, candidate)) continue;
       result.add(candidate);
@@ -46,15 +49,39 @@ class DecoyValidator {
       _clean(value).toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 
   static final _kana = RegExp(r'^[\u3040-\u30ff\u31f0-\u31ffー]+$');
-  static final _kanjiChar = RegExp(r'[\u3400-\u9fff々]');
+  static final _kanjiChar = RegExp(r'[\u3400-\u9fff]');
   static final _japanese = RegExp(r'[\u3040-\u30ff\u3400-\u9fff]');
   static final _latin = RegExp(r'[A-Za-z]');
 
-  static bool _scriptOk(Face face, String value) => switch (face) {
+  static bool _scriptOk(
+    Face face,
+    String answer,
+    String value,
+    bool requireKanjiShape,
+  ) => switch (face) {
     Face.reading => _kana.hasMatch(value),
-    Face.kanji => _kanjiChar.hasMatch(value) && !_latin.hasMatch(value),
+    Face.kanji =>
+      requireKanjiShape
+          ? _kanjiSpellingOk(answer, value)
+          : _kanjiChar.hasMatch(value) && !_latin.hasMatch(value),
     Face.gloss => !_japanese.hasMatch(value),
   };
+
+  static bool _kanjiSpellingOk(String answer, String value) {
+    if (value.length != answer.length || !_kanjiChar.hasMatch(value)) {
+      return false;
+    }
+    for (var index = 0; index < answer.length; index++) {
+      final expected = answer[index];
+      final actual = value[index];
+      if (_kanjiChar.hasMatch(expected)) {
+        if (!_kanjiChar.hasMatch(actual)) return false;
+      } else if (actual != expected) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   static bool _lengthOk(Face face, String answer, String value) =>
       switch (face) {

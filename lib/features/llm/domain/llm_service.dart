@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'enrich.dart';
 import 'llm.dart';
 import 'repositories.dart';
 
@@ -11,9 +12,10 @@ typedef LlmAdapterFactory = LlmClient Function(
 Future<void> _sleep(Duration duration) => Future<void>.delayed(duration);
 
 /// Routes [LlmRequest]s across the user's providers: cache first, then the
-/// per-task route, then provider priority. Auth, rate-limit and 5xx failures
-/// fall through to the next provider, then the whole chain backs off; other
-/// failures retry the same provider with backoff.
+/// per-task route, then provider priority. Transient failures retry the same
+/// provider with bounded backoff, then try the next eligible provider.
+/// Rate-limit and 5xx failures fall through immediately and the whole chain
+/// backs off; permanent setup failures are not retried on the same provider.
 class LlmService implements LlmClient, LlmConnectionTester {
   LlmService({
     required this.repository,
@@ -45,7 +47,7 @@ class LlmService implements LlmClient, LlmConnectionTester {
     if (cacheKey != null) {
       final hit = await repository.cached(cacheKey);
       final text = hit == null ? null : _cachedText(hit, request.task);
-      if (text != null) {
+      if (text != null && _usable(request.task, text)) {
         return LlmResponse(text: text, model: 'cache', cached: true);
       }
     }
@@ -68,36 +70,50 @@ class LlmService implements LlmClient, LlmConnectionTester {
         .firstOrNull;
     final ordered = _routeFirst(enabled, route?.providerId);
     final dayStart = startOfLocalDay(_clock());
+    final stopped = <int>{};
 
     LlmFailure? lastFailure;
     LlmProvider? capped;
     LlmProvider? needsConsent;
     for (var round = 0; ; round++) {
       LlmFailure? roundFailure;
+      var retryChain = false;
       for (final provider in ordered) {
         final id = provider.id;
-        if (id == null) continue;
-        final apiKey = (await keys.read(id))?.trim();
-        if (apiKey == null || apiKey.isEmpty) continue;
-        if (!provider.aiConsented) {
-          needsConsent ??= provider;
-          continue;
-        }
-
-        final usage = _total(await repository.usageFor(id, since: dayStart));
-        if (provider.isOverCap(usage)) {
-          capped ??= provider;
-          continue;
-        }
-
-        final model =
-            request.model ??
-            (route != null && route.providerId == id ? route.model : null) ??
-            provider.model;
-        final adapter = adapterFor(provider, apiKey);
-        final effective = request.copyWith(model: model);
+        if (id == null || stopped.contains(id)) continue;
 
         for (var attempt = 0; ; attempt++) {
+          final current = (await repository.providers())
+              .where((candidate) => candidate.id == id)
+              .firstOrNull;
+          if (current == null || !current.enabled) {
+            stopped.add(id);
+            break;
+          }
+          final apiKey = (await keys.read(id))?.trim();
+          if (apiKey == null || apiKey.isEmpty) {
+            stopped.add(id);
+            break;
+          }
+          if (!current.aiConsented) {
+            needsConsent ??= current;
+            stopped.add(id);
+            break;
+          }
+          final usage = _total(await repository.usageFor(id, since: dayStart));
+          if (current.isOverCap(usage)) {
+            capped ??= current;
+            stopped.add(id);
+            break;
+          }
+
+          final model =
+              request.model ??
+              (route != null && route.providerId == id ? route.model : null) ??
+              current.model;
+          final adapter = adapterFor(current, apiKey);
+          final effective = request.copyWith(model: model);
+
           try {
             final response = await adapter.complete(effective);
             await repository.recordUsage(
@@ -106,6 +122,7 @@ class LlmService implements LlmClient, LlmConnectionTester {
               usage: response.usage,
               at: _clock(),
             );
+            _validate(request.task, response.text);
             if (cacheKey != null) {
               await repository.cache(
                 cacheKey,
@@ -115,16 +132,20 @@ class LlmService implements LlmClient, LlmConnectionTester {
             return response;
           } on LlmFailure catch (failure) {
             roundFailure = failure;
-            if (failure.tryNextProvider) break;
-            if (attempt >= _retryDelays.length) rethrow;
-            await _delay(_retryDelays[attempt]);
+            if (_retriesSameProvider(failure.kind) &&
+                attempt < _retryDelays.length) {
+              await _delay(_retryDelays[attempt]);
+              continue;
+            }
+            if (_permanentFailure(failure.kind)) stopped.add(id);
+            if (_retriesChain(failure.kind)) retryChain = true;
+            break;
           }
         }
       }
 
       lastFailure = roundFailure ?? lastFailure;
-      if (roundFailure == null || !roundFailure.tryNextProvider) break;
-      if (round >= _retryDelays.length) break;
+      if (!retryChain || round >= _retryDelays.length) break;
       await _delay(_retryDelays[round]);
     }
 
@@ -162,6 +183,28 @@ class LlmService implements LlmClient, LlmConnectionTester {
         maxTokens: 16,
       ),
     );
+  }
+
+  static bool _retriesSameProvider(LlmFailureKind kind) =>
+      kind == LlmFailureKind.network || kind == LlmFailureKind.invalidResponse;
+
+  static bool _retriesChain(LlmFailureKind kind) =>
+      kind == LlmFailureKind.rateLimit || kind == LlmFailureKind.server;
+
+  static bool _permanentFailure(LlmFailureKind kind) =>
+      kind == LlmFailureKind.auth || kind == LlmFailureKind.invalidRequest;
+
+  static bool _usable(LlmTask task, String text) {
+    try {
+      _validate(task, text);
+      return true;
+    } on LlmFailure {
+      return false;
+    }
+  }
+
+  static void _validate(LlmTask task, String text) {
+    if (task == LlmTask.enrich) EnrichEntry.parse(text);
   }
 
   static List<LlmProvider> _routeFirst(

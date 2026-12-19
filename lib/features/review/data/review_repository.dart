@@ -17,7 +17,6 @@ class DriftReviewRepository implements ReviewRepository {
   Future<void> record(
     Review review,
     ScheduledCard schedule, {
-    DateTime? buryUntil,
     int leechThreshold = 8,
   }) {
     return db.transaction(() async {
@@ -58,15 +57,6 @@ class DriftReviewRepository implements ReviewRepository {
               suspended: card.suspended || lapses >= leechThreshold,
             ),
           );
-
-      if (buryUntil != null) {
-        await (db.update(db.cards)..where(
-              (other) =>
-                  other.entryId.equals(card.entryId) &
-                  other.id.isNotValue(card.id),
-            ))
-            .write(CardsCompanion(buriedUntil: Value(buryUntil)));
-      }
     });
   }
 

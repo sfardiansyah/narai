@@ -108,28 +108,32 @@ void main() {
     expect(card.lapses, 0);
   });
 
-  test('recording an answer buries the Entry\'s other Cards', () async {
-    final dayEnd = now.add(const Duration(hours: 14));
+  test(
+    'recording an answer leaves the Entry\'s other Cards unchanged',
+    () async {
+      final siblings = await (db.select(
+        db.cards,
+      )..where((card) => card.id.isNotValue(cardRow.id))).get();
+      expect(siblings, isNotEmpty);
 
-    await reviews.record(
-      review(Grade.good, correct: true),
-      schedule(),
-      buryUntil: dayEnd,
-    );
+      await reviews.record(review(Grade.good, correct: true), schedule());
 
-    expect((await storedCard()).buriedUntil, isNull);
-    final siblings = await (db.select(
-      db.cards,
-    )..where((card) => card.id.isNotValue(cardRow.id))).get();
-    expect(siblings, isNotEmpty);
-    for (final sibling in siblings) {
+      final stored = await storedCard();
+      expect(stored.buriedUntil, isNull);
       expect(
-        sibling.buriedUntil!.isAtSameMomentAs(dayEnd),
+        stored.due.isAtSameMomentAs(now.add(const Duration(days: 4))),
         isTrue,
-        reason: '${sibling.id}',
       );
-    }
-  });
+      for (final sibling in siblings) {
+        final after = await (db.select(
+          db.cards,
+        )..where((card) => card.id.equals(sibling.id))).getSingle();
+        expect(after.due.isAtSameMomentAs(sibling.due), isTrue);
+        expect(after.buriedUntil, isNull);
+        expect(after.reps, sibling.reps);
+      }
+    },
+  );
 
   test(
     'a leech is suspended at the threshold and unsuspends on edit',
