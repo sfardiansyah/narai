@@ -10,6 +10,7 @@ import 'package:narai/features/note/data/entry_repository.dart';
 import 'package:narai/features/note/domain/card.dart';
 import 'package:narai/features/note/domain/entry.dart';
 import 'package:narai/features/note/domain/face.dart';
+import 'package:narai/features/settings/domain/settings.dart';
 
 void main() {
   late AppDatabase db;
@@ -104,7 +105,7 @@ void main() {
     final byName = {for (final summary in stored) summary.deck.name: summary};
 
     expect(byName['Indonesian']!.entryCount, 1);
-    expect(byName['Indonesian']!.dueCount, 6);
+    expect(byName['Indonesian']!.dueCount, 4);
     expect(byName['English']!.entryCount, 0);
     expect(byName['English']!.dueCount, 0);
 
@@ -120,7 +121,7 @@ void main() {
       ))
         summary.deck.name: summary,
     };
-    expect(ignoredBury['Indonesian']!.dueCount, 6);
+    expect(ignoredBury['Indonesian']!.dueCount, 4);
 
     await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
       const CardsCompanion(suspended: Value(true)),
@@ -131,8 +132,61 @@ void main() {
       ))
         summary.deck.name: summary,
     };
-    expect(suspended['Indonesian']!.dueCount, 5);
+    expect(suspended['Indonesian']!.dueCount, 3);
     expect(english.id, isNot(indonesian.id));
+  });
+
+  test('all follows unlock threshold and daily limits', () async {
+    final deck = await decks.create(
+      name: 'Indonesian',
+      language: GlossLanguage.id,
+      now: now,
+    );
+    const entry = Entry(
+      id: 0,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+    );
+    final saved = await DriftEntryRepository(db)
+        .add(deck.id, entry, materialiseCards(entry), now);
+    for (final face in Face.values) {
+      await db
+          .into(db.decoyPools)
+          .insert(
+            DecoyPoolsCompanion.insert(
+              entryId: saved.id,
+              face: face.name,
+              items: jsonEncode(['a', 'b', 'c']),
+              status: const Value('ready'),
+              updatedAt: now,
+            ),
+          );
+    }
+    final later = now.add(const Duration(minutes: 1));
+
+    expect(
+      (await decks.all(
+        later,
+        settings: const AppSettings(unlockStability: 0),
+      )).single.dueCount,
+      6,
+    );
+    expect(
+      (await decks.all(
+        later,
+        settings: const AppSettings(dailyNewEntries: 0),
+      )).single.dueCount,
+      0,
+    );
+    expect(
+      (await decks.all(
+        later,
+        settings: const AppSettings(dailyReviews: 0),
+      )).single.dueCount,
+      0,
+    );
   });
 
   test('byId returns the stored Deck or null', () async {

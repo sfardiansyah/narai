@@ -1,4 +1,5 @@
 import '../../note/domain/card.dart';
+import '../../settings/domain/settings.dart';
 import 'deck.dart';
 
 abstract interface class DeckRepository {
@@ -9,8 +10,11 @@ abstract interface class DeckRepository {
     required DateTime now,
   });
 
-  /// Every Deck with its entry count and the Cards due at [now].
-  Future<List<DeckWithCounts>> all(DateTime now);
+  /// Every Deck with its entry count and the Cards review can present at [now].
+  Future<List<DeckWithCounts>> all(
+    DateTime now, {
+    AppSettings settings = const AppSettings(),
+  });
 
   Future<Deck?> byId(int id);
 

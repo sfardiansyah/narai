@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +13,7 @@ import 'package:narai/features/deck/data/deck_repository.dart';
 import 'package:narai/features/deck/domain/deck.dart';
 import 'package:narai/features/deck/presentation/deck_list_screen.dart';
 import 'package:narai/features/note/data/entry_repository.dart';
+import 'package:narai/features/note/domain/face.dart';
 import 'package:narai/features/review/data/review_repository.dart';
 import 'package:narai/features/review/data/study_repository.dart';
 import 'package:narai/features/settings/data/settings_repository.dart';
@@ -142,6 +146,43 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('review.done')));
     await tester.pumpAndSettle();
+
+    expect(find.text('0 jatuh tempo'), findsOneWidget);
+    expect(find.byKey(Key('deck.review.${deck.id}')), findsNothing);
+  });
+
+  testWidgets('a due Card that is still locked does not show as due', (
+    tester,
+  ) async {
+    final deck = await seedReviewableEntry(db);
+    final now = DateTime.now();
+    final prompt = (await db.select(db.cards).get()).single;
+    await (db.update(db.cards)..where((row) => row.id.equals(prompt.id))).write(
+      CardsCompanion(due: Value(now.add(const Duration(days: 1)))),
+    );
+    await db
+        .into(db.decoyPools)
+        .insert(
+          DecoyPoolsCompanion.insert(
+            entryId: prompt.entryId,
+            face: Face.kanji.name,
+            items: jsonEncode(['犬', '鳥', '魚']),
+            status: const Value('ready'),
+            updatedAt: now,
+          ),
+        );
+    await db
+        .into(db.cards)
+        .insert(
+          CardsCompanion.insert(
+            entryId: prompt.entryId,
+            promptFace: Face.gloss.name,
+            answerFace: Face.kanji.name,
+            due: now.subtract(const Duration(minutes: 1)),
+          ),
+        );
+
+    await pumpApp(tester);
 
     expect(find.text('0 jatuh tempo'), findsOneWidget);
     expect(find.byKey(Key('deck.review.${deck.id}')), findsNothing);
