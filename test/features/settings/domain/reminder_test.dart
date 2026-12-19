@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/features/decoy/domain/decoy_set.dart';
-import 'package:seikai/features/note/domain/card.dart';
-import 'package:seikai/features/note/domain/entry.dart';
-import 'package:seikai/features/note/domain/face.dart';
-import 'package:seikai/features/review/domain/repositories.dart';
-import 'package:seikai/features/settings/domain/reminder.dart';
-import 'package:seikai/features/settings/domain/settings.dart';
+import 'package:narai/features/decoy/domain/decoy_set.dart';
+import 'package:narai/features/note/domain/card.dart';
+import 'package:narai/features/note/domain/entry.dart';
+import 'package:narai/features/note/domain/face.dart';
+import 'package:narai/features/review/domain/repositories.dart';
+import 'package:narai/features/settings/domain/reminder.dart';
+import 'package:narai/features/settings/domain/settings.dart';
 
 void main() {
   final now = DateTime(2026, 12, 8, 10);

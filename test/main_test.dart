@@ -1,9 +1,9 @@
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/features/dictionary/domain/dictionary.dart';
-import 'package:seikai/core/database/database.dart';
-import 'package:seikai/main.dart';
+import 'package:narai/features/dictionary/domain/dictionary.dart';
+import 'package:narai/core/database/database.dart';
+import 'package:narai/main.dart';
 
 void main() {
   testWidgets('a failed startup shows retry and recovers', (tester) async {

@@ -1,6 +1,6 @@
-# Seikai privacy policy
+# Narai privacy policy
 
-Seikai is a Japanese vocabulary flashcard app. It has no account, no ads, no
+Narai is a Japanese vocabulary flashcard app. It has no account, no ads, no
 analytics and no app backend. This policy explains the two cases where data
 leaves the device.
 

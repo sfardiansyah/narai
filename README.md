@@ -1,4 +1,4 @@
-# Seikai
+# Narai
 
 Japanese vocabulary flashcards for Indonesian speakers. Each word is reviewed as
 multiple-choice questions, and the choice itself grades the card.
@@ -40,8 +40,8 @@ dart run build_runner build --delete-conflicting-outputs
 flutter run
 ```
 
-Debug and profile builds install as **Seikai Dev**, with their own app ID and
-data. Release builds install as **Seikai** and use the production app ID, so
+Debug and profile builds install as **Narai Dev**, with their own app ID and
+data. Release builds install as **Narai** and use the production app ID, so
 `flutter run --release` replaces the production app; use `flutter run` or
 `flutter run --profile` for development.
 

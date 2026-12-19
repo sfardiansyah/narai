@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/features/note/domain/card.dart';
-import 'package:seikai/features/note/domain/face.dart';
-import 'package:seikai/features/review/domain/grade.dart';
-import 'package:seikai/features/review/domain/grading.dart';
+import 'package:narai/features/note/domain/card.dart';
+import 'package:narai/features/note/domain/face.dart';
+import 'package:narai/features/review/domain/grade.dart';
+import 'package:narai/features/review/domain/grading.dart';
 
 void main() {
   GradingHistory history(List<int> times) => GradingHistory(times);

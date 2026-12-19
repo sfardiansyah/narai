@@ -16,7 +16,7 @@ class BackupException implements Exception {
   final int? supportedVersion;
 
   String get message => switch (error) {
-    BackupError.invalidFile => 'This is not a valid Seikai backup.',
+    BackupError.invalidFile => 'This is not a valid Narai backup.',
     BackupError.unsupportedSchemaVersion =>
       'Backup schema version $foundVersion is not supported. '
           'This app uses version $supportedVersion.',

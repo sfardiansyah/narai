@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/features/note/domain/card.dart';
-import 'package:seikai/features/note/domain/face.dart';
-import 'package:seikai/features/review/domain/grade.dart';
-import 'package:seikai/features/review/domain/scheduler.dart';
+import 'package:narai/features/note/domain/card.dart';
+import 'package:narai/features/note/domain/face.dart';
+import 'package:narai/features/review/domain/grade.dart';
+import 'package:narai/features/review/domain/scheduler.dart';
 
 void main() {
   final now = DateTime.utc(2026, 12, 9, 10);

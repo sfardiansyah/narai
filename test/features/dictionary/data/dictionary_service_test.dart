@@ -2,11 +2,11 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/core/database/database.dart';
-import 'package:seikai/core/theme/question_font.dart';
-import 'package:seikai/features/dictionary/data/dictionary_service.dart';
-import 'package:seikai/features/dictionary/domain/dictionary_release.dart';
-import 'package:seikai/features/dictionary/domain/dictionary_status.dart';
+import 'package:narai/core/database/database.dart';
+import 'package:narai/core/theme/question_font.dart';
+import 'package:narai/features/dictionary/data/dictionary_service.dart';
+import 'package:narai/features/dictionary/domain/dictionary_release.dart';
+import 'package:narai/features/dictionary/domain/dictionary_status.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../../../tool/dictionary_builder.dart';

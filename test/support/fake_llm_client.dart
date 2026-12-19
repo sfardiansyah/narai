@@ -1,4 +1,4 @@
-import 'package:seikai/features/llm/domain/llm.dart';
+import 'package:narai/features/llm/domain/llm.dart';
 
 /// Records requests and answers with [text]; set [error] to fail instead.
 class FakeLlmClient implements LlmClient {

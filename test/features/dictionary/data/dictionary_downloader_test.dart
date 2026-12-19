@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/features/dictionary/data/dictionary_downloader.dart';
-import 'package:seikai/features/dictionary/domain/dictionary_release.dart';
+import 'package:narai/features/dictionary/data/dictionary_downloader.dart';
+import 'package:narai/features/dictionary/domain/dictionary_release.dart';
 
 import '../../../support/dictionary_server.dart';
 

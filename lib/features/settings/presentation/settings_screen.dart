@@ -90,7 +90,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final contents = await ref.read(backupRepositoryProvider).export();
       final saved = await ref
           .read(backupFileStoreProvider)
-          .save('seikai-backup.json', contents);
+          .save('narai-backup.json', contents);
       if (!mounted) return;
       if (saved) _showMessage(AppLocalizations.of(context).backupExported);
     } catch (_) {

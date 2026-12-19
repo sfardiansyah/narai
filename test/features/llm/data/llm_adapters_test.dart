@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/features/llm/data/llm_adapters.dart';
-import 'package:seikai/features/llm/domain/llm.dart';
+import 'package:narai/features/llm/data/llm_adapters.dart';
+import 'package:narai/features/llm/domain/llm.dart';
 
 class _FakeTransport implements LlmTransport {
   _FakeTransport(this.responses);

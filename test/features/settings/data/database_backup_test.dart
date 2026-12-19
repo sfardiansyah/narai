@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/core/database/database.dart';
-import 'package:seikai/features/settings/data/database_backup.dart';
-import 'package:seikai/features/settings/domain/backup.dart';
+import 'package:narai/core/database/database.dart';
+import 'package:narai/features/settings/data/database_backup.dart';
+import 'package:narai/features/settings/domain/backup.dart';
 
 const _includedTables = [
   'decks',

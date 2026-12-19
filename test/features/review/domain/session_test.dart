@@ -1,18 +1,18 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/features/deck/domain/gloss_language.dart';
-import 'package:seikai/features/decoy/domain/decoy_set.dart';
-import 'package:seikai/features/note/domain/card.dart';
-import 'package:seikai/features/note/domain/entry.dart';
-import 'package:seikai/features/note/domain/face.dart';
-import 'package:seikai/features/review/domain/build_session.dart';
-import 'package:seikai/features/review/domain/grade.dart';
-import 'package:seikai/features/review/domain/grading.dart';
-import 'package:seikai/features/review/domain/repositories.dart';
-import 'package:seikai/features/review/domain/review.dart';
-import 'package:seikai/features/review/domain/scheduler.dart';
-import 'package:seikai/features/review/domain/session.dart';
-import 'package:seikai/features/review/domain/submit_answer.dart';
-import 'package:seikai/features/settings/domain/settings.dart';
+import 'package:narai/features/deck/domain/gloss_language.dart';
+import 'package:narai/features/decoy/domain/decoy_set.dart';
+import 'package:narai/features/note/domain/card.dart';
+import 'package:narai/features/note/domain/entry.dart';
+import 'package:narai/features/note/domain/face.dart';
+import 'package:narai/features/review/domain/build_session.dart';
+import 'package:narai/features/review/domain/grade.dart';
+import 'package:narai/features/review/domain/grading.dart';
+import 'package:narai/features/review/domain/repositories.dart';
+import 'package:narai/features/review/domain/review.dart';
+import 'package:narai/features/review/domain/scheduler.dart';
+import 'package:narai/features/review/domain/session.dart';
+import 'package:narai/features/review/domain/submit_answer.dart';
+import 'package:narai/features/settings/domain/settings.dart';
 
 void main() {
   test('a Round ends after its size and the recap lists the answers', () async {

@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/core/theme/question_font.dart';
-import 'package:seikai/features/settings/domain/settings.dart';
+import 'package:narai/core/theme/question_font.dart';
+import 'package:narai/features/settings/domain/settings.dart';
 
 void main() {
   test('the system font is used until Mincho is downloaded', () async {

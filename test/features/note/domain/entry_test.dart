@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/features/note/domain/entry.dart';
+import 'package:narai/features/note/domain/entry.dart';
 
 void main() {
   test('the writing type is guessed from the spelling script', () {

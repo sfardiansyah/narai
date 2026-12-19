@@ -113,7 +113,7 @@ class DictionaryDownloader {
     try {
       final request = await client.getUrl(url);
       cancel?.onCancel(request.abort);
-      request.headers.set(HttpHeaders.userAgentHeader, 'seikai');
+      request.headers.set(HttpHeaders.userAgentHeader, 'narai');
       if (existing > 0) {
         request.headers.set(HttpHeaders.rangeHeader, 'bytes=$existing-');
       }

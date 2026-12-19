@@ -832,7 +832,7 @@ class _OptionButton extends StatelessWidget {
   }
 }
 
-Color _gradeColor(SeikaiColors colors, Grade grade) => switch (grade) {
+Color _gradeColor(NaraiColors colors, Grade grade) => switch (grade) {
   Grade.again => colors.gradeAgain,
   Grade.hard => colors.gradeHard,
   Grade.good => colors.gradeGood,

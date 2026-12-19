@@ -1,18 +1,18 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/features/note/domain/card.dart';
-import 'package:seikai/features/note/domain/entry.dart';
-import 'package:seikai/features/note/domain/face.dart';
-import 'package:seikai/features/review/domain/grade.dart';
-import 'package:seikai/features/review/domain/review.dart';
-import 'package:seikai/features/review/domain/scheduler.dart';
-import 'package:seikai/core/database/database.dart';
-import 'package:seikai/features/note/data/entry_repository.dart';
-import 'package:seikai/features/review/data/review_repository.dart';
+import 'package:narai/features/note/domain/card.dart';
+import 'package:narai/features/note/domain/entry.dart';
+import 'package:narai/features/note/domain/face.dart';
+import 'package:narai/features/review/domain/grade.dart';
+import 'package:narai/features/review/domain/review.dart';
+import 'package:narai/features/review/domain/scheduler.dart';
+import 'package:narai/core/database/database.dart';
+import 'package:narai/features/note/data/entry_repository.dart';
+import 'package:narai/features/review/data/review_repository.dart';
 
 import '../../../support/seed.dart';
 
-import 'package:seikai/features/deck/domain/gloss_language.dart';
+import 'package:narai/features/deck/domain/gloss_language.dart';
 
 void main() {
   late AppDatabase db;

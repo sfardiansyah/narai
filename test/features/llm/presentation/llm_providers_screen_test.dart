@@ -2,13 +2,13 @@ import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:seikai/core/database/database.dart';
-import 'package:seikai/core/di/providers.dart';
-import 'package:seikai/core/l10n/app_localizations.dart';
-import 'package:seikai/features/llm/data/llm_repository.dart';
-import 'package:seikai/features/llm/domain/llm.dart';
-import 'package:seikai/features/llm/domain/repositories.dart';
-import 'package:seikai/features/llm/presentation/llm_providers_screen.dart';
+import 'package:narai/core/database/database.dart';
+import 'package:narai/core/di/providers.dart';
+import 'package:narai/core/l10n/app_localizations.dart';
+import 'package:narai/features/llm/data/llm_repository.dart';
+import 'package:narai/features/llm/domain/llm.dart';
+import 'package:narai/features/llm/domain/repositories.dart';
+import 'package:narai/features/llm/presentation/llm_providers_screen.dart';
 
 class _FakeKeys implements LlmKeyStore {
   final Map<int, String> values = {};

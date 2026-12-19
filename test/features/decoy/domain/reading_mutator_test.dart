@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/features/decoy/domain/reading_mutator.dart';
+import 'package:narai/features/decoy/domain/reading_mutator.dart';
 
 void main() {
   const mutator = ReadingMutator();

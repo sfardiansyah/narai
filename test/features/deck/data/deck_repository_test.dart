@@ -3,13 +3,13 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/core/database/database.dart';
-import 'package:seikai/features/deck/data/deck_repository.dart';
-import 'package:seikai/features/deck/domain/deck.dart';
-import 'package:seikai/features/note/data/entry_repository.dart';
-import 'package:seikai/features/note/domain/card.dart';
-import 'package:seikai/features/note/domain/entry.dart';
-import 'package:seikai/features/note/domain/face.dart';
+import 'package:narai/core/database/database.dart';
+import 'package:narai/features/deck/data/deck_repository.dart';
+import 'package:narai/features/deck/domain/deck.dart';
+import 'package:narai/features/note/data/entry_repository.dart';
+import 'package:narai/features/note/domain/card.dart';
+import 'package:narai/features/note/domain/entry.dart';
+import 'package:narai/features/note/domain/face.dart';
 
 void main() {
   late AppDatabase db;

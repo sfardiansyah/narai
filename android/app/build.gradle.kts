@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "id.sfardiansyah.seikai"
+    namespace = "com.laywook.narai"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -17,8 +17,8 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "id.sfardiansyah.seikai"
-        manifestPlaceholders["appLabel"] = "Seikai"
+        applicationId = "com.laywook.narai"
+        manifestPlaceholders["appLabel"] = "Narai"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // flutter_edge_ai_litertlm needs Android 11+ for the LiteRT-LM FFI.
@@ -39,11 +39,11 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
-            manifestPlaceholders["appLabel"] = "Seikai Dev"
+            manifestPlaceholders["appLabel"] = "Narai Dev"
         }
         getByName("profile") {
             applicationIdSuffix = ".debug"
-            manifestPlaceholders["appLabel"] = "Seikai Dev"
+            manifestPlaceholders["appLabel"] = "Narai Dev"
         }
         release {
             // TODO: Add your own signing config for the release build.

@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/features/dictionary/data/dictionary_pack.dart';
+import 'package:narai/features/dictionary/data/dictionary_pack.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../../../tool/dictionary_builder.dart';

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:seikai/core/theme/theme.dart';
+import 'package:narai/core/theme/theme.dart';
 
 double _contrast(Color a, Color b) {
   final la = a.computeLuminance();
@@ -12,23 +12,23 @@ double _contrast(Color a, Color b) {
 
 void main() {
   test('light and dark themes both ship as Material 3 from one seed', () {
-    final light = seikaiLightTheme();
-    final dark = seikaiDarkTheme();
+    final light = naraiLightTheme();
+    final dark = naraiDarkTheme();
 
     expect(light.useMaterial3, isTrue);
     expect(dark.useMaterial3, isTrue);
     expect(light.brightness, Brightness.light);
     expect(dark.brightness, Brightness.dark);
     expect(light.colorScheme.primary, isNot(dark.colorScheme.primary));
-    expect(seikaiTheme().brightness, Brightness.light);
+    expect(naraiTheme().brightness, Brightness.light);
     expect(
-      seikaiTheme(brightness: Brightness.dark).brightness,
+      naraiTheme(brightness: Brightness.dark).brightness,
       Brightness.dark,
     );
   });
 
   test('dark Mincho uses off-white on dark grey, not white on black', () {
-    final dark = seikaiDarkTheme();
+    final dark = naraiDarkTheme();
     expect(dark.colorScheme.surface, isNot(Colors.black));
     expect(dark.colorScheme.onSurface.computeLuminance(), greaterThan(0.7));
     expect(
@@ -38,8 +38,8 @@ void main() {
   });
 
   test('semantic colours meet WCAG AA in both themes', () {
-    for (final theme in [seikaiLightTheme(), seikaiDarkTheme()]) {
-      final colors = theme.extension<SeikaiColors>()!;
+    for (final theme in [naraiLightTheme(), naraiDarkTheme()]) {
+      final colors = theme.extension<NaraiColors>()!;
       final surface = theme.colorScheme.surface;
       expect(
         _contrast(colors.onCorrect, colors.correct),
@@ -57,9 +57,9 @@ void main() {
   });
 
   test('surface containers and feedback tints keep readable contrast', () {
-    for (final theme in [seikaiLightTheme(), seikaiDarkTheme()]) {
+    for (final theme in [naraiLightTheme(), naraiDarkTheme()]) {
       final scheme = theme.colorScheme;
-      final colors = theme.extension<SeikaiColors>()!;
+      final colors = theme.extension<NaraiColors>()!;
       final surfaces = [
         scheme.surface,
         scheme.surfaceContainerLowest,

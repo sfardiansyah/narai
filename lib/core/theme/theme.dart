@@ -1,12 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
-const seikaiSeedColor = Color(0xFF3F6B4F);
+/// Narai icon palette: indigo #1E2A5A, card cream #F4F2EC, hanko #D9452B.
+const naraiSeedColor = Color(0xFF1E2A5A);
 
 /// Named colours for correctness and Grades, contrast-checked against their
 /// paired surface or foreground in both themes (WCAG AA, at least 4.5:1).
 @immutable
-class SeikaiColors extends ThemeExtension<SeikaiColors> {
-  const SeikaiColors({
+class NaraiColors extends ThemeExtension<NaraiColors> {
+  const NaraiColors({
     required this.correct,
     required this.onCorrect,
     required this.incorrect,
@@ -26,7 +27,7 @@ class SeikaiColors extends ThemeExtension<SeikaiColors> {
   final Color gradeGood;
   final Color gradeEasy;
 
-  static const light = SeikaiColors(
+  static const light = NaraiColors(
     correct: Color(0xFF1B6E3A),
     onCorrect: Color(0xFFFFFFFF),
     incorrect: Color(0xFFB3261E),
@@ -37,7 +38,7 @@ class SeikaiColors extends ThemeExtension<SeikaiColors> {
     gradeEasy: Color(0xFF005A8C),
   );
 
-  static const dark = SeikaiColors(
+  static const dark = NaraiColors(
     correct: Color(0xFF7FD99B),
     onCorrect: Color(0xFF00391A),
     incorrect: Color(0xFFFFB4AB),
@@ -49,7 +50,7 @@ class SeikaiColors extends ThemeExtension<SeikaiColors> {
   );
 
   @override
-  SeikaiColors copyWith({
+  NaraiColors copyWith({
     Color? correct,
     Color? onCorrect,
     Color? incorrect,
@@ -58,7 +59,7 @@ class SeikaiColors extends ThemeExtension<SeikaiColors> {
     Color? gradeHard,
     Color? gradeGood,
     Color? gradeEasy,
-  }) => SeikaiColors(
+  }) => NaraiColors(
     correct: correct ?? this.correct,
     onCorrect: onCorrect ?? this.onCorrect,
     incorrect: incorrect ?? this.incorrect,
@@ -70,9 +71,9 @@ class SeikaiColors extends ThemeExtension<SeikaiColors> {
   );
 
   @override
-  SeikaiColors lerp(ThemeExtension<SeikaiColors>? other, double t) {
-    if (other is! SeikaiColors) return this;
-    return SeikaiColors(
+  NaraiColors lerp(ThemeExtension<NaraiColors>? other, double t) {
+    if (other is! NaraiColors) return this;
+    return NaraiColors(
       correct: Color.lerp(correct, other.correct, t)!,
       onCorrect: Color.lerp(onCorrect, other.onCorrect, t)!,
       incorrect: Color.lerp(incorrect, other.incorrect, t)!,
@@ -85,49 +86,51 @@ class SeikaiColors extends ThemeExtension<SeikaiColors> {
   }
 }
 
-extension SeikaiThemeX on BuildContext {
-  SeikaiColors get semanticColors =>
-      Theme.of(this).extension<SeikaiColors>() ?? SeikaiColors.light;
+extension NaraiThemeX on BuildContext {
+  NaraiColors get semanticColors =>
+      Theme.of(this).extension<NaraiColors>() ?? NaraiColors.light;
 }
 
 /// Material 3 light theme from the shared seed.
-ThemeData seikaiLightTheme() => _theme(Brightness.light);
+ThemeData naraiLightTheme() => _theme(Brightness.light);
 
 /// Material 3 dark theme from the same seed, with off-white on dark grey so
 /// thin Mincho strokes stay readable.
-ThemeData seikaiDarkTheme() => _theme(Brightness.dark);
+ThemeData naraiDarkTheme() => _theme(Brightness.dark);
 
-ThemeData seikaiTheme({Brightness brightness = Brightness.light}) =>
+ThemeData naraiTheme({Brightness brightness = Brightness.light}) =>
     _theme(brightness);
 
 ColorScheme _colorScheme(Brightness brightness) {
   final base = ColorScheme.fromSeed(
-    seedColor: seikaiSeedColor,
+    seedColor: naraiSeedColor,
     brightness: brightness,
   );
   if (brightness == Brightness.light) {
     return base.copyWith(
-      surface: const Color(0xFFF7F8F3),
-      onSurface: const Color(0xFF1B1F1B),
-      surfaceContainerLowest: const Color(0xFFFFFFFF),
-      surfaceContainerLow: const Color(0xFFF1F4EC),
-      surfaceContainer: const Color(0xFFEBEFE7),
-      surfaceContainerHigh: const Color(0xFFE5E9E1),
-      surfaceContainerHighest: const Color(0xFFDFE4DB),
-      outline: const Color(0xFF70786F),
-      outlineVariant: const Color(0xFFC4CCC2),
+      surface: const Color(0xFFF4F2EC),
+      onSurface: const Color(0xFF1B253B),
+      onSurfaceVariant: const Color(0xFF4A5165),
+      surfaceContainerLowest: const Color(0xFFFCFBF8),
+      surfaceContainerLow: const Color(0xFFEFECE4),
+      surfaceContainer: const Color(0xFFE9E6DC),
+      surfaceContainerHigh: const Color(0xFFE3DFD4),
+      surfaceContainerHighest: const Color(0xFFDDD9CC),
+      outline: const Color(0xFF77756E),
+      outlineVariant: const Color(0xFFC9C6BC),
     );
   }
   return base.copyWith(
-    surface: const Color(0xFF1C1F1D),
-    onSurface: const Color(0xFFE8E6E0),
-    surfaceContainerLowest: const Color(0xFF151816),
-    surfaceContainerLow: const Color(0xFF222623),
-    surfaceContainer: const Color(0xFF262B27),
-    surfaceContainerHigh: const Color(0xFF2B302C),
-    surfaceContainerHighest: const Color(0xFF313632),
-    outline: const Color(0xFF8D958E),
-    outlineVariant: const Color(0xFF404942),
+    surface: const Color(0xFF141A2E),
+    onSurface: const Color(0xFFECE9E2),
+    onSurfaceVariant: const Color(0xFFC5C8D6),
+    surfaceContainerLowest: const Color(0xFF0E1425),
+    surfaceContainerLow: const Color(0xFF1A2138),
+    surfaceContainer: const Color(0xFF1E2640),
+    surfaceContainerHigh: const Color(0xFF242D49),
+    surfaceContainerHighest: const Color(0xFF2A3452),
+    outline: const Color(0xFF8F93A3),
+    outlineVariant: const Color(0xFF3D4560),
   );
 }
 
@@ -196,7 +199,7 @@ ThemeData _theme(Brightness brightness) {
     scaffoldBackgroundColor: scheme.surface,
     textTheme: textTheme,
     extensions: [
-      brightness == Brightness.dark ? SeikaiColors.dark : SeikaiColors.light,
+      brightness == Brightness.dark ? NaraiColors.dark : NaraiColors.light,
     ],
     appBarTheme: AppBarThemeData(
       backgroundColor: scheme.surface,

@@ -2,17 +2,17 @@ import 'dart:convert';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/core/database/database.dart';
-import 'package:seikai/features/deck/domain/gloss_language.dart';
-import 'package:seikai/features/decoy/data/decoy_repository.dart';
-import 'package:seikai/features/decoy/domain/decoy_pool.dart';
-import 'package:seikai/features/decoy/domain/upgrade_decoy_pools.dart';
-import 'package:seikai/features/dictionary/domain/dictionary.dart';
-import 'package:seikai/features/llm/domain/llm.dart';
-import 'package:seikai/features/note/data/entry_repository.dart';
-import 'package:seikai/features/note/domain/card.dart';
-import 'package:seikai/features/note/domain/entry.dart';
-import 'package:seikai/features/note/domain/face.dart';
+import 'package:narai/core/database/database.dart';
+import 'package:narai/features/deck/domain/gloss_language.dart';
+import 'package:narai/features/decoy/data/decoy_repository.dart';
+import 'package:narai/features/decoy/domain/decoy_pool.dart';
+import 'package:narai/features/decoy/domain/upgrade_decoy_pools.dart';
+import 'package:narai/features/dictionary/domain/dictionary.dart';
+import 'package:narai/features/llm/domain/llm.dart';
+import 'package:narai/features/note/data/entry_repository.dart';
+import 'package:narai/features/note/domain/card.dart';
+import 'package:narai/features/note/domain/entry.dart';
+import 'package:narai/features/note/domain/face.dart';
 
 import '../../../support/seed.dart';
 

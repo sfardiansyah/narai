@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@color/seikai_launch_background" />
+    <item android:drawable="@color/narai_launch_background" />
 </layer-list>

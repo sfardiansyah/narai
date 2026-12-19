@@ -2,15 +2,15 @@ import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:seikai/core/database/database.dart';
-import 'package:seikai/core/di/providers.dart';
-import 'package:seikai/core/l10n/app_localizations.dart';
-import 'package:seikai/features/deck/data/deck_repository.dart';
-import 'package:seikai/features/deck/domain/deck.dart';
-import 'package:seikai/features/deck/presentation/deck_settings_screen.dart';
-import 'package:seikai/features/note/domain/card.dart';
-import 'package:seikai/features/note/domain/face.dart';
-import 'package:seikai/features/settings/data/settings_repository.dart';
+import 'package:narai/core/database/database.dart';
+import 'package:narai/core/di/providers.dart';
+import 'package:narai/core/l10n/app_localizations.dart';
+import 'package:narai/features/deck/data/deck_repository.dart';
+import 'package:narai/features/deck/domain/deck.dart';
+import 'package:narai/features/deck/presentation/deck_settings_screen.dart';
+import 'package:narai/features/note/domain/card.dart';
+import 'package:narai/features/note/domain/face.dart';
+import 'package:narai/features/settings/data/settings_repository.dart';
 
 const _saveButton = Key('settings.save');
 

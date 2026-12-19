@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/features/note/domain/card.dart';
-import 'package:seikai/features/note/domain/entry.dart';
-import 'package:seikai/features/note/domain/face.dart';
-import 'package:seikai/features/deck/domain/gloss_language.dart';
+import 'package:narai/features/note/domain/card.dart';
+import 'package:narai/features/note/domain/entry.dart';
+import 'package:narai/features/note/domain/face.dart';
+import 'package:narai/features/deck/domain/gloss_language.dart';
 
 void main() {
   test('an Entry with a Reading materialises six Cards in both directions', () {

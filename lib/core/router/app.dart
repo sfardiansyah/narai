@@ -21,8 +21,8 @@ import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
 import 'routes.dart';
 
-class SeikaiApp extends ConsumerWidget {
-  const SeikaiApp({super.key});
+class NaraiApp extends ConsumerWidget {
+  const NaraiApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -40,15 +40,15 @@ class SeikaiApp extends ConsumerWidget {
         }
         return const Locale('en');
       },
-      theme: seikaiLightTheme(),
-      darkTheme: seikaiDarkTheme(),
+      theme: naraiLightTheme(),
+      darkTheme: naraiDarkTheme(),
       themeMode: switch (settings.theme) {
         ThemeSetting.system => ThemeMode.system,
         ThemeSetting.light => ThemeMode.light,
         ThemeSetting.dark => ThemeMode.dark,
       },
       home: const DeckListScreen(),
-      routes: seikaiRoutes(),
+      routes: naraiRoutes(),
     );
   }
 }
@@ -56,7 +56,7 @@ class SeikaiApp extends ConsumerWidget {
 Deck _deckArgument(BuildContext context) =>
     ModalRoute.of(context)!.settings.arguments as Deck;
 
-Map<String, WidgetBuilder> seikaiRoutes() => {
+Map<String, WidgetBuilder> naraiRoutes() => {
   Routes.deck: (context) => DeckScreen(deck: _deckArgument(context)),
   Routes.createDeck: (_) => const CreateDeckScreen(),
   Routes.deckSettings: (context) =>

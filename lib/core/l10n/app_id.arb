@@ -1,6 +1,6 @@
 {
   "@@locale": "id",
-  "appTitle": "Seikai",
+  "appTitle": "Narai",
   "decksTitle": "Dek",
   "noDecks": "Belum ada dek. Buat satu untuk mulai.",
   "createDeck": "Buat dek",
@@ -340,7 +340,7 @@
   "backupExportError": "Gagal mengekspor basis data.",
   "backupImported": "Cadangan dipulihkan.",
   "backupImportError": "Gagal mengimpor cadangan.",
-  "backupInvalidFile": "Berkas ini bukan cadangan Seikai yang valid.",
+  "backupInvalidFile": "Berkas ini bukan cadangan Narai yang valid.",
   "backupVersionMismatch": "Versi skema cadangan {found} tidak didukung. Aplikasi ini memakai versi {supported}.",
   "@backupVersionMismatch": {
     "placeholders": {

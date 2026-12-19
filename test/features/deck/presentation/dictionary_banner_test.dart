@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:seikai/core/l10n/app_localizations.dart';
-import 'package:seikai/features/dictionary/domain/dictionary_status.dart';
-import 'package:seikai/features/dictionary/presentation/attribution_screen.dart';
-import 'package:seikai/features/deck/presentation/dictionary_banner.dart';
+import 'package:narai/core/l10n/app_localizations.dart';
+import 'package:narai/features/dictionary/domain/dictionary_status.dart';
+import 'package:narai/features/dictionary/presentation/attribution_screen.dart';
+import 'package:narai/features/deck/presentation/dictionary_banner.dart';
 
 void main() {
   Widget app(Widget child) => MaterialApp(

@@ -10,7 +10,7 @@ class AppLocalizationsId extends AppLocalizations {
   AppLocalizationsId([String locale = 'id']) : super(locale);
 
   @override
-  String get appTitle => 'Seikai';
+  String get appTitle => 'Narai';
 
   @override
   String get decksTitle => 'Dek';
@@ -623,8 +623,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get backupImportError => 'Gagal mengimpor cadangan.';
 
   @override
-  String get backupInvalidFile =>
-      'Berkas ini bukan cadangan Seikai yang valid.';
+  String get backupInvalidFile => 'Berkas ini bukan cadangan Narai yang valid.';
 
   @override
   String backupVersionMismatch(int found, int supported) {

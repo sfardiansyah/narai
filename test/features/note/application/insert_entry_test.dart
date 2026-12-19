@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/features/deck/domain/deck.dart';
-import 'package:seikai/features/note/application/insert_entry.dart';
-import 'package:seikai/features/note/domain/card.dart';
-import 'package:seikai/features/note/domain/entry.dart';
-import 'package:seikai/features/note/domain/face.dart';
+import 'package:narai/features/deck/domain/deck.dart';
+import 'package:narai/features/note/application/insert_entry.dart';
+import 'package:narai/features/note/domain/card.dart';
+import 'package:narai/features/note/domain/entry.dart';
+import 'package:narai/features/note/domain/face.dart';
 
 import '../../../support/fake_entry_repository.dart';
 

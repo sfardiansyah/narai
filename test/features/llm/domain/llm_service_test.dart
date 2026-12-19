@@ -1,11 +1,11 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/features/llm/domain/enrich.dart';
-import 'package:seikai/features/llm/domain/llm.dart';
-import 'package:seikai/features/llm/domain/llm_service.dart';
-import 'package:seikai/features/llm/domain/repositories.dart';
-import 'package:seikai/features/deck/domain/gloss_language.dart';
+import 'package:narai/features/llm/domain/enrich.dart';
+import 'package:narai/features/llm/domain/llm.dart';
+import 'package:narai/features/llm/domain/llm_service.dart';
+import 'package:narai/features/llm/domain/repositories.dart';
+import 'package:narai/features/deck/domain/gloss_language.dart';
 
 class _FakeRepository implements LlmRepository {
   _FakeRepository({

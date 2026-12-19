@@ -1,10 +1,10 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/core/database/database.dart';
-import 'package:seikai/features/decoy/data/decoy_repository.dart';
-import 'package:seikai/features/decoy/domain/decoy_pool.dart';
-import 'package:seikai/features/note/domain/face.dart';
+import 'package:narai/core/database/database.dart';
+import 'package:narai/features/decoy/data/decoy_repository.dart';
+import 'package:narai/features/decoy/domain/decoy_pool.dart';
+import 'package:narai/features/note/domain/face.dart';
 
 import '../../../support/seed.dart';
 

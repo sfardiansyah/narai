@@ -219,7 +219,7 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
     final client = await _clientFactory();
     try {
       final request = await client.getUrl(_manifestUrl);
-      request.headers.set(HttpHeaders.userAgentHeader, 'seikai');
+      request.headers.set(HttpHeaders.userAgentHeader, 'narai');
       final response = await request.close();
       if (response.statusCode != HttpStatus.ok) {
         await response.drain<void>();

@@ -9,6 +9,7 @@ class DatabaseBackup implements BackupRepository {
 
   final AppDatabase db;
 
+  // Legacy format marker; changing it would break importing older backups.
   static const format = 'seikai-backup';
 
   /// Every table in insertion order. Generation Jobs are in-flight work and

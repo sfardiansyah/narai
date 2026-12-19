@@ -4,16 +4,16 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' show LinearProgressIndicator;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/core/database/database.dart';
-import 'package:seikai/features/deck/data/deck_repository.dart';
-import 'package:seikai/features/note/data/entry_repository.dart';
-import 'package:seikai/features/note/domain/face.dart';
-import 'package:seikai/features/review/data/review_repository.dart';
-import 'package:seikai/features/review/data/study_repository.dart';
-import 'package:seikai/features/settings/data/settings_repository.dart';
-import 'package:seikai/features/settings/domain/settings.dart';
-import 'package:seikai/core/router/app.dart';
-import 'package:seikai/core/di/providers.dart';
+import 'package:narai/core/database/database.dart';
+import 'package:narai/features/deck/data/deck_repository.dart';
+import 'package:narai/features/note/data/entry_repository.dart';
+import 'package:narai/features/note/domain/face.dart';
+import 'package:narai/features/review/data/review_repository.dart';
+import 'package:narai/features/review/data/study_repository.dart';
+import 'package:narai/features/settings/data/settings_repository.dart';
+import 'package:narai/features/settings/domain/settings.dart';
+import 'package:narai/core/router/app.dart';
+import 'package:narai/core/di/providers.dart';
 
 import '../../../support/seed.dart';
 
@@ -54,7 +54,7 @@ void main() {
             DriftSettingsRepository(db),
           ),
         ],
-        child: const SeikaiApp(),
+        child: const NaraiApp(),
       ),
     );
     await tester.pumpAndSettle();

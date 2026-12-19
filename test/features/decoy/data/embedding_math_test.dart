@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/features/decoy/data/ruri/embedding_math.dart';
+import 'package:narai/features/decoy/data/ruri/embedding_math.dart';
 
 void main() {
   group('meanPoolAndNormalise', () {

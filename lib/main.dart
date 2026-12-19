@@ -52,6 +52,7 @@ typedef AppServices = ({
 /// Opens the local database and starts the background Dictionary Pack check.
 /// The app never waits for the network to become usable.
 Future<AppServices> openAppServices() async {
+  // Persisted legacy filename; renaming it would orphan existing databases.
   final db = AppDatabase(driftDatabase(name: 'seikai'));
   try {
     final support = await getApplicationSupportDirectory();
@@ -231,7 +232,7 @@ class _StartupAppState extends State<StartupApp> {
               if (services.reminders case final reminders?)
                 reminderServiceProvider.overrideWithValue(reminders),
             ],
-            child: const SeikaiApp(),
+            child: const NaraiApp(),
           );
         }
         return _StartupFrame(
@@ -253,8 +254,8 @@ class _StartupFrame extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: const [Locale('id'), Locale('en')],
-    theme: seikaiLightTheme(),
-    darkTheme: seikaiDarkTheme(),
+    theme: naraiLightTheme(),
+    darkTheme: naraiDarkTheme(),
     themeMode: ThemeMode.system,
     home: Scaffold(body: child),
   );

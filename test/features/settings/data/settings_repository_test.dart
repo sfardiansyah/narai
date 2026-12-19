@@ -1,8 +1,8 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:seikai/core/database/database.dart';
-import 'package:seikai/features/settings/data/settings_repository.dart';
-import 'package:seikai/features/settings/domain/settings.dart';
+import 'package:narai/core/database/database.dart';
+import 'package:narai/features/settings/data/settings_repository.dart';
+import 'package:narai/features/settings/domain/settings.dart';
 
 void main() {
   late AppDatabase db;

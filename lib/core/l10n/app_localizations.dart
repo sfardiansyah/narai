@@ -98,7 +98,7 @@ abstract class AppLocalizations {
   /// No description provided for @appTitle.
   ///
   /// In id, this message translates to:
-  /// **'Seikai'**
+  /// **'Narai'**
   String get appTitle;
 
   /// No description provided for @decksTitle.
@@ -1214,7 +1214,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupInvalidFile.
   ///
   /// In id, this message translates to:
-  /// **'Berkas ini bukan cadangan Seikai yang valid.'**
+  /// **'Berkas ini bukan cadangan Narai yang valid.'**
   String get backupInvalidFile;
 
   /// No description provided for @backupVersionMismatch.

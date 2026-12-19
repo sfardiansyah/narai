@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="seikai_launch_background">#FAF8F5</color>
-    <color name="ic_launcher_background">#3F6B4F</color>
+    <color name="narai_launch_background">#1E2A5A</color>
+    <color name="ic_launcher_background">#1E2A5A</color>
 </resources>

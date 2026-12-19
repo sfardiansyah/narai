@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appTitle": "Seikai",
+  "appTitle": "Narai",
   "decksTitle": "Decks",
   "noDecks": "No decks yet. Create one to get started.",
   "createDeck": "Create deck",
@@ -312,7 +312,7 @@
   "backupExportError": "Could not export the database.",
   "backupImported": "Backup restored.",
   "backupImportError": "Could not import the backup.",
-  "backupInvalidFile": "This is not a valid Seikai backup.",
+  "backupInvalidFile": "This is not a valid Narai backup.",
   "backupVersionMismatch": "Backup schema version {found} is not supported. This app uses version {supported}.",
   "@backupVersionMismatch": {
     "placeholders": {

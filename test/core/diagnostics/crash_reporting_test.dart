@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
-import 'package:seikai/core/diagnostics/crash_reporting.dart';
+import 'package:narai/core/diagnostics/crash_reporting.dart';
 
 void main() {
   test('crash events carry no user, request or extra data', () {

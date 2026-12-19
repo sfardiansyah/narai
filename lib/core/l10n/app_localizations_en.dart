@@ -10,7 +10,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'Seikai';
+  String get appTitle => 'Narai';
 
   @override
   String get decksTitle => 'Decks';
@@ -624,7 +624,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupImportError => 'Could not import the backup.';
 
   @override
-  String get backupInvalidFile => 'This is not a valid Seikai backup.';
+  String get backupInvalidFile => 'This is not a valid Narai backup.';
 
   @override
   String backupVersionMismatch(int found, int supported) {
