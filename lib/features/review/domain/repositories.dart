@@ -40,11 +40,14 @@ abstract interface class StudyRepository {
 
 abstract interface class ReviewRepository {
   /// Persists [review] and applies [schedule] to its Card in one transaction.
-  /// A Card reaching [leechThreshold] lapses is suspended.
+  /// A Card reaching [leechThreshold] lapses is suspended. [revisitPending]
+  /// survives the session so an unfinished later-Round revisit keeps the Card
+  /// due until the next session presents it.
   Future<void> record(
     Review review,
     ScheduledCard schedule, {
     int leechThreshold = 8,
+    bool revisitPending = false,
   });
 
   /// The recent correct answer times for [card]'s direction.

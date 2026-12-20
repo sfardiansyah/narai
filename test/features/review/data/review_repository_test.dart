@@ -45,12 +45,25 @@ void main() {
     db.cards,
   )..where((card) => card.id.equals(cardRow.id))).getSingle();
 
-  Card domainCard() => Card(
-    id: cardRow.id,
-    entryId: cardRow.entryId,
-    promptFace: Face.values.byName(cardRow.promptFace),
-    answerFace: Face.values.byName(cardRow.answerFace),
-  );
+  Card domainCard([CardRow? row]) {
+    final source = row ?? cardRow;
+    return Card(
+      id: source.id,
+      entryId: source.entryId,
+      promptFace: Face.values.byName(source.promptFace),
+      answerFace: Face.values.byName(source.answerFace),
+      due: source.due,
+      stability: source.stability,
+      difficulty: source.difficulty,
+      state: CardState.fromStored(source.state),
+      lastReviewedAt: source.lastReview,
+      reps: source.reps,
+      lapses: source.lapses,
+      buriedUntil: source.buriedUntil,
+      suspended: source.suspended,
+      revisitPending: source.revisitPending,
+    );
+  }
 
   Review review(
     Grade grade, {
@@ -142,15 +155,21 @@ void main() {
         review(Grade.again, correct: false),
         schedule(),
         leechThreshold: 2,
+        revisitPending: true,
       );
-      expect((await storedCard()).suspended, isFalse);
+      final first = await storedCard();
+      expect(first.suspended, isFalse);
+      expect(first.revisitPending, isTrue);
 
       await reviews.record(
         review(Grade.again, correct: false),
         schedule(),
         leechThreshold: 2,
+        revisitPending: true,
       );
-      expect((await storedCard()).suspended, isTrue);
+      final second = await storedCard();
+      expect(second.suspended, isTrue);
+      expect(second.revisitPending, isFalse);
 
       await reviews.unsuspendForEntry(cardRow.entryId);
       expect((await storedCard()).suspended, isFalse);
@@ -165,23 +184,7 @@ void main() {
       await reviews.record(review(Grade.easy, correct: true), schedule());
       expect((await storedCard()).reps, 1);
 
-      await reviews.undo(
-        Card(
-          id: previous.id,
-          entryId: previous.entryId,
-          promptFace: Face.values.byName(previous.promptFace),
-          answerFace: Face.values.byName(previous.answerFace),
-          due: previous.due,
-          stability: previous.stability,
-          difficulty: previous.difficulty,
-          state: CardState.fromStored(previous.state),
-          lastReviewedAt: previous.lastReview,
-          reps: previous.reps,
-          lapses: previous.lapses,
-          buriedUntil: previous.buriedUntil,
-          suspended: previous.suspended,
-        ),
-      );
+      await reviews.undo(domainCard(previous));
 
       final restored = await storedCard();
       expect(restored.reps, previous.reps);
@@ -190,6 +193,20 @@ void main() {
       expect(await db.select(db.reviewLogs).get(), isEmpty);
     },
   );
+
+  test('revisit pending is persisted and restored by undo', () async {
+    final previous = await storedCard();
+
+    await reviews.record(
+      review(Grade.again, correct: false),
+      schedule(),
+      revisitPending: true,
+    );
+    expect((await storedCard()).revisitPending, isTrue);
+
+    await reviews.undo(domainCard(previous));
+    expect((await storedCard()).revisitPending, previous.revisitPending);
+  });
 
   test('a Review Log carries its Session and Round', () async {
     final sessionId = await reviews.startSession(7, now);

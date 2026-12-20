@@ -274,7 +274,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
         questionFamily: questionFamily,
         roundNo: session.roundNo,
         answeredInRound: session.answeredInRound,
-        roundSize: session.settings.roundSize,
+        roundSize: session.roundTotal,
         onSelect: (option) => _select(session.current!, option),
         onReport: (option) => _report(session.current!, option),
         onNext: _next,

@@ -1172,6 +1172,21 @@ class $CardsTable extends Cards with TableInfo<$CardsTable, CardRow> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _revisitPendingMeta = const VerificationMeta(
+    'revisitPending',
+  );
+  @override
+  late final GeneratedColumn<bool> revisitPending = GeneratedColumn<bool>(
+    'revisit_pending',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("revisit_pending" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1188,6 +1203,7 @@ class $CardsTable extends Cards with TableInfo<$CardsTable, CardRow> {
     buriedUntil,
     unlocked,
     suspended,
+    revisitPending,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1293,6 +1309,15 @@ class $CardsTable extends Cards with TableInfo<$CardsTable, CardRow> {
         suspended.isAcceptableOrUnknown(data['suspended']!, _suspendedMeta),
       );
     }
+    if (data.containsKey('revisit_pending')) {
+      context.handle(
+        _revisitPendingMeta,
+        revisitPending.isAcceptableOrUnknown(
+          data['revisit_pending']!,
+          _revisitPendingMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1358,6 +1383,10 @@ class $CardsTable extends Cards with TableInfo<$CardsTable, CardRow> {
         DriftSqlType.bool,
         data['${effectivePrefix}suspended'],
       )!,
+      revisitPending: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}revisit_pending'],
+      )!,
     );
   }
 
@@ -1382,6 +1411,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
   final DateTime? buriedUntil;
   final bool unlocked;
   final bool suspended;
+  final bool revisitPending;
   const CardRow({
     required this.id,
     required this.entryId,
@@ -1397,6 +1427,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
     this.buriedUntil,
     required this.unlocked,
     required this.suspended,
+    required this.revisitPending,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1423,6 +1454,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
     }
     map['unlocked'] = Variable<bool>(unlocked);
     map['suspended'] = Variable<bool>(suspended);
+    map['revisit_pending'] = Variable<bool>(revisitPending);
     return map;
   }
 
@@ -1450,6 +1482,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
           : Value(buriedUntil),
       unlocked: Value(unlocked),
       suspended: Value(suspended),
+      revisitPending: Value(revisitPending),
     );
   }
 
@@ -1473,6 +1506,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
       buriedUntil: serializer.fromJson<DateTime?>(json['buriedUntil']),
       unlocked: serializer.fromJson<bool>(json['unlocked']),
       suspended: serializer.fromJson<bool>(json['suspended']),
+      revisitPending: serializer.fromJson<bool>(json['revisitPending']),
     );
   }
   @override
@@ -1493,6 +1527,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
       'buriedUntil': serializer.toJson<DateTime?>(buriedUntil),
       'unlocked': serializer.toJson<bool>(unlocked),
       'suspended': serializer.toJson<bool>(suspended),
+      'revisitPending': serializer.toJson<bool>(revisitPending),
     };
   }
 
@@ -1511,6 +1546,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
     Value<DateTime?> buriedUntil = const Value.absent(),
     bool? unlocked,
     bool? suspended,
+    bool? revisitPending,
   }) => CardRow(
     id: id ?? this.id,
     entryId: entryId ?? this.entryId,
@@ -1526,6 +1562,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
     buriedUntil: buriedUntil.present ? buriedUntil.value : this.buriedUntil,
     unlocked: unlocked ?? this.unlocked,
     suspended: suspended ?? this.suspended,
+    revisitPending: revisitPending ?? this.revisitPending,
   );
   CardRow copyWithCompanion(CardsCompanion data) {
     return CardRow(
@@ -1553,6 +1590,9 @@ class CardRow extends DataClass implements Insertable<CardRow> {
           : this.buriedUntil,
       unlocked: data.unlocked.present ? data.unlocked.value : this.unlocked,
       suspended: data.suspended.present ? data.suspended.value : this.suspended,
+      revisitPending: data.revisitPending.present
+          ? data.revisitPending.value
+          : this.revisitPending,
     );
   }
 
@@ -1572,7 +1612,8 @@ class CardRow extends DataClass implements Insertable<CardRow> {
           ..write('lastReview: $lastReview, ')
           ..write('buriedUntil: $buriedUntil, ')
           ..write('unlocked: $unlocked, ')
-          ..write('suspended: $suspended')
+          ..write('suspended: $suspended, ')
+          ..write('revisitPending: $revisitPending')
           ..write(')'))
         .toString();
   }
@@ -1593,6 +1634,7 @@ class CardRow extends DataClass implements Insertable<CardRow> {
     buriedUntil,
     unlocked,
     suspended,
+    revisitPending,
   );
   @override
   bool operator ==(Object other) =>
@@ -1611,7 +1653,8 @@ class CardRow extends DataClass implements Insertable<CardRow> {
           other.lastReview == this.lastReview &&
           other.buriedUntil == this.buriedUntil &&
           other.unlocked == this.unlocked &&
-          other.suspended == this.suspended);
+          other.suspended == this.suspended &&
+          other.revisitPending == this.revisitPending);
 }
 
 class CardsCompanion extends UpdateCompanion<CardRow> {
@@ -1629,6 +1672,7 @@ class CardsCompanion extends UpdateCompanion<CardRow> {
   final Value<DateTime?> buriedUntil;
   final Value<bool> unlocked;
   final Value<bool> suspended;
+  final Value<bool> revisitPending;
   const CardsCompanion({
     this.id = const Value.absent(),
     this.entryId = const Value.absent(),
@@ -1644,6 +1688,7 @@ class CardsCompanion extends UpdateCompanion<CardRow> {
     this.buriedUntil = const Value.absent(),
     this.unlocked = const Value.absent(),
     this.suspended = const Value.absent(),
+    this.revisitPending = const Value.absent(),
   });
   CardsCompanion.insert({
     this.id = const Value.absent(),
@@ -1660,6 +1705,7 @@ class CardsCompanion extends UpdateCompanion<CardRow> {
     this.buriedUntil = const Value.absent(),
     this.unlocked = const Value.absent(),
     this.suspended = const Value.absent(),
+    this.revisitPending = const Value.absent(),
   }) : entryId = Value(entryId),
        promptFace = Value(promptFace),
        answerFace = Value(answerFace),
@@ -1679,6 +1725,7 @@ class CardsCompanion extends UpdateCompanion<CardRow> {
     Expression<DateTime>? buriedUntil,
     Expression<bool>? unlocked,
     Expression<bool>? suspended,
+    Expression<bool>? revisitPending,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1695,6 +1742,7 @@ class CardsCompanion extends UpdateCompanion<CardRow> {
       if (buriedUntil != null) 'buried_until': buriedUntil,
       if (unlocked != null) 'unlocked': unlocked,
       if (suspended != null) 'suspended': suspended,
+      if (revisitPending != null) 'revisit_pending': revisitPending,
     });
   }
 
@@ -1713,6 +1761,7 @@ class CardsCompanion extends UpdateCompanion<CardRow> {
     Value<DateTime?>? buriedUntil,
     Value<bool>? unlocked,
     Value<bool>? suspended,
+    Value<bool>? revisitPending,
   }) {
     return CardsCompanion(
       id: id ?? this.id,
@@ -1729,6 +1778,7 @@ class CardsCompanion extends UpdateCompanion<CardRow> {
       buriedUntil: buriedUntil ?? this.buriedUntil,
       unlocked: unlocked ?? this.unlocked,
       suspended: suspended ?? this.suspended,
+      revisitPending: revisitPending ?? this.revisitPending,
     );
   }
 
@@ -1777,6 +1827,9 @@ class CardsCompanion extends UpdateCompanion<CardRow> {
     if (suspended.present) {
       map['suspended'] = Variable<bool>(suspended.value);
     }
+    if (revisitPending.present) {
+      map['revisit_pending'] = Variable<bool>(revisitPending.value);
+    }
     return map;
   }
 
@@ -1796,7 +1849,8 @@ class CardsCompanion extends UpdateCompanion<CardRow> {
           ..write('lastReview: $lastReview, ')
           ..write('buriedUntil: $buriedUntil, ')
           ..write('unlocked: $unlocked, ')
-          ..write('suspended: $suspended')
+          ..write('suspended: $suspended, ')
+          ..write('revisitPending: $revisitPending')
           ..write(')'))
         .toString();
   }
@@ -7170,6 +7224,7 @@ typedef $$CardsTableCreateCompanionBuilder = CardsCompanion Function({
   Value<DateTime?> buriedUntil,
   Value<bool> unlocked,
   Value<bool> suspended,
+  Value<bool> revisitPending,
 });
 typedef $$CardsTableUpdateCompanionBuilder = CardsCompanion Function({
   Value<int> id,
@@ -7186,6 +7241,7 @@ typedef $$CardsTableUpdateCompanionBuilder = CardsCompanion Function({
   Value<DateTime?> buriedUntil,
   Value<bool> unlocked,
   Value<bool> suspended,
+  Value<bool> revisitPending,
 });
 
 final class $$CardsTableReferences
@@ -7298,6 +7354,11 @@ class $$CardsTableFilterComposer extends Composer<_$AppDatabase, $CardsTable> {
 
   ColumnFilters<bool> get suspended => $composableBuilder(
     column: $table.suspended,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get revisitPending => $composableBuilder(
+    column: $table.revisitPending,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7424,6 +7485,11 @@ class $$CardsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get revisitPending => $composableBuilder(
+    column: $table.revisitPending,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$EntriesTableOrderingComposer get entryId {
     final $$EntriesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -7505,6 +7571,11 @@ class $$CardsTableAnnotationComposer
 
   GeneratedColumn<bool> get suspended =>
       $composableBuilder(column: $table.suspended, builder: (column) => column);
+
+  GeneratedColumn<bool> get revisitPending => $composableBuilder(
+    column: $table.revisitPending,
+    builder: (column) => column,
+  );
 
   $$EntriesTableAnnotationComposer get entryId {
     final $$EntriesTableAnnotationComposer composer = $composerBuilder(
@@ -7597,6 +7668,7 @@ class $$CardsTableTableManager
                 Value<DateTime?> buriedUntil = const Value.absent(),
                 Value<bool> unlocked = const Value.absent(),
                 Value<bool> suspended = const Value.absent(),
+                Value<bool> revisitPending = const Value.absent(),
               }) => CardsCompanion(
                 id: id,
                 entryId: entryId,
@@ -7612,6 +7684,7 @@ class $$CardsTableTableManager
                 buriedUntil: buriedUntil,
                 unlocked: unlocked,
                 suspended: suspended,
+                revisitPending: revisitPending,
               ),
           createCompanionCallback:
               ({
@@ -7629,6 +7702,7 @@ class $$CardsTableTableManager
                 Value<DateTime?> buriedUntil = const Value.absent(),
                 Value<bool> unlocked = const Value.absent(),
                 Value<bool> suspended = const Value.absent(),
+                Value<bool> revisitPending = const Value.absent(),
               }) => CardsCompanion.insert(
                 id: id,
                 entryId: entryId,
@@ -7644,6 +7718,7 @@ class $$CardsTableTableManager
                 buriedUntil: buriedUntil,
                 unlocked: unlocked,
                 suspended: suspended,
+                revisitPending: revisitPending,
               ),
           withReferenceMapper: (p0) => p0
               .map(

@@ -18,6 +18,7 @@ class DriftReviewRepository implements ReviewRepository {
     Review review,
     ScheduledCard schedule, {
     int leechThreshold = 8,
+    bool revisitPending = false,
   }) {
     return db.transaction(() async {
       await db
@@ -42,6 +43,7 @@ class DriftReviewRepository implements ReviewRepository {
       final lapses = review.grade == Grade.again
           ? card.lapses + 1
           : card.lapses;
+      final suspended = card.suspended || lapses >= leechThreshold;
 
       await db
           .update(db.cards)
@@ -54,7 +56,8 @@ class DriftReviewRepository implements ReviewRepository {
               lastReview: Value(review.reviewedAt),
               reps: card.reps + 1,
               lapses: lapses,
-              suspended: card.suspended || lapses >= leechThreshold,
+              suspended: suspended,
+              revisitPending: suspended ? false : revisitPending,
             ),
           );
     });
@@ -162,6 +165,7 @@ class DriftReviewRepository implements ReviewRepository {
           lapses: Value(previous.lapses),
           buriedUntil: Value(previous.buriedUntil),
           suspended: Value(previous.suspended),
+          revisitPending: Value(previous.revisitPending),
         ),
       );
     });

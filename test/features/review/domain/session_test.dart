@@ -43,34 +43,195 @@ void main() {
     expect(reviews.endedSessions, [1]);
   });
 
-  test('an again Card comes back later in the same session', () async {
+  test(
+    'a wrong Card retries at the end of the Round and once in a later Round',
+    () async {
+      final study = FakeStudy(2);
+      final reviews = FakeReviews(study);
+      final session = sessionFor(study, reviews, roundSize: 2);
+
+      await session.start();
+      expect(session.current?.card.id, 1);
+      expect(
+        session.current?.options,
+        containsAll(['kucing', 'anjing', 'burung', 'ikan']),
+      );
+
+      await session.submit('anjing', 500);
+      expect(session.roundTotal, 3);
+      await session.next();
+      expect(session.current?.card.id, 2);
+
+      await session.submit('kucing', 500);
+      await session.next();
+
+      expect(session.phase, ReviewPhase.card);
+      expect(session.current?.card.id, 1);
+      expect(session.current?.retry, SessionRetry.sameRound);
+      // The requeue schedules from the first attempt's FSRS state.
+      expect(session.current?.card.state, CardState.review);
+
+      await session.submit('kucing', 500);
+      await session.next();
+
+      expect(session.phase, ReviewPhase.recap);
+      expect(session.recap!.roundNo, 1);
+      expect(session.recap!.size, 3);
+      expect(session.recap!.correct, 2);
+      expect(session.recap!.remaining, 1);
+      expect(session.recap!.last, isFalse);
+      expect(session.recap!.answers.map((answer) => answer.card.card.id), [
+        1,
+        2,
+        1,
+      ]);
+
+      await session.startNextRound();
+      expect(session.roundNo, 2);
+      expect(session.current?.card.id, 1);
+      expect(session.current?.retry, SessionRetry.laterRound);
+
+      await session.submit('kucing', 500);
+      await session.next();
+
+      expect(session.phase, ReviewPhase.recap);
+      expect(session.recap!.roundNo, 2);
+      expect(session.recap!.size, 1);
+      expect(session.recap!.remaining, 0);
+      expect(session.recap!.last, isTrue);
+      expect(session.totals.answers, 4);
+      expect(session.totals.correct, 3);
+      expect(reviews.logs.map((log) => log.roundNo), [1, 1, 1, 2]);
+    },
+  );
+
+  test('repeated wrong retries stay in the Round without duplicating the later visit', () async {
     final study = FakeStudy(1);
     final reviews = FakeReviews(study);
-    final session = sessionFor(study, reviews);
+    final session = sessionFor(study, reviews, roundSize: 1);
 
     await session.start();
-    expect(session.current?.card.id, 1);
-    expect(
-      session.current?.options,
-      containsAll(['kucing', 'anjing', 'burung', 'ikan']),
-    );
-
     await session.submit('anjing', 500);
     await session.next();
+    await session.submit('anjing', 500);
+    await session.next();
+    await session.submit('kucing', 500);
+    await session.next();
 
-    expect(session.phase, ReviewPhase.card);
-    expect(session.current?.card.id, 1);
-    // The requeue schedules from the first attempt's FSRS state.
-    expect(session.current?.card.state, CardState.review);
+    expect(session.phase, ReviewPhase.recap);
+    expect(session.recap!.size, 3);
+    expect(session.recap!.remaining, 1);
+    expect(session.recap!.last, isFalse);
+
+    await session.startNextRound();
+    await session.submit('kucing', 500);
+    await session.next();
+
+    expect(session.phase, ReviewPhase.recap);
+    expect(session.recap!.size, 1);
+    expect(session.recap!.last, isTrue);
+    expect(reviews.logs.map((log) => log.roundNo), [1, 1, 1, 2]);
+  });
+
+  test(
+    'a pending revisit from an earlier session does not use a normal slot',
+    () async {
+      final study = FakeStudy(3);
+      final first = study.cards.first;
+      study.cards[0] = Card(
+        id: first.id,
+        entryId: first.entryId,
+        promptFace: first.promptFace,
+        answerFace: first.answerFace,
+        due: first.due,
+        revisitPending: true,
+      );
+      final reviews = FakeReviews(study);
+      final session = sessionFor(study, reviews, roundSize: 2);
+
+      await session.start();
+      expect(session.current?.card.id, 1);
+      expect(session.current?.retry, SessionRetry.laterRound);
+      expect(session.roundTotal, 3);
+
+      await session.submit('kucing', 500);
+      await session.next();
+      expect(session.current?.card.id, 2);
+      expect(session.current?.retry, SessionRetry.none);
+
+      await session.submit('kucing', 500);
+      await session.next();
+      expect(session.current?.card.id, 3);
+      expect(session.current?.retry, SessionRetry.none);
+
+      await session.submit('kucing', 500);
+      await session.next();
+
+      expect(session.phase, ReviewPhase.recap);
+      expect(session.recap!.size, 3);
+      expect(session.recap!.remaining, 0);
+      expect(session.recap!.last, isTrue);
+      expect(reviews.logs.map((log) => log.roundNo), [1, 1, 1]);
+    },
+  );
+
+  test(
+    'a guessed correct again waits for the next Round without a revisit flag',
+    () async {
+      final study = FakeStudy(1);
+      final reviews = FakeReviews(study);
+      final session = sessionFor(study, reviews, roundSize: 1);
+
+      await session.start();
+      await session.submit('kucing', 500, guessed: true);
+      await session.next();
+
+      expect(session.phase, ReviewPhase.recap);
+      expect(session.recap!.roundNo, 1);
+      expect(session.recap!.size, 1);
+      expect(session.recap!.remaining, 1);
+      expect(session.recap!.last, isFalse);
+      expect((await study.cardById(1))!.revisitPending, isFalse);
+
+      await session.startNextRound();
+      expect(session.current?.card.id, 1);
+      expect(session.current?.retry, SessionRetry.none);
+      expect(session.roundTotal, 2);
+
+      await session.submit('kucing', 500);
+      await session.next();
+      expect(session.phase, ReviewPhase.recap);
+      expect(session.recap!.last, isTrue);
+    },
+  );
+
+  test('a wrong later-Round retry stays in that Round once', () async {
+    final study = FakeStudy(1);
+    final reviews = FakeReviews(study);
+    final session = sessionFor(study, reviews, roundSize: 1);
+
+    await session.start();
+    await session.submit('anjing', 500);
+    await session.next();
+    await session.submit('kucing', 500);
+    await session.next();
+    await session.startNextRound();
+
+    expect(session.current?.retry, SessionRetry.laterRound);
+    await session.submit('anjing', 500);
+    await session.next();
+    expect(session.current?.retry, SessionRetry.sameRound);
+    expect(session.roundTotal, 3);
 
     await session.submit('kucing', 500);
     await session.next();
 
     expect(session.phase, ReviewPhase.recap);
+    expect(session.recap!.roundNo, 2);
+    expect(session.recap!.size, 2);
+    expect(session.recap!.remaining, 0);
     expect(session.recap!.last, isTrue);
-    expect(session.totals.answers, 2);
-    expect(session.totals.correct, 1);
-    expect(reviews.logs, hasLength(2));
+    expect(reviews.logs.map((log) => log.roundNo), [1, 1, 2, 2]);
   });
 
   test('reshow rebuilds the options from the refilled pool', () async {
@@ -158,6 +319,31 @@ void main() {
 
     expect(session.phase, ReviewPhase.finished);
     expect(session.totals.answers, 0);
+  });
+
+  test('undo after a wrong answer removes both queued retries', () async {
+    final study = FakeStudy(2);
+    final reviews = FakeReviews(study);
+    final session = sessionFor(study, reviews, roundSize: 2);
+
+    await session.start();
+    await session.submit('anjing', 500);
+    expect(session.roundTotal, 3);
+    await session.undo();
+    expect(session.roundTotal, 2);
+
+    await session.submit('kucing', 500);
+    await session.next();
+    expect(session.current?.card.id, 2);
+
+    await session.submit('kucing', 500);
+    await session.next();
+
+    expect(session.phase, ReviewPhase.recap);
+    expect(session.recap!.size, 2);
+    expect(session.recap!.remaining, 0);
+    expect(session.recap!.last, isTrue);
+    expect(reviews.logs, hasLength(2));
   });
 
   test('undo restores the Card and removes the answer', () async {
@@ -353,6 +539,7 @@ class FakeReviews implements ReviewRepository {
     Review review,
     ScheduledCard schedule, {
     int leechThreshold = 8,
+    bool revisitPending = false,
   }) async {
     logs.add(review);
     study.answered.add(review.cardId);
@@ -371,6 +558,7 @@ class FakeReviews implements ReviewRepository {
       lastReviewedAt: review.reviewedAt,
       reps: card.reps + 1,
       lapses: card.lapses + (review.grade == Grade.again ? 1 : 0),
+      revisitPending: revisitPending,
     );
   }
 

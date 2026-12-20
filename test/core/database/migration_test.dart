@@ -37,6 +37,7 @@ const _targetColumns = {
     'buried_until',
     'unlocked',
     'suspended',
+    'revisit_pending',
   },
   'decoy_pools': {
     'id',
@@ -259,6 +260,47 @@ void main() {
     );
     expect(await _columns(db, 'llm_routes'), {'task', 'provider_id', 'model'});
     expect(await db.select(db.llmProviders).get(), hasLength(1));
+  });
+
+  test('adds revisit_pending to a version 6 cards table', () async {
+    final directory = await Directory.systemTemp.createTemp('seikai_migration');
+    addTearDown(() => directory.delete(recursive: true));
+
+    final legacy = sqlite3.open('${directory.path}/seikai.sqlite');
+    legacy
+      ..execute('''
+        CREATE TABLE cards (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          entry_id INTEGER NOT NULL,
+          prompt_face TEXT NOT NULL,
+          answer_face TEXT NOT NULL,
+          due INTEGER NOT NULL,
+          stability REAL,
+          difficulty REAL,
+          reps INTEGER NOT NULL DEFAULT 0,
+          lapses INTEGER NOT NULL DEFAULT 0,
+          state TEXT NOT NULL DEFAULT 'new',
+          buried_until INTEGER,
+          unlocked INTEGER NOT NULL DEFAULT 1,
+          suspended INTEGER NOT NULL DEFAULT 0,
+          last_review INTEGER
+        )
+      ''')
+      ..execute(
+        "INSERT INTO cards (entry_id, prompt_face, answer_face, due) "
+        "VALUES (1, 'kanji', 'gloss', 0)",
+      )
+      ..execute('PRAGMA user_version = 6')
+      ..close();
+
+    final db = AppDatabase(
+      NativeDatabase(File('${directory.path}/seikai.sqlite')),
+    );
+    addTearDown(db.close);
+
+    expect(await _columns(db, 'cards'), contains('revisit_pending'));
+    final card = (await db.select(db.cards).get()).single;
+    expect(card.revisitPending, isFalse);
   });
 
   test('moves kana-only Cards to their Reading face from version 3', () async {

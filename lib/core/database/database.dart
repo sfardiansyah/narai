@@ -47,6 +47,8 @@ class Cards extends Table {
   DateTimeColumn get buriedUntil => dateTime().nullable()();
   BoolColumn get unlocked => boolean().withDefault(const Constant(true))();
   BoolColumn get suspended => boolean().withDefault(const Constant(false))();
+  BoolColumn get revisitPending =>
+      boolean().withDefault(const Constant(false))();
 }
 
 @DataClassName('DecoyPoolRow')
@@ -197,7 +199,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -228,6 +230,15 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 6) {
         await _addColumnIfMissing(m, llmProviders, llmProviders.aiConsented);
+      }
+      if (from < 7) {
+        final existingCards = await customSelect(
+          "SELECT name FROM sqlite_master "
+          "WHERE type = 'table' AND name = 'cards'",
+        ).get();
+        if (existingCards.isNotEmpty) {
+          await _addColumnIfMissing(m, cards, cards.revisitPending);
+        }
       }
     },
     beforeOpen: (details) async {

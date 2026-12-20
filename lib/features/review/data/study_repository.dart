@@ -195,5 +195,6 @@ class DriftStudyRepository implements StudyRepository {
     lapses: row.lapses,
     buriedUntil: row.buriedUntil,
     suspended: row.suspended,
+    revisitPending: row.revisitPending,
   );
 }

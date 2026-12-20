@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -129,6 +129,116 @@ void main() {
     expect(find.text('Benar'), findsOneWidget);
   });
 
+  testWidgets(
+    'a wrong Card extends its Round and revisits once in a later Round',
+    (tester) async {
+      tester.binding.platformDispatcher.localesTestValue = const [Locale('en')];
+      addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+      await DriftSettingsRepository(db).save(const AppSettings(roundSize: 1));
+
+      await pumpApp(tester);
+      await tester.tap(find.byKey(const Key('deck.startReview')));
+      await tester.pumpAndSettle();
+      expect(find.text('Round 1 · Card 1'), findsOneWidget);
+
+      await tester.tap(find.text('anjing'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<LinearProgressIndicator>(
+              find.byKey(const Key('review.progress')),
+            )
+            .value,
+        closeTo(1 / 2, 0.001),
+      );
+
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(find.text('Round 1 · Card 2'), findsOneWidget);
+
+      await tester.tap(find.text('kucing'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Round 1'), findsOneWidget);
+      expect(find.text('1 of 2 correct'), findsOneWidget);
+      expect(find.text('1 cards remaining'), findsOneWidget);
+
+      await tester.tap(find.text('Next round'));
+      await tester.pumpAndSettle();
+      expect(find.text('Round 2 · Card 1'), findsOneWidget);
+
+      await tester.tap(find.text('kucing'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Round 2'), findsOneWidget);
+      expect(find.text('1 of 1 correct'), findsOneWidget);
+      expect(find.byKey(const Key('review.done')), findsOneWidget);
+
+      final logs = await (db.select(
+        db.reviewLogs,
+      )..orderBy([(log) => OrderingTerm.asc(log.id)])).get();
+      expect(logs.map((log) => log.correct), [false, true, true]);
+      expect(logs.map((log) => log.roundNo), [1, 1, 2]);
+      final card = (await db.select(db.cards).get()).single;
+      expect(
+        card.due.difference(logs.last.reviewedAt).inHours,
+        inInclusiveRange(23, 25),
+      );
+    },
+  );
+
+  testWidgets('finishing early keeps a wrong Card due for the next session', (
+    tester,
+  ) async {
+    tester.binding.platformDispatcher.localesTestValue = const [Locale('en')];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    await DriftSettingsRepository(db).save(const AppSettings(roundSize: 1));
+
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const Key('deck.startReview')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('anjing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('kucing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Finish session'));
+    await tester.pumpAndSettle();
+    expect(find.text('Session finished.'), findsOneWidget);
+    final card = (await db.select(db.cards).get()).single;
+    expect(card.due.isAfter(DateTime.now()), isFalse);
+    expect(card.revisitPending, isTrue);
+
+    await tester.tap(find.byKey(const Key('review.done')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('deck.startReview')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('猫'), findsOneWidget);
+    expect(find.text('Choose the correct meaning'), findsOneWidget);
+
+    await tester.tap(find.text('kucing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    final revisited = (await db.select(db.cards).get()).single;
+    expect(revisited.revisitPending, isFalse);
+    expect(
+      revisited.due.difference(DateTime.now()).inHours,
+      inInclusiveRange(23, 25),
+    );
+  });
+
   testWidgets('a Round recap ends the session with its totals', (tester) async {
     tester.binding.platformDispatcher.localesTestValue = const [Locale('id')];
     addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
@@ -216,13 +326,15 @@ void main() {
     await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
 
-    expect(find.text('猫'), findsOneWidget);
+    final firstPrompt = find.text('猫').evaluate().isNotEmpty ? '猫' : 'ねこ';
+    final secondPrompt = firstPrompt == '猫' ? 'ねこ' : '猫';
+    expect(find.text(firstPrompt), findsOneWidget);
     await tester.tap(find.text('kucing'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Berikutnya'));
     await tester.pumpAndSettle();
 
-    expect(find.text('ねこ'), findsOneWidget);
+    expect(find.text(secondPrompt), findsOneWidget);
     await tester.tap(find.text('kucing'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Berikutnya'));
@@ -245,27 +357,31 @@ void main() {
     await pumpApp(tester);
     await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
+    final unansweredPrompt = find.text('猫').evaluate().isNotEmpty ? 'ねこ' : '猫';
     await tester.tap(find.text('kucing'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Berikutnya'));
     await tester.pumpAndSettle();
-    expect(find.text('ねこ'), findsOneWidget);
+    expect(find.text(unansweredPrompt), findsOneWidget);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
 
-    expect(find.text('ねこ'), findsOneWidget);
+    expect(find.text(unansweredPrompt), findsOneWidget);
     final cards = await db.select(db.cards).get();
-    final first = cards.firstWhere(
-      (card) => card.promptFace == Face.kanji.name,
+    final answeredFace = unansweredPrompt == 'ねこ'
+        ? Face.kanji.name
+        : Face.reading.name;
+    final answered = cards.firstWhere(
+      (card) => card.promptFace == answeredFace,
     );
-    final second = cards.firstWhere(
+    final reading = cards.firstWhere(
       (card) => card.promptFace == Face.reading.name,
     );
-    expect(first.due.isAfter(DateTime.now()), isTrue);
-    expect(second.buriedUntil!.isAfter(DateTime.now()), isTrue);
+    expect(answered.due.isAfter(DateTime.now()), isTrue);
+    expect(reading.buriedUntil!.isAfter(DateTime.now()), isTrue);
   });
 
   testWidgets('shows round position and keeps answered actions on screen', (

@@ -306,10 +306,10 @@ void main() {
       for (final contents in [
         'not json',
         '{}',
-        jsonEncode({'format': DatabaseBackup.format, 'schemaVersion': 6}),
+        jsonEncode({'format': DatabaseBackup.format, 'schemaVersion': 7}),
         jsonEncode({
           'format': 'other',
-          'schemaVersion': 6,
+          'schemaVersion': 7,
           'tables': <String, Object?>{},
         }),
       ]) {
