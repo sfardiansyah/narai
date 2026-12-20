@@ -336,6 +336,21 @@ class _CardView extends StatelessWidget {
     final progress = (answeredInRound / roundSize).clamp(0.0, 1.0);
     final promptIsJapanese = sessionCard.card.promptFace != Face.gloss;
     final answerIsJapanese = sessionCard.card.answerFace != Face.gloss;
+    final promptStyle = theme.textTheme.displayLarge;
+    final prompt = Text(
+      sessionCard.prompt,
+      textAlign: TextAlign.center,
+      maxLines: promptIsJapanese ? 1 : null,
+      softWrap: !promptIsJapanese,
+      locale: promptIsJapanese ? const Locale('ja') : null,
+      style: promptStyle?.copyWith(
+        fontSize: promptIsJapanese
+            ? _japaneseFontSize(sessionCard.prompt, promptStyle.fontSize ?? 58)
+            : null,
+        fontFamily: promptIsJapanese ? questionFamily : null,
+        locale: promptIsJapanese ? const Locale('ja') : null,
+      ),
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) => Column(
@@ -369,19 +384,10 @@ class _CardView extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const Spacer(),
-                        Text(
-                          sessionCard.prompt,
-                          textAlign: TextAlign.center,
-                          locale: promptIsJapanese ? const Locale('ja') : null,
-                          style: theme.textTheme.displayLarge?.copyWith(
-                            fontFamily: promptIsJapanese
-                                ? questionFamily
-                                : null,
-                            locale: promptIsJapanese
-                                ? const Locale('ja')
-                                : null,
-                          ),
-                        ),
+                        if (promptIsJapanese)
+                          FittedBox(fit: BoxFit.scaleDown, child: prompt)
+                        else
+                          prompt,
                         const SizedBox(height: 12),
                         Text(
                           l10n.answerPrompt,
@@ -748,6 +754,14 @@ class _SessionSummary extends ConsumerWidget {
 
 String _seconds(int milliseconds) => (milliseconds / 1000).toStringAsFixed(1);
 
+/// Longer Japanese prompts shrink so a Reading fits on one line.
+double _japaneseFontSize(String text, double baseSize) {
+  const comfortableChars = 5;
+  final length = text.runes.length;
+  if (length <= comfortableChars) return baseSize;
+  return baseSize * comfortableChars / length;
+}
+
 String _gradeLabel(AppLocalizations l10n, Grade grade) => switch (grade) {
   Grade.again => l10n.gradeAgain,
   Grade.hard => l10n.gradeHard,
@@ -796,6 +810,13 @@ class _OptionButton extends StatelessWidget {
     final mutedNeutral = scheme.onSurface.withValues(alpha: 0.6);
     final showCheck = answered && isAnswer;
     final showCross = answered && isChosen && !isAnswer;
+    final labelText = Text(
+      label,
+      textAlign: TextAlign.center,
+      maxLines: japanese ? 1 : null,
+      softWrap: !japanese,
+      locale: japanese ? const Locale('ja') : null,
+    );
 
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 56),
@@ -831,11 +852,9 @@ class _OptionButton extends StatelessWidget {
               const SizedBox(width: 8),
             ],
             Flexible(
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                locale: japanese ? const Locale('ja') : null,
-              ),
+              child: japanese
+                  ? FittedBox(fit: BoxFit.scaleDown, child: labelText)
+                  : labelText,
             ),
           ],
         ),

@@ -126,4 +126,40 @@ void main() {
     expect(prompt.locale, isNull);
     expect(optionFamily(tester, '猫'), minchoFontFamily);
   });
+
+  testWidgets('a long reading prompt shrinks to stay on one line', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const reading = 'けいざいがくぶのせんせい';
+    final entry = (await db.select(db.entries).get()).single;
+    await (db.update(db.entries)..where((row) => row.id.equals(entry.id)))
+        .write(const EntriesCompanion(reading: Value(reading)));
+    final card = (await db.select(db.cards).get()).single;
+    await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
+      CardsCompanion(promptFace: Value(Face.reading.name)),
+    );
+
+    await pumpReview(tester);
+
+    final prompt = tester.widget<Text>(find.text(reading));
+    expect(prompt.maxLines, 1);
+    expect(prompt.softWrap, isFalse);
+    final baseSize = Theme.of(tester.element(find.text(reading)))
+        .textTheme
+        .displayLarge!
+        .fontSize!;
+    expect(prompt.style!.fontSize, lessThan(baseSize));
+    final fitted = tester.widget<FittedBox>(
+      find
+          .ancestor(of: find.text(reading), matching: find.byType(FittedBox))
+          .first,
+    );
+    expect(fitted.fit, BoxFit.scaleDown);
+    expect(tester.getSize(find.text(reading)).height, lessThan(baseSize));
+    expect(tester.takeException(), isNull);
+  });
 }
