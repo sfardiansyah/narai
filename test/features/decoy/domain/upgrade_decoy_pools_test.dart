@@ -165,6 +165,63 @@ void main() {
     expect(untouched.decoys, ['meja', 'kursi', 'pintu']);
   });
 
+  test(
+    'AI meaning decoys mirror the gloss format and allow a different context',
+    () async {
+      final entry = await addEntry(
+        '溺れる',
+        'おぼれる',
+        'tenggelam (karena tidak bisa berenang)',
+      );
+      await savePool(entry, Face.gloss);
+
+      final client = _BatchClient(
+        candidates: const [
+          'tenggelam (karena berat)',
+          'anjing',
+          'burung',
+          'ikan',
+          'batu',
+        ],
+      );
+      await UpgradeDecoyPools(
+        decoys: decoys,
+        llm: client,
+        readings: const _NoReadings(),
+      ).run(now);
+
+      final pool = (await decoys.poolFor(entry.id, Face.gloss))!;
+      expect(pool.status, DecoyPoolStatus.ready);
+      expect(pool.source, DecoySources.llm);
+      expect(pool.promptVersion, UpgradeDecoyPools.promptVersion);
+      expect(pool.decoys, ['tenggelam (karena berat)', 'anjing', 'burung']);
+
+      final generation = client.requests.singleWhere(
+        (request) => request.task == LlmTask.decoys,
+      );
+      expect(
+        generation.system,
+        contains('same number of ";"-separated meanings'),
+      );
+      expect(generation.system, contains('parenthetical context'));
+      final verify = client.requests.singleWhere(
+        (request) => request.task == LlmTask.verify,
+      );
+      expect(
+        verify.system,
+        contains('Judge each meaning together with its context'),
+      );
+      final verifyPayload = jsonDecode(verify.prompt) as Map<String, dynamic>;
+      expect(verifyPayload['${entry.id}']['options'], [
+        'tenggelam (karena berat)',
+        'anjing',
+        'burung',
+        'ikan',
+        'batu',
+      ]);
+    },
+  );
+
   test('the verifier only drops candidates', () async {
     final entry = await addEntry('猫', 'ねこ', 'kucing');
     await savePool(

@@ -29,7 +29,7 @@ class UpgradeDecoyPools {
   final DecoyValidator validator;
   final int batchSize;
 
-  static const promptVersion = 'decoys-v3';
+  static const promptVersion = 'decoys-v4';
 
   static const _candidateCount = 5;
 
@@ -41,11 +41,17 @@ class UpgradeDecoyPools {
       'You write wrong multiple-choice answers for a Japanese vocabulary '
       'quiz. Reply with one JSON object only.\n'
       'The user message maps Entry ids to Japanese words, readings and their '
-      'correct meaning in a target language. Return an object with the same '
-      'ids as keys and, for each, exactly five short plausible but incorrect '
-      'meanings in the target language. Match the word\'s part of speech, '
-      'word form and length. Never use a correct translation, a synonym or '
-      'another valid answer. No explanations and no markdown.';
+      'correct meaning in a target language. The meaning may list several '
+      'senses separated by ";", each with optional parenthetical context, '
+      'for example "tenggelam (karena berat)". Return an object with the '
+      'same ids as keys and, for each, exactly five short plausible but '
+      'incorrect meanings in the target language. Match the word\'s part of '
+      'speech, word form and length, and mirror the gloss\'s format: the '
+      'same number of ";"-separated meanings, each with optional '
+      'parenthetical context. A decoy may reuse the gloss\'s base word only '
+      'with a different parenthetical context that makes it incorrect. '
+      'Never use a correct translation, a synonym or another valid answer. '
+      'No explanations and no markdown.';
 
   static const _kanjiSystem =
       'You write wrong Japanese spellings for a kanji quiz. Reply with one '
@@ -65,10 +71,15 @@ class UpgradeDecoyPools {
       'You check multiple-choice options for a Japanese vocabulary quiz. '
       'Reply with one JSON object only.\n'
       'The user message maps Entry ids to the word, its correct meaning and '
-      'the candidate options. Return an object with the same ids as keys and, '
-      'for each, an array of zero-based indices of options that could also be '
-      'a correct translation. Return an empty array when none are correct. '
-      'Return indices only.';
+      'the candidate options. Meanings may list several ";"-separated '
+      'senses and include parenthetical context such as '
+      '"tenggelam (karena berat)". Judge each meaning together with its '
+      'context: a different context can make an option incorrect, while a '
+      'matching meaning and context is correct. Return an object with the '
+      'same ids as keys and, for each, an array of zero-based indices of '
+      'options that could also be a correct translation. Flag an option if '
+      'any of its meaning-and-context pairs is correct. Return an empty '
+      'array when none are correct. Return indices only.';
 
   /// Drains every eligible batch and schedules the next backed-off retry.
   /// [now] also drives the retry backoff.

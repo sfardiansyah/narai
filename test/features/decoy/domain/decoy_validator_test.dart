@@ -61,6 +61,44 @@ void main() {
     expect(valid, ['anjing']);
   });
 
+  test('a Gloss Decoy must match every semicolon meaning', () {
+    final valid = validator.valid(
+      face: Face.gloss,
+      answer: 'mengambil; membawa',
+      candidates: const [
+        'memakan; meminum',
+        'memakan',
+        'memakan; meminum; memasak',
+        'mengambil; meminum',
+        'meminum; membawa',
+      ],
+      limit: 5,
+    );
+
+    expect(valid, ['memakan; meminum']);
+  });
+
+  test('parenthetical context separates a shared base meaning', () {
+    final valid = validator.valid(
+      face: Face.gloss,
+      answer: 'tenggelam (karena tidak bisa berenang)',
+      candidates: const [
+        'tenggelam (karena berat)',
+        'tenggelam (karena tidak bisa berenang)',
+        'tenggelam',
+        'kucing (karena berat)',
+        'terapung',
+      ],
+      limit: 5,
+    );
+
+    expect(valid, [
+      'tenggelam (karena berat)',
+      'kucing (karena berat)',
+      'terapung',
+    ]);
+  });
+
   test('a kanji Decoy keeps okurigana but not Latin script', () {
     final valid = validator.valid(
       face: Face.kanji,

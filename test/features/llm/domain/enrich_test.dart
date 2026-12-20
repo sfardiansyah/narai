@@ -15,6 +15,13 @@ const _payload =
     '"translation":"mengumpulkan pengalaman setiap hari",'
     '"decoys":["ingatan","pengetahuan","kebiasaan","kemampuan","kegiatan"]}';
 
+const _multiPayload =
+    '{"gloss":"tenggelam (karena tidak bisa berenang); hanyut",'
+    '"example":[["彼","かれ"],["は",""],["溺れた。",""]],'
+    '"translation":"dia tenggelam.",'
+    '"decoys":["tenggelam (karena berat); terbang",'
+    '"anjing","burung","ikan","batu"]}';
+
 /// Answers every cache lookup with [text] tagged for Enrich; the provider path
 /// is never meant to run.
 class _CachedRepository implements LlmRepository {
@@ -128,6 +135,19 @@ void main() {
       'kemampuan',
       'kegiatan',
     ]);
+  });
+
+  test('preserves multiple meanings and parenthetical context', () async {
+    final client = FakeLlmClient(_multiPayload);
+    final result = await EnrichEntry(client)
+        .call(word: '溺れる', reading: 'おぼれる', language: GlossLanguage.id);
+
+    final system = client.requests.single.system;
+    expect(system, contains('separate them with ";"'));
+    expect(system, contains('parenthetical context'));
+    expect(system, contains('same number of ";"-separated meanings'));
+    expect(result.gloss, 'tenggelam (karena tidak bisa berenang); hanyut');
+    expect(result.decoys.first, 'tenggelam (karena berat); terbang');
   });
 
   test(

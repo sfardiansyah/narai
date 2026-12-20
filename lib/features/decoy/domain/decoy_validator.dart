@@ -35,7 +35,7 @@ class DecoyValidator {
       if (!seen.add(key)) continue;
       if (!_scriptOk(face, answer, candidate, requireKanjiShape)) continue;
       if (!_lengthOk(face, answer, candidate)) continue;
-      if (face == Face.gloss && _overlaps(answer, candidate)) continue;
+      if (face == Face.gloss && !_glossOk(answer, candidate)) continue;
       result.add(candidate);
       if (result.length >= limit) break;
     }
@@ -91,6 +91,49 @@ class DecoyValidator {
         Face.kanji => value.length == answer.length,
         Face.gloss => value.length <= min(48, max(12, answer.length * 3)),
       };
+
+  static bool _glossOk(String answer, String candidate) {
+    final answers = _meaningParts(answer);
+    final candidates = _meaningParts(candidate);
+    if (answers.length != candidates.length) return false;
+    for (final option in candidates) {
+      for (final correct in answers) {
+        if (_meaningOverlaps(correct, option)) return false;
+      }
+    }
+    return true;
+  }
+
+  static List<String> _meaningParts(String value) => [
+    for (final part in value.split(';'))
+      if (part.trim().isNotEmpty) part.trim(),
+  ];
+
+  static bool _meaningOverlaps(String answer, String candidate) {
+    final left = _splitContext(answer);
+    final right = _splitContext(candidate);
+    if (left.context.isNotEmpty &&
+        right.context.isNotEmpty &&
+        _normalize(left.context) != _normalize(right.context)) {
+      // A different context makes a shared base a wrong meaning.
+      return false;
+    }
+    return _overlaps(
+      left.base.isEmpty ? answer : left.base,
+      right.base.isEmpty ? candidate : right.base,
+    );
+  }
+
+  static ({String base, String context}) _splitContext(String value) {
+    final match = _trailingContext.firstMatch(value);
+    if (match == null) return (base: value, context: '');
+    return (
+      base: value.substring(0, match.start).trim(),
+      context: match.group(1)!.trim(),
+    );
+  }
+
+  static final _trailingContext = RegExp(r'\(([^()]*)\)\s*$');
 
   /// Character-bigram containment catches Indonesian affixation, where word
   /// tokens do not overlap: `kucing` and `kucingan` share every `kucing` gram.

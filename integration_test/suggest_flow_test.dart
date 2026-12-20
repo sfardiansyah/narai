@@ -6,9 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:narai/core/database/database.dart';
 import 'package:narai/core/di/providers.dart';
 import 'package:narai/core/router/app.dart';
+import 'package:narai/features/decoy/data/decoy_repository.dart';
 import 'package:narai/features/deck/data/deck_repository.dart';
 import 'package:narai/features/dictionary/domain/dictionary.dart';
 import 'package:narai/features/note/data/entry_repository.dart';
+import 'package:narai/features/note/domain/face.dart';
 import 'package:narai/features/review/data/review_repository.dart';
 import 'package:narai/features/review/data/study_repository.dart';
 import 'package:narai/features/settings/data/settings_repository.dart';
@@ -18,17 +20,21 @@ import '../test/support/fake_llm_client.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('suggests a Gloss with Furigana and saves it', (tester) async {
+  testWidgets('suggests multiple meanings with context and saves them', (
+    tester,
+  ) async {
     tester.binding.platformDispatcher.localesTestValue = const [Locale('en')];
     addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
 
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
     final llm = FakeLlmClient(
-      '{"gloss":"kucing",'
-      '"example":[["毎日","まいにち"],["猫","ねこ"],["と遊ぶ。",""]],'
-      '"translation":"bermain dengan kucing setiap hari",'
-      '"decoys":["anjing","burung","ikan","kuda","sapi"]}',
+      '{"gloss":"tenggelam (karena tidak bisa berenang); hanyut",'
+      '"example":[["彼","かれ"],["は",""],["溺れた。",""]],'
+      '"translation":"dia tenggelam.",'
+      '"decoys":['
+      '"tenggelam (karena berat); terbang",'
+      '"anjing; burung","ikan; kuda","sapi; kambing"]}',
     );
 
     await tester.pumpWidget(
@@ -41,7 +47,7 @@ void main() {
           entryRepositoryProvider.overrideWithValue(DriftEntryRepository(db)),
           studyRepositoryProvider.overrideWithValue(DriftStudyRepository(db)),
           reviewRepositoryProvider.overrideWithValue(DriftReviewRepository(db)),
-          readingSourceProvider.overrideWithValue(const _CatReadingSource()),
+          readingSourceProvider.overrideWithValue(const _DrownReadingSource()),
           llmClientProvider.overrideWithValue(llm),
         ],
         child: const NaraiApp(),
@@ -60,10 +66,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Device deck'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.byKey(const Key('deck.addEntry')));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byKey(const Key('entry.kanji')), '猫');
+    await tester.enterText(find.byKey(const Key('entry.kanji')), '溺れる');
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
 
@@ -73,45 +79,64 @@ void main() {
     await tester.tap(find.byKey(const Key('entry.suggest')));
     await tester.pumpAndSettle();
 
-    expect(find.text('kucing'), findsOneWidget);
-    expect(find.text('まいにち'), findsOneWidget);
-    expect(find.text('bermain dengan kucing setiap hari'), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text('まいにち')).dy,
-      lessThan(tester.getTopLeft(find.text('毎日')).dy),
+      find.text('tenggelam (karena tidak bisa berenang); hanyut'),
+      findsOneWidget,
+    );
+    expect(find.text('かれ'), findsOneWidget);
+    expect(find.text('dia tenggelam.'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('かれ')).dy,
+      lessThan(tester.getTopLeft(find.text('彼')).dy),
     );
 
+    await tester.ensureVisible(find.byKey(const Key('entry.acceptSuggestion')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('entry.acceptSuggestion')));
     await tester.pumpAndSettle();
 
     final gloss = tester.widget<TextField>(
       find.byKey(const Key('entry.gloss')),
     );
-    expect(gloss.controller!.text, 'kucing');
+    expect(
+      gloss.controller!.text,
+      'tenggelam (karena tidak bisa berenang); hanyut',
+    );
 
     await tester.tap(find.byKey(const Key('entry.save')));
     await tester.pumpAndSettle();
-    expect(find.text('猫'), findsOneWidget);
-    expect(find.text('kucing'), findsOneWidget);
+    expect(find.text('溺れる'), findsOneWidget);
+    expect(
+      find.text('tenggelam (karena tidak bisa berenang); hanyut'),
+      findsOneWidget,
+    );
     expect(find.text('6 cards'), findsOneWidget);
+
+    final entry = await db.select(db.entries).getSingle();
+    final pool = await DriftDecoyRepository(db).poolFor(entry.id, Face.gloss);
+    expect(pool?.decoys, [
+      'tenggelam (karena berat); terbang',
+      'anjing; burung',
+      'ikan; kuda',
+    ]);
   });
 }
 
-class _CatReadingSource implements ReadingSource {
-  const _CatReadingSource();
+class _DrownReadingSource implements ReadingSource {
+  const _DrownReadingSource();
 
-  static const _cat = DictionaryWord(
-    headword: '猫',
-    reading: 'ねこ',
-    partOfSpeech: ['n'],
-    jlptLevel: 5,
+  static const _word = DictionaryWord(
+    headword: '溺れる',
+    reading: 'おぼれる',
+    partOfSpeech: ['v1', 'vi'],
+    jlptLevel: 2,
     common: true,
-    definition: 'cat',
+    definition: 'to drown',
   );
 
   @override
   Future<List<DictionaryWord>> search(String text) async =>
-      text == '猫' || text == 'ねこ' ? const [_cat] : const [];
+      text == '溺れる' || text == 'おぼれる' ? const [_word] : const [];
 
   @override
   Future<List<DictionaryWord>> homophones(String reading) async => const [];
