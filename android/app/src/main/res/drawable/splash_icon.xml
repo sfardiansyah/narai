@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Single-frame AnimationDrawable avoids Android 12+ prerendering the icon at 108dp. -->
+<animation-list xmlns:android="http://schemas.android.com/apk/res/android"
+    android:oneshot="true">
+    <item
+        android:drawable="@drawable/ic_launcher_foreground"
+        android:duration="1000" />
+</animation-list>
