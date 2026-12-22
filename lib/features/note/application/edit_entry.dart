@@ -19,8 +19,9 @@ final class DuplicateEditedEntry extends EditEntryResult {
   const DuplicateEditedEntry();
 }
 
-/// Called after the Entry and its Cards are stored. The changed Answer Faces
-/// drive pool regeneration without touching the Entry's Review history.
+/// Called after the Entry and its Cards are stored. The stale Answer Faces
+/// drive pool regeneration without touching the Entry's Review history; a
+/// kanji or Reading change also stales every prompt-dependent pool.
 typedef EntryEditedCallback = Future<void> Function(
   Entry original,
   Entry updated,
@@ -85,9 +86,13 @@ class EditEntry {
     await entries.update(deck.id, updated, directions, now);
     await reviews?.unsuspendForEntry(updated.id);
 
+    final answerFaces = {
+      for (final direction in materialiseCards(updated)) direction.answer,
+    };
+    final promptChanged =
+        original.kanji != updated.kanji || original.reading != updated.reading;
     final changed = <Face>{
-      if (original.kanji != updated.kanji) Face.kanji,
-      if (original.reading != updated.reading) Face.reading,
+      if (promptChanged) ...answerFaces,
       if (original.gloss != updated.gloss) Face.gloss,
     };
     try {

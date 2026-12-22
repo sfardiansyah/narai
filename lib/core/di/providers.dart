@@ -73,7 +73,9 @@ final fillDecoyPoolsProvider = Provider<FillDecoyPools?>((ref) {
 /// Saves a directly edited Decoy Pool as `manual`; null without a database.
 final editDecoyPoolProvider = Provider<EditDecoyPool?>((ref) {
   final decoys = ref.watch(decoyRepositoryProvider);
-  return decoys == null ? null : EditDecoyPool(decoys);
+  return decoys == null
+      ? null
+      : EditDecoyPool(decoys, readings: ref.watch(readingSourceProvider));
 });
 
 final readingSourceProvider = Provider<ReadingSource>(

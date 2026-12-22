@@ -159,7 +159,112 @@ void main() {
 
     expect(find.text('New label'), findsOneWidget);
     expect(keys.values[saved.id], 'sk-stored');
-    expect((await repository.providers()).single.label, 'New label');
+    final stored = (await repository.providers()).single;
+    expect(stored.label, 'New label');
+    expect(stored.aiConsented, isTrue);
+  });
+
+  testWidgets('changing a provider type resets consent and asks again', (
+    tester,
+  ) async {
+    final saved = await repository.saveProvider(
+      const LlmProvider(
+        type: LlmProviderType.anthropic,
+        label: 'Old label',
+        defaultModel: 'claude-3-5-haiku-latest',
+        aiConsented: true,
+      ),
+    );
+    keys.values[saved.id!] = 'sk-stored';
+    await pumpScreen(tester);
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit provider'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('llm.type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OpenAI').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('llm.save')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Allow AI?'), findsOneWidget);
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+
+    final stored = (await repository.providers()).single;
+    expect(stored.type, LlmProviderType.openai);
+    expect(stored.aiConsented, isFalse);
+    expect(keys.values[saved.id], 'sk-stored');
+  });
+
+  testWidgets('changing a custom endpoint resets consent and asks again', (
+    tester,
+  ) async {
+    final saved = await repository.saveProvider(
+      const LlmProvider(
+        type: LlmProviderType.custom,
+        label: 'Custom',
+        baseUrl: 'https://old.example/v1',
+        defaultModel: 'model',
+        aiConsented: true,
+      ),
+    );
+    keys.values[saved.id!] = 'sk-stored';
+    await pumpScreen(tester);
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit provider'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('llm.baseUrl')),
+      'https://new.example/v1',
+    );
+    await tester.tap(find.byKey(const Key('llm.save')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Allow AI?'), findsOneWidget);
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+
+    final stored = (await repository.providers()).single;
+    expect(stored.baseUrl, 'https://new.example/v1');
+    expect(stored.aiConsented, isFalse);
+    expect(keys.values[saved.id], 'sk-stored');
+  });
+
+  testWidgets('testing a provider after an endpoint change asks again', (
+    tester,
+  ) async {
+    final saved = await repository.saveProvider(
+      const LlmProvider(
+        type: LlmProviderType.anthropic,
+        label: 'Consented',
+        defaultModel: 'claude-3-5-haiku-latest',
+        aiConsented: true,
+      ),
+    );
+    keys.values[saved.id!] = 'sk-stored';
+    await pumpScreen(tester);
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit provider'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('llm.type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OpenAI').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('llm.test')));
+    await tester.tap(find.byKey(const Key('llm.test')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Allow AI?'), findsOneWidget);
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+    expect(connection.tested, isEmpty);
   });
 
   testWidgets('declining the consent notice saves the provider unconsented', (

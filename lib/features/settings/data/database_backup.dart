@@ -12,11 +12,13 @@ class DatabaseBackup implements BackupRepository {
   // Legacy format marker; changing it would break importing older backups.
   static const format = 'seikai-backup';
 
-  /// Every table in insertion order. Generation Jobs are in-flight work and
-  /// are excluded; API keys live in secure storage, never in SQLite.
+  /// Every table in insertion order. Generation Jobs restore with their pools
+  /// so pending and failed pools keep retrying; API keys live in secure
+  /// storage, never in SQLite.
   static const _tables = [
     'decks',
     'entries',
+    'generation_jobs',
     'cards',
     'decoy_pools',
     'decoy_reports',
@@ -88,11 +90,16 @@ class DatabaseBackup implements BackupRepository {
 
     final columns = <String, List<String>>{};
     final rowsByTable = <String, List<Map<String, Object?>>>{};
+    final legacyJobs = !rawTables.containsKey('generation_jobs');
     for (final table in _tables) {
       final info = await db.customSelect('PRAGMA table_info($table)').get();
       final expected = [for (final row in info) row.read<String>('name')];
       columns[table] = expected;
-      final rawRows = rawTables[table];
+      final rawRows = rawTables.containsKey(table)
+          ? rawTables[table]
+          : table == 'generation_jobs'
+          ? const <Object?>[]
+          : null;
       if (rawRows is! List) throw const BackupException.invalid();
       final rows = <Map<String, Object?>>[];
       for (final rawRow in rawRows) {
@@ -123,7 +130,29 @@ class DatabaseBackup implements BackupRepository {
           await db.customStatement(sql, values);
         }
       }
+      if (legacyJobs) await _rebuildJobsForUnfinishedPools();
     });
+  }
+
+  /// Older backups predate the saved retry queue; pending and failed pools
+  /// need a Generation Job so the local fill retries them after restore.
+  Future<void> _rebuildJobsForUnfinishedPools() async {
+    final pools = await db.select(db.decoyPools).get();
+    final facesByEntry = <int, Set<String>>{};
+    for (final pool in pools) {
+      if (pool.status == 'ready') continue;
+      facesByEntry.putIfAbsent(pool.entryId, () => {}).add(pool.face);
+    }
+    for (final entry in facesByEntry.entries) {
+      await db
+          .into(db.generationJobs)
+          .insert(
+            GenerationJobsCompanion.insert(
+              entryId: entry.key,
+              faces: (entry.value.toList()..sort()).join(','),
+            ),
+          );
+    }
   }
 
   Map<String, Object?> _validateRow(Object? rawRow, List<String> columns) {

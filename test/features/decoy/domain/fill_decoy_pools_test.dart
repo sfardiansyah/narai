@@ -701,13 +701,13 @@ void main() {
         now,
       );
       await fill.forEntry(saved, deckId: deckId, now: now);
-      await EditDecoyPool(decoys)(
+      await EditDecoyPool(decoys, readings: const _EmptyReadingSource())(
         entry: saved,
         answerFace: Face.reading,
         decoys: const ['ねか', 'ねき', 'ねく'],
         now: now,
       );
-      await EditDecoyPool(decoys)(
+      await EditDecoyPool(decoys, readings: const _EmptyReadingSource())(
         entry: saved,
         answerFace: Face.kanji,
         decoys: const ['犬', '鳥', '魚'],
@@ -725,6 +725,97 @@ void main() {
     },
   );
 
+  test('editing a Reading regenerates a stale Gloss pool', () async {
+    final deck = await seedDeck(db);
+    Future<Entry> addIn(Entry entry) async {
+      final saved = await entries.add(
+        deck.id,
+        entry,
+        materialiseCards(entry),
+        now,
+      );
+      await fill.forEntry(
+        saved,
+        deckId: deck.id,
+        answerFaces: {
+          for (final direction in materialiseCards(entry)) direction.answer,
+        },
+        now: now,
+      );
+      return saved;
+    }
+
+    await addIn(
+      const Entry(
+        id: 0,
+        kanji: '変える',
+        reading: 'かえる',
+        gloss: 'mengubah',
+        glossLanguage: GlossLanguage.id,
+        partOfSpeech: ['n'],
+      ),
+    );
+    await addIn(
+      const Entry(
+        id: 0,
+        kanji: '犬',
+        reading: 'いぬ',
+        gloss: 'anjing',
+        glossLanguage: GlossLanguage.id,
+        partOfSpeech: ['n'],
+      ),
+    );
+    await addIn(
+      const Entry(
+        id: 0,
+        kanji: '鳥',
+        reading: 'とり',
+        gloss: 'burung',
+        glossLanguage: GlossLanguage.id,
+        partOfSpeech: ['n'],
+      ),
+    );
+    final first = await addIn(
+      const Entry(
+        id: 0,
+        kanji: '帰る',
+        reading: 'かえり',
+        gloss: 'pulang',
+        glossLanguage: GlossLanguage.id,
+        partOfSpeech: ['n'],
+      ),
+    );
+    expect(
+      (await decoys.poolFor(first.id, Face.gloss))!.decoys,
+      contains('mengubah'),
+    );
+
+    await EditEntry(
+      entries,
+      onEdited: (original, updated, deckId, changedFaces, at) async {
+        if (changedFaces.isNotEmpty) {
+          await fill.forEntry(
+            updated,
+            deckId: deckId,
+            answerFaces: changedFaces,
+            now: at,
+            regenerate: true,
+          );
+        }
+      },
+    )(
+      deck: deck,
+      original: first,
+      kanji: first.kanji,
+      reading: 'かえる',
+      gloss: first.gloss,
+      now: now.add(const Duration(hours: 1)),
+    );
+
+    final gloss = (await decoys.poolFor(first.id, Face.gloss))!;
+    expect(gloss.decoys, isNot(contains('mengubah')));
+  });
+
   test(
     'regeneration keeps manual kanji choices that change hiragana',
     () async {
@@ -736,7 +827,7 @@ void main() {
         glossLanguage: GlossLanguage.id,
       );
       final saved = await add(entry);
-      await EditDecoyPool(decoys)(
+      await EditDecoyPool(decoys, readings: const _EmptyReadingSource())(
         entry: saved,
         answerFace: Face.kanji,
         decoys: const ['到ろ', '致る', '室る'],

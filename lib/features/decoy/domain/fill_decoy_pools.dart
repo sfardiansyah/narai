@@ -1,6 +1,7 @@
 import '../../dictionary/domain/dictionary.dart';
 import '../../note/domain/entry.dart';
 import '../../note/domain/face.dart';
+import 'decoy_guard.dart';
 import 'decoy_pool.dart';
 import 'decoy_validator.dart';
 import 'generation_job.dart';
@@ -145,6 +146,7 @@ class FillDecoyPools {
         ? const <String>[]
         : await decoys.reportedItems(pool.id);
     final forbidden = <String>{...reported};
+    final guard = DecoyGuard(readings);
     final manual = pool?.source == DecoySources.manual;
     final seeds = regenerate && !manual
         ? const <String>[]
@@ -152,16 +154,14 @@ class FillDecoyPools {
 
     switch (face) {
       case Face.reading:
-        final otherReadings = await _otherReadings(entry);
+        final otherReadings = await guard.forbiddenFor(entry, face);
         if (otherReadings == null) {
           return _Attempt(
             manual ? seeds : const [],
             manual ? DecoySources.manual : DecoySources.deterministic,
           );
         }
-        forbidden.addAll(
-          otherReadings.where((value) => value != entry.reading),
-        );
+        forbidden.addAll(otherReadings);
         return _Attempt(
           validator.valid(
             face: face,
@@ -179,7 +179,7 @@ class FillDecoyPools {
             : generated.isEmpty
             ? DecoySources.fallback
             : DecoySources.dictionary;
-        final homophones = await _homophones(entry);
+        final homophones = await guard.forbiddenFor(entry, face);
         if (homophones == null) {
           return _Attempt(manual ? seeds : const [], source);
         }
@@ -245,27 +245,6 @@ class FillDecoyPools {
     promptVersion: promptVersion,
     now: now,
   );
-
-  Future<Set<String>?> _otherReadings(Entry entry) async {
-    try {
-      final words = await readings.search(entry.kanji);
-      return {for (final word in words) word.reading};
-    } on DictionaryNotReady {
-      return null;
-    }
-  }
-
-  Future<Set<String>?> _homophones(Entry entry) async {
-    try {
-      final words = await readings.homophones(entry.reading);
-      return {
-        for (final word in words)
-          if (word.headword != entry.kanji) word.headword,
-      };
-    } on DictionaryNotReady {
-      return null;
-    }
-  }
 
   Future<void> _updateJob(
     int entryId,

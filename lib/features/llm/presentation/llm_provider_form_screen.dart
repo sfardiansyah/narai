@@ -38,6 +38,7 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
   late LlmProviderType _type;
   late bool _enabled;
   late bool _consented;
+  String? _consentedEndpoint;
   bool _hasKey = false;
   bool _saving = false;
   bool _testing = false;
@@ -66,6 +67,9 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
     _priority = TextEditingController(text: '${provider?.priority ?? 0}');
     _enabled = provider?.enabled ?? true;
     _consented = provider?.aiConsented ?? false;
+    _consentedEndpoint = provider != null && _consented
+        ? _endpointKey(provider)
+        : null;
     _loadKeyState();
   }
 
@@ -102,6 +106,19 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
     aiConsented: _consented,
   );
 
+  bool _consentCoversDraft() {
+    if (!_consented) return false;
+    if (_consentedEndpoint == _endpointKey(_formProvider())) return true;
+    _consented = false;
+    _consentedEndpoint = null;
+    return false;
+  }
+
+  void _resetConsent() {
+    _consented = false;
+    _consentedEndpoint = null;
+  }
+
   Future<String?> _enteredOrStoredKey() async {
     final typed = _key.text.trim();
     if (typed.isNotEmpty) return typed;
@@ -119,13 +136,14 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
       return;
     }
     if (!mounted) return;
-    if (!_consented) {
+    if (!_consentCoversDraft()) {
       final provider = _label.text.trim().isEmpty
           ? _type.label
           : _label.text.trim();
       if (!await confirmAiConsent(context, provider: provider)) return;
       if (!mounted) return;
       _consented = true;
+      _consentedEndpoint = _endpointKey(_formProvider());
     }
     setState(() {
       _testing = true;
@@ -170,12 +188,13 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
       _show(l10n.invalidProvider);
       return;
     }
-    if (!_consented && (_key.text.trim().isNotEmpty || _hasKey)) {
+    if (!_consentCoversDraft() && (_key.text.trim().isNotEmpty || _hasKey)) {
       final provider = _label.text.trim().isEmpty
           ? _type.label
           : _label.text.trim();
       if (await confirmAiConsent(context, provider: provider)) {
         _consented = true;
+        _consentedEndpoint = _endpointKey(_formProvider());
       }
       if (!mounted) return;
     }
@@ -243,6 +262,7 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
               onChanged: (type) {
                 if (type == null) return;
                 setState(() {
+                  if (type != _type) _resetConsent();
                   _type = type;
                   if (_editing == null) {
                     _label.text = type.label;
@@ -264,6 +284,7 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
                 key: _baseUrlField,
                 controller: _baseUrl,
                 keyboardType: TextInputType.url,
+                onChanged: (_) => _resetConsent(),
                 decoration: InputDecoration(
                   labelText: l10n.providerBaseUrl,
                   hintText: 'https://openrouter.ai/api/v1',
@@ -398,3 +419,6 @@ double? _positiveDouble(String text) {
   final value = double.tryParse(text.trim());
   return value == null || value <= 0 ? null : value;
 }
+
+String _endpointKey(LlmProvider provider) =>
+    '${provider.type.name}:${provider.endpointBase}';

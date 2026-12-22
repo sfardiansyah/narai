@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../../core/database/database.dart';
-import '../../deck/domain/gloss_language.dart';
+import '../../deck/domain/deck.dart';
 import '../../decoy/domain/decoy_set.dart';
 import '../../note/domain/card.dart';
 import '../../note/domain/entry.dart';
@@ -53,10 +53,12 @@ class DriftStudyRepository implements StudyRepository {
                   db.decoyPools.status.equals('ready'),
             ),
             innerJoin(db.entries, db.entries.id.equalsExp(db.cards.entryId)),
+            innerJoin(db.decks, db.decks.id.equalsExp(db.entries.deckId)),
           ])
           ..where(
             db.cards.due.isSmallerOrEqualValue(now) &
-                db.cards.suspended.equals(false),
+                db.cards.suspended.equals(false) &
+                _enabledDirection(),
           )
           ..orderBy([
             randomOrder
@@ -78,10 +80,11 @@ class DriftStudyRepository implements StudyRepository {
 
   @override
   Future<List<Card>> cardsForEntry(int entryId) async {
-    final rows = await (db.select(
-      db.cards,
-    )..where((card) => card.entryId.equals(entryId))).get();
-    return [for (final row in rows) _toCard(row)];
+    final rows = await (db.select(db.cards).join([
+      innerJoin(db.entries, db.entries.id.equalsExp(db.cards.entryId)),
+      innerJoin(db.decks, db.decks.id.equalsExp(db.entries.deckId)),
+    ])..where(db.cards.entryId.equals(entryId) & _enabledDirection())).get();
+    return [for (final row in rows) _toCard(row.readTable(db.cards))];
   }
 
   @override
@@ -96,11 +99,13 @@ class DriftStudyRepository implements StudyRepository {
                   db.decoyPools.status.equals('ready'),
             ),
             innerJoin(db.entries, db.entries.id.equalsExp(db.cards.entryId)),
+            innerJoin(db.decks, db.decks.id.equalsExp(db.entries.deckId)),
           ])
           ..addColumns([count])
           ..where(
             db.cards.due.isSmallerOrEqualValue(now) &
-                db.cards.suspended.equals(false),
+                db.cards.suspended.equals(false) &
+                _enabledDirection(),
           );
     if (deckId != null) {
       query.where(db.entries.deckId.equals(deckId));
@@ -179,6 +184,24 @@ class DriftStudyRepository implements StudyRepository {
       answerFace: Face.values.byName(pool.face),
       decoys: (jsonDecode(pool.items) as List).cast<String>(),
     );
+  }
+
+  /// Keeps Cards from directions the Deck has disabled. Legacy empty
+  /// direction settings mean every direction is enabled.
+  Expression<bool> _enabledDirection() {
+    var enabled =
+        db.decks.enabledDirections.equals('') |
+        db.decks.enabledDirections.equals('[]');
+    for (final direction in allCardDirections) {
+      enabled =
+          enabled |
+          (db.cards.promptFace.equals(direction.prompt.name) &
+              db.cards.answerFace.equals(direction.answer.name) &
+              db.decks.enabledDirections.like(
+                '%"${direction.prompt.name}:${direction.answer.name}"%',
+              ));
+    }
+    return enabled;
   }
 
   Card _toCard(CardRow row) => Card(

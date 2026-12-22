@@ -13,6 +13,7 @@ const _includedTables = [
   'cards',
   'decoy_pools',
   'decoy_reports',
+  'generation_jobs',
   'decoy_cache',
   'review_sessions',
   'review_logs',
@@ -25,7 +26,7 @@ const _includedTables = [
 
 Future<Map<String, List<String>>> _dump(AppDatabase db) async {
   final result = <String, List<String>>{};
-  for (final table in [..._includedTables, 'generation_jobs']) {
+  for (final table in _includedTables) {
     final rows = await db.customSelect('SELECT * FROM $table').get();
     result[table] = [for (final row in rows) jsonEncode(row.data)]..sort();
   }
@@ -192,7 +193,7 @@ Future<void> _seed(AppDatabase db) async {
 }
 
 void main() {
-  test('exports every table except generation jobs and round-trips', () async {
+  test('exports every table and round-trips', () async {
     final source = AppDatabase(NativeDatabase.memory());
     addTearDown(source.close);
     await _seed(source);
@@ -203,7 +204,7 @@ void main() {
     expect(decoded['schemaVersion'], source.schemaVersion);
     final tables = decoded['tables'] as Map<String, dynamic>;
     expect(tables.keys.toSet(), _includedTables.toSet());
-    expect(tables.containsKey('generation_jobs'), isFalse);
+    expect(tables.containsKey('generation_jobs'), isTrue);
     expect(contents, isNot(contains('api_key')));
     expect(contents, isNot(contains('apiKey')));
 
@@ -226,7 +227,7 @@ void main() {
     for (final table in _includedTables) {
       expect(actual[table], expected[table], reason: table);
     }
-    expect(actual['generation_jobs'], isEmpty);
+    expect(actual['generation_jobs'], isNotEmpty);
 
     // Fresh ids after import keep auto-incrementing past restored ids.
     final nextId = await copied
@@ -240,6 +241,33 @@ void main() {
         );
     expect(nextId, greaterThan(1));
   });
+
+  test(
+    'imports an older backup without jobs and retries pending pools',
+    () async {
+      final source = AppDatabase(NativeDatabase.memory());
+      addTearDown(source.close);
+      await _seed(source);
+      await (source.update(source.decoyPools))
+          .write(const DecoyPoolsCompanion(status: Value('pending')));
+      final decoded = jsonDecode(
+        await DatabaseBackup(source).export(),
+      ) as Map<String, dynamic>;
+      final tables = decoded['tables'] as Map<String, dynamic>;
+      tables.remove('generation_jobs');
+
+      final target = AppDatabase(NativeDatabase.memory());
+      addTearDown(target.close);
+      await DatabaseBackup(target).import(jsonEncode(decoded));
+
+      final pools = await target.select(target.decoyPools).get();
+      expect(pools.single.status, 'pending');
+      final jobs = await target.select(target.generationJobs).get();
+      expect(jobs, hasLength(1));
+      expect(jobs.single.entryId, pools.single.entryId);
+      expect(jobs.single.faces.split(','), ['gloss']);
+    },
+  );
 
   test('refuses a backup with a mismatched schema version', () async {
     final source = AppDatabase(NativeDatabase.memory());

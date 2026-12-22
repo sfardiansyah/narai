@@ -97,6 +97,48 @@ void main() {
     expect(changed, {Face.gloss});
   });
 
+  test('a Reading edit marks every affected answer face as changed', () async {
+    final original = await addCat();
+    Set<Face>? changed;
+
+    await EditEntry(
+      entries,
+      onEdited: (original, updated, deckId, changedFaces, at) async {
+        changed = changedFaces;
+      },
+    )(
+      deck: deck,
+      original: original,
+      kanji: original.kanji,
+      reading: 'ねこちゃん',
+      gloss: original.gloss,
+      now: now,
+    );
+
+    expect(changed, {Face.kanji, Face.reading, Face.gloss});
+  });
+
+  test('a kanji edit marks every affected answer face as changed', () async {
+    final original = await addCat();
+    Set<Face>? changed;
+
+    await EditEntry(
+      entries,
+      onEdited: (original, updated, deckId, changedFaces, at) async {
+        changed = changedFaces;
+      },
+    )(
+      deck: deck,
+      original: original,
+      kanji: '犬',
+      reading: original.reading,
+      gloss: original.gloss,
+      now: now,
+    );
+
+    expect(changed, {Face.kanji, Face.reading, Face.gloss});
+  });
+
   test('an edit that collides with another Entry is rejected', () async {
     final original = await addCat();
     await entries.add(

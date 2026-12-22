@@ -38,6 +38,40 @@ void main() {
     expect(scheduler.scheduled, isNull);
   });
 
+  test('turning reminders on asks permission even with nothing due', () async {
+    final scheduler = FakeScheduler();
+    final service = ReminderService(
+      study: FakeStudy(due: 0),
+      scheduler: scheduler,
+    );
+
+    await service.sync(
+      const AppSettings(reminderEnabled: true, reminderTime: '20:00'),
+      now: now,
+      requestPermission: true,
+    );
+
+    expect(scheduler.permissionRequests, [true]);
+    expect(scheduler.scheduled, isNull);
+    expect(scheduler.calls, ['cancel', 'permission:request']);
+  });
+
+  test('a due reminder requests permission before scheduling', () async {
+    final scheduler = FakeScheduler();
+    final service = ReminderService(
+      study: FakeStudy(due: 4),
+      scheduler: scheduler,
+    );
+
+    await service.sync(
+      const AppSettings(reminderEnabled: true, reminderTime: '20:00'),
+      now: now,
+      requestPermission: true,
+    );
+
+    expect(scheduler.calls, ['cancel', 'permission:request', 'schedule']);
+  });
+
   test('a due reminder names the Card count and time', () async {
     final scheduler = FakeScheduler();
     final service = ReminderService(
@@ -119,17 +153,27 @@ class FakeScheduler implements ReminderScheduler {
   FakeScheduler({this.permission = true});
 
   final bool permission;
+  final List<bool> permissionRequests = [];
+  final List<String> calls = [];
   int cancelled = 0;
   ({DateTime at, int dueCount})? scheduled;
 
   @override
-  Future<void> cancel() async => cancelled++;
+  Future<void> cancel() async {
+    calls.add('cancel');
+    cancelled++;
+  }
 
   @override
-  Future<bool> ensurePermission({bool request = false}) async => permission;
+  Future<bool> ensurePermission({bool request = false}) async {
+    calls.add(request ? 'permission:request' : 'permission');
+    permissionRequests.add(request);
+    return permission;
+  }
 
   @override
   Future<void> schedule(DateTime at, {required int dueCount}) async {
+    calls.add('schedule');
     scheduled = (at: at, dueCount: dueCount);
   }
 }

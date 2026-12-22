@@ -100,7 +100,7 @@ void main() {
       (decoded['tables'] as Map<String, dynamic>).containsKey(
         'generation_jobs',
       ),
-      isFalse,
+      isTrue,
     );
 
     pending.complete(true);

@@ -4,12 +4,15 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:narai/core/database/database.dart';
+import 'package:narai/features/deck/data/deck_repository.dart';
 import 'package:narai/features/deck/domain/deck.dart';
 import 'package:narai/features/note/data/entry_repository.dart';
 import 'package:narai/features/note/domain/card.dart';
 import 'package:narai/features/note/domain/entry.dart';
 import 'package:narai/features/note/domain/face.dart';
 import 'package:narai/features/review/data/study_repository.dart';
+import 'package:narai/features/review/domain/build_session.dart';
+import 'package:narai/features/settings/domain/settings.dart';
 
 import '../../../support/seed.dart';
 
@@ -136,6 +139,124 @@ void main() {
 
     expect(cards, hasLength(2));
     expect(cards.every((card) => card.answerFace == Face.gloss), isTrue);
+  });
+
+  test('disabled directions are hidden from due queries and counts', () async {
+    final deck = await seedDeck(db);
+    const entry = Entry(
+      id: 0,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+    );
+    final saved = await entries.add(
+      deck.id,
+      entry,
+      materialiseCards(entry),
+      now,
+    );
+    for (final face in Face.values) {
+      await db
+          .into(db.decoyPools)
+          .insert(
+            DecoyPoolsCompanion.insert(
+              entryId: saved.id,
+              face: face.name,
+              items: jsonEncode(['a', 'b', 'c']),
+              status: const Value('ready'),
+              updatedAt: now,
+            ),
+          );
+    }
+    final kept = {
+      const CardDirection(Face.kanji, Face.gloss),
+      const CardDirection(Face.gloss, Face.kanji),
+    };
+    await DriftDeckRepository(db).saveEnabledDirections(deck.id, kept);
+
+    final due = await study.dueCards(now);
+    final stored = await study.cardsForEntry(saved.id);
+    expect(await study.dueCount(now), 2);
+    expect(
+      due
+          .map((card) => CardDirection(card.promptFace, card.answerFace))
+          .toSet(),
+      kept,
+    );
+    expect(
+      stored
+          .map((card) => CardDirection(card.promptFace, card.answerFace))
+          .toSet(),
+      kept,
+    );
+    final next = await study.nextDueCard(now);
+    expect(kept, contains(CardDirection(next!.promptFace, next.answerFace)));
+  });
+
+  test('disabled recognition Cards do not block a production unlock', () async {
+    final deck = await seedDeck(db);
+    const entry = Entry(
+      id: 0,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+    );
+    final saved = await entries.add(
+      deck.id,
+      entry,
+      materialiseCards(entry),
+      now,
+    );
+    for (final face in Face.values) {
+      await db
+          .into(db.decoyPools)
+          .insert(
+            DecoyPoolsCompanion.insert(
+              entryId: saved.id,
+              face: face.name,
+              items: jsonEncode(['a', 'b', 'c']),
+              status: const Value('ready'),
+              updatedAt: now,
+            ),
+          );
+    }
+    final cards = await db.select(db.cards).get();
+    for (final card in cards) {
+      final direction = CardDirection(
+        Face.values.byName(card.promptFace),
+        Face.values.byName(card.answerFace),
+      );
+      final stability = switch (direction) {
+        const CardDirection(Face.kanji, Face.gloss) => 2.0,
+        const CardDirection(Face.reading, Face.gloss) => 0.0,
+        _ => null,
+      };
+      await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
+        CardsCompanion(
+          stability: Value(stability),
+          due: Value(
+            direction == const CardDirection(Face.kanji, Face.gloss)
+                ? now.add(const Duration(days: 1))
+                : now,
+          ),
+        ),
+      );
+    }
+    final kept = {
+      const CardDirection(Face.gloss, Face.kanji),
+      const CardDirection(Face.kanji, Face.gloss),
+    };
+    await DriftDeckRepository(db).saveEnabledDirections(deck.id, kept);
+
+    final built = await BuildSession(study)(
+      now,
+      settings: const AppSettings(unlockStability: 1),
+    );
+
+    expect(built?.card.promptFace, Face.gloss);
+    expect(built?.card.answerFace, Face.kanji);
   });
 
   test('cardsForEntry returns every Card with its memory state', () async {

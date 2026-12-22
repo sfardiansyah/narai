@@ -27,11 +27,11 @@ class ReminderService {
   }) async {
     await scheduler.cancel();
     if (!settings.reminderEnabled) return;
+    if (!await scheduler.ensurePermission(request: requestPermission)) return;
 
     final at = nextReminder(now ?? DateTime.now(), settings.reminderTime);
     final due = await study.dueCount(at);
     if (due <= 0) return;
-    if (!await scheduler.ensurePermission(request: requestPermission)) return;
     await scheduler.schedule(at, dueCount: due);
   }
 }
