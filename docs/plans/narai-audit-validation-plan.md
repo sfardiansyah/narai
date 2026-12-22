@@ -3,62 +3,69 @@
 Date: 2026-12-20
 Scope: whole repository, validated against source, tests, PRD and generated Android manifests.
 Result: 20 findings reviewed — 15 confirmed, 4 need qualification, 1 rejected.
+Implementation: 2026-12-22 — must-fix items #1, #2, #3, #5, #6, #7 are fixed in `5a20edb`; other findings remain open.
 
 ## Status summary
 
 - **Rejected:** #4 (`POST_NOTIFICATIONS` manifest entry)
-- **Confirmed must fix:** #1, #2, #3, #5, #6, #7
-- **Confirmed real defects/risks:** #8, #9, #10, #11, #12, #13, #14, #16, #17, #20
-- **Product decision required:** #15
-- **Benchmark before changing:** #18
-- **Missing MVP feature:** #19
+- **Confirmed must fix (implemented in `5a20edb`):** #1, #2, #3, #5, #6, #7
+- **Confirmed real defects/risks (open):** #8, #9, #10, #11, #12, #13, #14, #16, #17, #20
+- **Product decision required (open):** #15
+- **Benchmark before changing (open):** #18
+- **Missing MVP feature (open):** #19
 
 ## Must fix
 
-1. **Disabled Card directions still appear in reviews**
+1. **Disabled Card directions still appear in reviews** — **Fixed (`5a20edb`)**
    - **Paths:** `lib/features/review/data/study_repository.dart:40-110`, `lib/features/deck/data/deck_repository.dart:95-103`, `lib/features/note/data/entry_repository.dart:170-207`
    - **What this is:** Deck settings let the user turn Card directions off, but existing Cards are still stored.
    - **Problem:** Only new and edited Entries check `deck.isEnabled`. Due queries and due counts ignore the setting. Reviewed Cards whose direction disappears after an edit are kept and never filtered, and the unlock check still counts obsolete recognition Cards.
    - **Fix:** Filter review queries, counts and unlock checks by the Deck's enabled directions. Keep history by hiding disabled Cards instead of deleting reviewed ones. Add a regression test with existing Cards.
+   - **Implemented:** Due Card queries, `dueCount`, `cardsForEntry` unlock checks and `BuildSession` counts filter on the Deck's enabled directions; reviewed Cards remain stored and hidden instead of deleted. Covered in `study_repository_test.dart`.
    - **If skipped:** The direction setting looks applied but does nothing for Cards the user already has.
 
-2. **Restored backups lose the local retry queue**
+2. **Restored backups lose the local retry queue** — **Fixed (`5a20edb`)**
    - **Paths:** `lib/features/settings/data/database_backup.dart:15-31,105-126`
    - **What this is:** `generation_jobs` (the saved queue that retries unfinished Decoy Pools) is left out of backups.
    - **Problem:** Local fill retries only read `generation_jobs`. After restore, a pending or failed pool has no local retry job. Manual Entry/Deck regeneration can recover some pools, and LLM upgrades can recover eligible fallback/kanji pools, but pending Reading pools and offline fallback pools have no automatic repair path.
    - **Fix:** Include `generation_jobs` in backup/restore order, or rebuild jobs for every non-ready pool during import. Update tests that currently expect the table to be excluded.
+   - **Implemented:** `generation_jobs` is included in backup/restore. Older backups without the table still import and get retry jobs rebuilt for pending and failed pools. Covered in `database_backup_test.dart` and the device backup integration test.
    - **If skipped:** Restoring a backup can leave Cards stranded until the user manually regenerates them.
 
-3. **Changing an LLM provider's endpoint keeps old AI consent**
+3. **Changing an LLM provider's endpoint keeps old AI consent** — **Fixed (`5a20edb`)**
    - **Paths:** `lib/features/llm/presentation/llm_provider_form_screen.dart:50-68,92-103,161-186`
    - **What this is:** AI consent (permission to send words and Glosses to one provider) is stored per provider row.
    - **Problem:** Editing a consented provider keeps `_consented = true`. If the user changes provider type or custom base URL and saves, the old consent remains. Returning from the form starts an AI upgrade immediately, so words and Glosses can go to a new host without a new notice.
    - **Fix:** Reset consent to false whenever provider type or effective base URL changes, and require confirmation on save or test. Add a widget/repository test for this path.
+   - **Implemented:** Consent records the provider type and effective base URL; changing either resets it, and save/test confirm again before sending data. Label-only edits keep consent. Covered by widget tests in `llm_providers_screen_test.dart`.
    - **If skipped:** A privacy permission can be bypassed by editing a provider.
 
 4. **REJECTED — Android 13+ notification permission is not missing**
    - **Evidence:** `flutter_local_notifications-22.3.3/android/src/main/AndroidManifest.xml:4` declares `android.permission.POST_NOTIFICATIONS`. Android manifest merging includes it in the app. The generated release manifest contains it at `build/app/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml:48`.
    - **Action:** Do not implement the manifest change. Diagnose any real notification failure elsewhere.
 
-5. **Turning on reminders with nothing due never asks permission**
+5. **Turning on reminders with nothing due never asks permission** — **Fixed (`5a20edb`)**
    - **Paths:** `lib/features/settings/domain/reminder.dart:23-36`, `lib/features/deck/presentation/deck_settings_screen.dart:125-131`, `lib/main.dart:123-125`
    - **What this is:** Permission is requested only when Deck settings calls `sync` with `requestPermission: true`.
    - **Problem:** `sync` returns early when no Cards are due by the next reminder time, before `ensurePermission`. Creating a Deck and enabling reminders before adding words saves the setting without requesting permission. Later startup calls `sync` with `requestPermission: false` and schedules nothing unless the user reopens Deck settings while Cards are due.
    - **Fix:** Request permission when the user turns reminders on, regardless of the due count. Then schedule only if Cards are due. Add a fake-scheduler test for this order.
+   - **Implemented:** `ReminderService.sync` requests/checks permission before counting due Cards, then schedules only when at least one is due. Covered with an ordered fake-scheduler test in `reminder_test.dart`.
    - **If skipped:** The reminder switch can be on while no reminder will ever fire.
 
-6. **Manually editing a Decoy Pool can store a valid second answer**
+6. **Manually editing a Decoy Pool can store a valid second answer** — **Fixed (`5a20edb`)**
    - **Paths:** `lib/features/decoy/domain/edit_decoy_pool.dart:15-27`
    - **What this is:** Saving a manually edited pool validates script, length and overlap, then writes it as `manual`.
    - **Problem:** It passes no forbidden-word guard. Editing the kanji pool for 至る can accept 到る; editing the Reading pool for 今日 can accept こんにち. The pool becomes ready and Review offers two correct answers.
    - **Fix:** Give `EditDecoyPool` the same Dictionary Pack guard as `FillDecoyPools` (same-reading headwords and other readings of the same spelling), and filter or reject those values before saving. Add tests for both cases.
+   - **Implemented:** Shared `DecoyGuard` applies the Dictionary Pack forbidden-word guard to manual edits via `EditDecoyPool`, wired to `ReadingSource` in DI. Covered for 至る→到る and 今日→こんにち in `edit_decoy_pool_test.dart`.
    - **If skipped:** A core invariant is broken: a valid answer can be marked wrong.
 
-7. **Editing Reading or kanji leaves prompt-dependent pools stale**
+7. **Editing Reading or kanji leaves prompt-dependent pools stale** — **Fixed (`5a20edb`)**
    - **Paths:** `lib/features/note/application/edit_entry.dart:88-94`, `lib/features/note/presentation/providers.dart:48-57`, `lib/features/decoy/domain/fill_decoy_pools.dart:155-215`
    - **What this is:** Editing an Entry regenerates only pools for answer sides whose own value changed.
    - **Problem:** Some pools depend on the prompt side. Gloss pools depend on Reading for homophones, Reading pools depend on the kanji's other readings, and kanji pools depend on Reading homophones. Example: Entry A has reading typo かえり and Gloss pulang; Entry B is 変える (かえる) with Gloss mengubah. Fixing A's Reading to かえる regenerates only A's Reading pool, leaving mengubah in A's Gloss pool. On A's Reading → Gloss card, both pulang and mengubah are valid.
    - **Fix:** When kanji or Reading changes, regenerate or revalidate every affected pool (kanji, Reading and Gloss), not just the matching answer side. Add an edit regression test.
+   - **Implemented:** A kanji or Reading edit marks every answer face of the Entry stale so kanji, Reading and Gloss pools regenerate; covered in `edit_entry_test.dart` and the stale-Gloss regression in `fill_decoy_pools_test.dart`.
    - **If skipped:** Editing a word can create defensible wrong answers.
 
 ## Confirmed defects and risks
@@ -156,7 +163,7 @@ Result: 20 findings reviewed — 15 confirmed, 4 need qualification, 1 rejected.
 
 ## Suggested implementation order
 
-1. Fix the six must-fix items: #1, #2, #3, #5, #6, #7.
+1. Fix the six must-fix items: #1, #2, #3, #5, #6, #7. — **Done (`5a20edb`)**
 2. Decide #15 before touching lapse handling, and decide the intended behavior for the dead #20 route.
 3. Fix backup safety items: #8, #16, #17.
 4. Fix network and UX defects: #9, #10, #11, #12, #13, #14.
@@ -170,9 +177,16 @@ Result: 20 findings reviewed — 15 confirmed, 4 need qualification, 1 rejected.
 - Direct check of `ReadingMutator` + `DecoyValidator` against current code confirmed the katakana mixed-script output.
 - Checked generated Android release manifest; `POST_NOTIFICATIONS` is present through plugin manifest merging, so finding #4 is rejected.
 
+## Implementation verification (2026-12-22)
+
+- `flutter test`: 354 passed (13 new regression tests for must-fix items).
+- `flutter analyze`: no issues.
+- Integration suite on Pixel 7 Pro (Android 17, wireless debugging): 6 passed, covering backup restore (including `generation_jobs`), insert flow, theme persistence, AI suggestion, review session and undo.
+- Integration test fixes for current UI/backup shape committed in `fe70c55`; plan file committed in `6cf2cb4`.
+
 ## Not checked
 
-- No Android or iOS device run.
+- No iOS device run.
 - No real notification, timezone or live LLM/dictionary-host test.
 - No benchmark for finding #18.
 - No concurrency regression test for finding #16.
