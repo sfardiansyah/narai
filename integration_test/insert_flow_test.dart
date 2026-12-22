@@ -62,7 +62,7 @@ void main() {
     await tester.tap(find.text('My deck'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.byKey(const Key('deck.addEntry')));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(const Key('entry.kanji')), '猫');

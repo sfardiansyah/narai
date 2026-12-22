@@ -82,7 +82,7 @@ void main() {
       (decoded['tables'] as Map<String, dynamic>).containsKey(
         'generation_jobs',
       ),
-      isFalse,
+      isTrue,
     );
 
     await db.delete(db.decks).go();
