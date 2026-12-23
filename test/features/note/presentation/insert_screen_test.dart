@@ -653,6 +653,85 @@ void main() {
     }
   });
 
+  testWidgets('changing the word keeps typed text and drops AI text', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(app(llm: FakeLlmClient(_enrichJson)));
+    await tester.pumpAndSettle();
+
+    Future<void> type(Key key, String text) async {
+      await tester.enterText(find.byKey(key), text);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+    }
+
+    await type(_kanjiField, '猫');
+    await type(decoyField(0), 'pengecoh manual');
+    await tester.tap(find.byKey(_suggestButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_acceptSuggestionButton));
+    await tester.pumpAndSettle();
+    expect(textOf(tester, _glossField), 'kucing');
+
+    await type(_kanjiField, '食べる');
+    expect(textOf(tester, _glossField), isEmpty);
+    expect(textOf(tester, decoyField(0)), 'pengecoh manual');
+    expect(textOf(tester, decoyField(1)), isEmpty);
+
+    await type(_glossField, 'makan');
+    await type(_kanjiField, '猫');
+    expect(textOf(tester, _glossField), 'makan');
+  });
+
+  testWidgets('save and add another empties the form for the next word', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final entries = FakeEntryRepository();
+    await tester.pumpWidget(app(entries: entries));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(_kanjiField), '猫');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(_glossField), 'kucing');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('entry.saveAndAdd')));
+    await tester.pumpAndSettle();
+
+    expect(entries.entries.single.kanji, '猫');
+    expect(find.text('猫 tersimpan.'), findsOneWidget);
+    for (final field in [_kanjiField, _readingField, _glossField]) {
+      expect(textOf(tester, field), isEmpty);
+    }
+    expect(
+      tester.widget<TextField>(find.byKey(_kanjiField)).focusNode!.hasFocus,
+      isTrue,
+    );
+  });
+
+  testWidgets('Next moves from the word to its Reading and Gloss', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(_kanjiField), '猫');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    bool focused(Key key) =>
+        tester.widget<TextField>(find.byKey(key)).focusNode!.hasFocus;
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pump();
+    expect(focused(_readingField), isTrue);
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pump();
+    expect(focused(_glossField), isTrue);
+  });
+
   testWidgets('a suggestion for a previous word is discarded', (tester) async {
     await tester.binding.setSurfaceSize(const Size(800, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));

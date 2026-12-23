@@ -13,11 +13,12 @@ import '../../note/domain/entry.dart';
 import '../../note/domain/face.dart';
 import '../../settings/domain/settings.dart';
 import '../../settings/presentation/providers.dart';
-import 'labels.dart';
 import 'providers.dart';
 import '../domain/deck.dart';
 
 enum _DeckAction { settings, regenerate, about }
+
+enum _EntryAction { edit, regenerate }
 
 class DeckScreen extends ConsumerWidget {
   const DeckScreen({super.key, required this.deck});
@@ -244,11 +245,6 @@ class _EntryTile extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final directions = [
-      for (final card in cards)
-        '${faceLabel(card.promptFace, l10n)} → '
-            '${faceLabel(card.answerFace, l10n)}',
-    ].join(' · ');
 
     return Card(
       child: InkWell(
@@ -286,15 +282,23 @@ class _EntryTile extends StatelessWidget {
                       ],
                     ),
                   ),
-                  IconButton(
-                    tooltip: l10n.editEntry,
-                    icon: const Icon(Icons.edit_outlined, size: 20),
-                    onPressed: onEdit,
-                  ),
-                  IconButton(
-                    tooltip: l10n.regenerateDecoys,
-                    icon: const Icon(Icons.refresh, size: 20),
-                    onPressed: onRegenerate,
+                  PopupMenuButton<_EntryAction>(
+                    key: Key('entry.menu.${entry.id}'),
+                    tooltip: l10n.moreActions,
+                    onSelected: (action) => switch (action) {
+                      _EntryAction.edit => onEdit(),
+                      _EntryAction.regenerate => onRegenerate(),
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: _EntryAction.edit,
+                        child: Text(l10n.editEntry),
+                      ),
+                      PopupMenuItem(
+                        value: _EntryAction.regenerate,
+                        child: Text(l10n.regenerateDecoys),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -332,15 +336,6 @@ class _EntryTile extends StatelessWidget {
                   ],
                 ],
               ),
-              if (directions.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  directions,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
             ],
           ),
         ),

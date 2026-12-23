@@ -236,6 +236,29 @@ class AppLocalizationsId extends AppLocalizations {
   String get save => 'Simpan';
 
   @override
+  String get saveAndAddAnother => 'Simpan dan tambah lagi';
+
+  @override
+  String entrySaved(String word) {
+    return '$word tersimpan.';
+  }
+
+  @override
+  String get discardChangesTitle => 'Buang perubahan?';
+
+  @override
+  String get discardChangesBody => 'Perubahan yang belum disimpan akan hilang.';
+
+  @override
+  String get discardChanges => 'Buang';
+
+  @override
+  String get keepEditing => 'Lanjut mengedit';
+
+  @override
+  String get moreActions => 'Tindakan lain';
+
+  @override
   String get saveError => 'Entri gagal disimpan.';
 
   @override

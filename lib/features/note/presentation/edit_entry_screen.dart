@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/widgets/section_header.dart';
+import '../../../core/widgets/unsaved_changes_scope.dart';
 import '../../deck/domain/deck.dart';
 import '../application/edit_entry.dart';
 import '../domain/card.dart' hide Card;
@@ -54,6 +55,14 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
     for (final face in Face.values)
       face: List.generate(3, (_) => TextEditingController()),
   };
+  final _poolFocus = {
+    for (final face in Face.values) face: List.generate(3, (_) => FocusNode()),
+  };
+  final _readingFocus = FocusNode();
+  final _glossFocus = FocusNode();
+  final _posFocus = FocusNode();
+  final _exampleJaFocus = FocusNode();
+  final _exampleTrFocus = FocusNode();
   final _originalPools = <Face, List<String>>{};
   late WritingType _writingType;
   late bool _kanjiEnabled;
@@ -88,6 +97,16 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
         controller.dispose();
       }
     }
+    for (final node in [
+      _readingFocus,
+      _glossFocus,
+      _posFocus,
+      _exampleJaFocus,
+      _exampleTrFocus,
+      ..._poolFocus.values.expand((nodes) => nodes),
+    ]) {
+      node.dispose();
+    }
     super.dispose();
   }
 
@@ -107,6 +126,33 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
     if (!mounted) return;
     setState(() => _loaded = true);
   }
+
+  bool get _isDirty {
+    if (!_loaded) return false;
+    final entry = widget.entry;
+    return _kanji.text != entry.kanji ||
+        _reading.text != entry.reading ||
+        _gloss.text != entry.gloss ||
+        _pos.text != entry.partOfSpeech.join(', ') ||
+        _exampleJa.text != entry.exampleJa ||
+        _exampleTr.text != entry.exampleTr ||
+        _writingType != entry.writingType ||
+        _kanjiEnabled != entry.kanjiEnabled ||
+        Face.values.any((face) {
+          final original = _originalPools[face] ?? const <String>[];
+          final fields = _poolControllers[face]!;
+          return [
+            for (var index = 0; index < fields.length; index++)
+              fields[index].text !=
+                  (index < original.length ? original[index] : ''),
+          ].contains(true);
+        });
+  }
+
+  /// The Decoy fields in screen order, so Next skips the regenerate buttons.
+  List<FocusNode> get _decoyOrder => [
+    for (final face in _answerFaces) ..._poolFocus[face]!,
+  ];
 
   List<String> _partOfSpeech() => [
     for (final tag in _pos.text.split(','))
@@ -172,7 +218,9 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
             }
           }
           if (!mounted) return;
-          Navigator.of(context).maybePop();
+          // The form is saved, so leave without the unsaved-changes check.
+          final navigator = Navigator.of(context);
+          if (navigator.canPop()) navigator.pop();
       }
     } catch (_) {
       if (!mounted) return;
@@ -226,147 +274,194 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
         _reading.text.trim().isNotEmpty &&
         _gloss.text.trim().isNotEmpty;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.editEntry),
-        actions: [
-          TextButton(
-            key: _saveButton,
-            onPressed: canSave ? _save : null,
-            child: Text(l10n.save),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-          children: [
-            TextField(
-              key: _kanjiField,
-              controller: _kanji,
-              style: const TextStyle(locale: Locale('ja')),
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(labelText: l10n.japaneseSpelling),
+    final decoyOrder = _decoyOrder;
+    return UnsavedChangesScope(
+      listenable: Listenable.merge([
+        _kanji,
+        _reading,
+        _gloss,
+        _pos,
+        _exampleJa,
+        _exampleTr,
+        ..._poolControllers.values.expand((fields) => fields),
+      ]),
+      isDirty: () => _isDirty,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(l10n.editEntry),
+          actions: [
+            TextButton(
+              key: _saveButton,
+              onPressed: canSave ? _save : null,
+              child: Text(l10n.save),
             ),
-            const SizedBox(height: 16),
-            TextField(
-              key: _readingField,
-              controller: _reading,
-              style: const TextStyle(locale: Locale('ja')),
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(labelText: l10n.reading),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              key: _glossField,
-              controller: _gloss,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(labelText: l10n.gloss),
-            ),
-            const SizedBox(height: 16),
-            InputDecorator(
-              decoration: InputDecoration(labelText: l10n.writingType),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<WritingType>(
-                  key: _writingTypeField,
-                  value: _writingType,
-                  isExpanded: true,
-                  items: [
-                    for (final type in WritingType.values)
-                      DropdownMenuItem(
-                        value: type,
-                        child: Text(_writingTypeLabel(type, l10n)),
-                      ),
-                  ],
-                  onChanged: (type) {
-                    if (type != null) setState(() => _writingType = type);
-                  },
-                ),
+          ],
+        ),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            children: [
+              TextField(
+                key: _kanjiField,
+                controller: _kanji,
+                textInputAction: TextInputAction.next,
+                onEditingComplete: _readingFocus.requestFocus,
+                style: const TextStyle(locale: Locale('ja')),
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(labelText: l10n.japaneseSpelling),
               ),
-            ),
-            if (_writingType != WritingType.kanji &&
-                containsKanji(_kanji.text.trim()))
-              SwitchListTile.adaptive(
-                key: _kanjiEnabledField,
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n.kanjiDirections),
-                value: _kanjiEnabled,
-                onChanged: (enabled) => setState(() => _kanjiEnabled = enabled),
+              const SizedBox(height: 16),
+              TextField(
+                key: _readingField,
+                controller: _reading,
+                focusNode: _readingFocus,
+                textInputAction: TextInputAction.next,
+                onEditingComplete: _glossFocus.requestFocus,
+                style: const TextStyle(locale: Locale('ja')),
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(labelText: l10n.reading),
               ),
-            const SizedBox(height: 16),
-            TextField(
-              key: _partOfSpeechField,
-              controller: _pos,
-              decoration: InputDecoration(
-                labelText: l10n.partOfSpeech,
-                helperText: l10n.partOfSpeechHelp,
+              const SizedBox(height: 16),
+              TextField(
+                key: _glossField,
+                controller: _gloss,
+                focusNode: _glossFocus,
+                textInputAction: TextInputAction.next,
+                onEditingComplete: _posFocus.requestFocus,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(labelText: l10n.gloss),
               ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              key: _exampleJaField,
-              controller: _exampleJa,
-              style: const TextStyle(locale: Locale('ja')),
-              maxLines: 2,
-              decoration: InputDecoration(labelText: l10n.exampleSentence),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              key: _exampleTrField,
-              controller: _exampleTr,
-              maxLines: 2,
-              decoration: InputDecoration(labelText: l10n.exampleTranslation),
-            ),
-            const SizedBox(height: 16),
-            SectionHeader(
-              l10n.decoyPools,
-              padding: const EdgeInsets.only(top: 8, bottom: 4),
-            ),
-            for (final face in _answerFaces)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '${_faceLabel(face, l10n)} · ${l10n.decoyPool}',
-                                style: theme.textTheme.titleSmall,
-                              ),
-                            ),
-                            IconButton(
-                              key: poolRegenerateButton(face),
-                              tooltip: l10n.regeneratePool,
-                              icon: const Icon(Icons.refresh, size: 20),
-                              onPressed: () => _regeneratePool(face),
-                            ),
-                          ],
+              const SizedBox(height: 16),
+              InputDecorator(
+                decoration: InputDecoration(labelText: l10n.writingType),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<WritingType>(
+                    key: _writingTypeField,
+                    value: _writingType,
+                    isExpanded: true,
+                    items: [
+                      for (final type in WritingType.values)
+                        DropdownMenuItem(
+                          value: type,
+                          child: Text(_writingTypeLabel(type, l10n)),
                         ),
-                        for (var index = 0; index < 3; index++)
-                          Padding(
-                            padding: EdgeInsets.only(
-                              bottom: index < 2 ? 12 : 0,
-                            ),
-                            child: TextField(
-                              key: poolDecoyField(face, index),
-                              controller: _poolControllers[face]![index],
-                              style: const TextStyle(locale: Locale('ja')),
-                              decoration: InputDecoration(
-                                labelText: l10n.meaningDecoy(index + 1),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                    ],
+                    onChanged: (type) {
+                      if (type != null) setState(() => _writingType = type);
+                    },
                   ),
                 ),
               ),
-          ],
+              if (_writingType != WritingType.kanji &&
+                  containsKanji(_kanji.text.trim()))
+                SwitchListTile.adaptive(
+                  key: _kanjiEnabledField,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.kanjiDirections),
+                  value: _kanjiEnabled,
+                  onChanged: (enabled) =>
+                      setState(() => _kanjiEnabled = enabled),
+                ),
+              const SizedBox(height: 16),
+              TextField(
+                key: _partOfSpeechField,
+                controller: _pos,
+                focusNode: _posFocus,
+                textInputAction: TextInputAction.next,
+                onEditingComplete: _exampleJaFocus.requestFocus,
+                decoration: InputDecoration(
+                  labelText: l10n.partOfSpeech,
+                  helperText: l10n.partOfSpeechHelp,
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                key: _exampleJaField,
+                controller: _exampleJa,
+                focusNode: _exampleJaFocus,
+                keyboardType: TextInputType.text,
+                textInputAction: TextInputAction.next,
+                onEditingComplete: _exampleTrFocus.requestFocus,
+                style: const TextStyle(locale: Locale('ja')),
+                maxLines: 2,
+                decoration: InputDecoration(labelText: l10n.exampleSentence),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                key: _exampleTrField,
+                controller: _exampleTr,
+                focusNode: _exampleTrFocus,
+                keyboardType: TextInputType.text,
+                textInputAction: TextInputAction.next,
+                onEditingComplete: decoyOrder.first.requestFocus,
+                maxLines: 2,
+                decoration: InputDecoration(labelText: l10n.exampleTranslation),
+              ),
+              const SizedBox(height: 16),
+              SectionHeader(
+                l10n.decoyPools,
+                padding: const EdgeInsets.only(top: 8, bottom: 4),
+              ),
+              for (final face in _answerFaces)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${_faceLabel(face, l10n)} · ${l10n.decoyPool}',
+                                  style: theme.textTheme.titleSmall,
+                                ),
+                              ),
+                              IconButton(
+                                key: poolRegenerateButton(face),
+                                tooltip: l10n.regeneratePool,
+                                icon: const Icon(Icons.refresh, size: 20),
+                                onPressed: () => _regeneratePool(face),
+                              ),
+                            ],
+                          ),
+                          for (var index = 0; index < 3; index++)
+                            Padding(
+                              padding: EdgeInsets.only(
+                                bottom: index < 2 ? 12 : 0,
+                              ),
+                              child: TextField(
+                                key: poolDecoyField(face, index),
+                                controller: _poolControllers[face]![index],
+                                focusNode: _poolFocus[face]![index],
+                                textInputAction:
+                                    _poolFocus[face]![index] == decoyOrder.last
+                                    ? TextInputAction.done
+                                    : TextInputAction.next,
+                                onEditingComplete: () {
+                                  final node = _poolFocus[face]![index];
+                                  final next = decoyOrder.indexOf(node) + 1;
+                                  if (next < decoyOrder.length) {
+                                    decoyOrder[next].requestFocus();
+                                  } else {
+                                    node.unfocus();
+                                  }
+                                },
+                                style: const TextStyle(locale: Locale('ja')),
+                                decoration: InputDecoration(
+                                  labelText: l10n.meaningDecoy(index + 1),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

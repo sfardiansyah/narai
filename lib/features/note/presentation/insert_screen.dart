@@ -7,6 +7,7 @@ import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/widgets/ai_consent_dialog.dart';
 import '../../../core/widgets/section_header.dart';
+import '../../../core/widgets/unsaved_changes_scope.dart';
 import '../../deck/domain/deck.dart';
 import '../../dictionary/domain/dictionary.dart';
 import '../../llm/domain/enrich.dart';
@@ -21,6 +22,7 @@ const _glossField = Key('entry.gloss');
 const _writingTypeField = Key('entry.writingType');
 const _kanjiEnabledField = Key('entry.kanjiEnabled');
 const _saveButton = Key('entry.save');
+const _saveAndAddButton = Key('entry.saveAndAdd');
 const _suggestButton = Key('entry.suggest');
 const _acceptSuggestionButton = Key('entry.acceptSuggestion');
 const _suggestionCard = Key('entry.suggestion');
@@ -43,6 +45,14 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
   final _reading = TextEditingController();
   final _gloss = TextEditingController();
   final _decoys = List.generate(3, (_) => TextEditingController());
+  final _kanjiFocus = FocusNode();
+  final _readingFocus = FocusNode();
+  final _glossFocus = FocusNode();
+  final _scroll = ScrollController();
+
+  /// What an accepted suggestion wrote into each field. A field still holding
+  /// that text belongs to the old word and is cleared with it.
+  final _autoFilled = <TextEditingController, String>{};
   Timer? _debounce;
   int _request = 0;
   int _suggestRequest = 0;
@@ -69,6 +79,10 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
     for (final decoy in _decoys) {
       decoy.dispose();
     }
+    _kanjiFocus.dispose();
+    _readingFocus.dispose();
+    _glossFocus.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -99,13 +113,59 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
         _notReady = false;
       }
       _reading.text = '';
-      _gloss.text = '';
+      _clearAutoFilled();
     });
     if (query.isEmpty) return;
     _debounce = Timer(
       const Duration(milliseconds: 200),
       () => _lookup(query, request),
     );
+  }
+
+  void _clearAutoFilled() {
+    _autoFilled.forEach((field, text) {
+      if (field.text == text) field.clear();
+    });
+    _autoFilled.clear();
+  }
+
+  void _autoFill(TextEditingController field, String text) {
+    field.text = text;
+    _autoFilled[field] = text;
+  }
+
+  bool get _isDirty => [
+    _kanji,
+    _reading,
+    _gloss,
+    ..._decoys,
+  ].any((field) => field.text.trim().isNotEmpty);
+
+  /// Empties the form for the next word after a save.
+  void _reset() {
+    _debounce?.cancel();
+    _request++;
+    _suggestRequest++;
+    setState(() {
+      for (final field in [_kanji, _reading, _gloss, ..._decoys]) {
+        field.clear();
+      }
+      _autoFilled.clear();
+      _matches = null;
+      _failed = false;
+      _notReady = false;
+      _readingEdited = false;
+      _suggesting = false;
+      _suggestion = null;
+      _writingType = WritingType.kana;
+      _kanjiEnabled = false;
+      _partOfSpeech = const [];
+      _hint = null;
+      _exampleJa = '';
+      _exampleTr = '';
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    _kanjiFocus.requestFocus();
   }
 
   Future<void> _lookup(String query, int request) async {
@@ -250,19 +310,19 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
     final suggestion = _suggestion;
     if (suggestion == null) return;
     setState(() {
-      if (_gloss.text.trim().isEmpty) _gloss.text = suggestion.gloss;
+      if (_gloss.text.trim().isEmpty) _autoFill(_gloss, suggestion.gloss);
       var next = 0;
       for (final field in _decoys) {
         if (field.text.trim().isNotEmpty) continue;
         if (next >= suggestion.decoys.length) break;
-        field.text = suggestion.decoys[next++];
+        _autoFill(field, suggestion.decoys[next++]);
       }
       _exampleJa = suggestion.example.map((segment) => segment.text).join();
       _exampleTr = suggestion.translation;
     });
   }
 
-  Future<void> _save() async {
+  Future<void> _save({bool addAnother = false}) async {
     final l10n = AppLocalizations.of(context);
     final kanji = _kanji.text.trim();
     final gloss = _gloss.text.trim();
@@ -295,7 +355,14 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
       setState(() => _saving = false);
       switch (result) {
         case EntryInserted():
-          Navigator.of(context).maybePop();
+          if (addAnother) {
+            _reset();
+            _show(l10n.entrySaved(kanji));
+            return;
+          }
+          // The form is saved, so leave without the unsaved-changes check.
+          final navigator = Navigator.of(context);
+          if (navigator.canPop()) navigator.pop();
         case DuplicateEntry():
           _show(l10n.duplicateEntry);
       }
@@ -320,170 +387,193 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
         _reading.text.trim().isNotEmpty &&
         _gloss.text.trim().isNotEmpty;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.addEntry),
-        actions: [
-          TextButton(
-            key: _saveButton,
-            onPressed: canSave ? _save : null,
-            child: Text(l10n.save),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-          children: [
-            TextField(
-              key: _kanjiField,
-              controller: _kanji,
-              autofocus: true,
-              style: const TextStyle(locale: Locale('ja')),
-              onChanged: _onKanjiChanged,
-              decoration: InputDecoration(labelText: l10n.japaneseSpelling),
+    return UnsavedChangesScope(
+      listenable: Listenable.merge([_kanji, _reading, _gloss, ..._decoys]),
+      isDirty: () => _isDirty,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(l10n.addEntry),
+          actions: [
+            TextButton(
+              key: _saveButton,
+              onPressed: canSave ? _save : null,
+              child: Text(l10n.save),
             ),
-            if (_notReady)
-              _LookupMessage(l10n.dictionaryNotReady)
-            else if (_failed)
-              _LookupMessage(l10n.lookupError, isError: true)
-            else if (_matches case final matches? when matches.isEmpty)
-              _LookupMessage(l10n.dictionaryNoMatch)
-            else if (_matches case final matches?)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Column(
-                  children: [
-                    for (final word in matches)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: _Suggestion(
-                          word: word,
-                          onTap: () => _select(word),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 16),
-            TextField(
-              key: _readingField,
-              controller: _reading,
-              style: const TextStyle(locale: Locale('ja')),
-              onChanged: (_) {
-                _readingEdited = true;
-                _suggestRequest++;
-                setState(() {
-                  _suggestion = null;
-                  _suggesting = false;
-                  _exampleJa = '';
-                  _exampleTr = '';
-                });
-              },
-              decoration: InputDecoration(labelText: l10n.reading),
-            ),
-            const SizedBox(height: 16),
-            InputDecorator(
-              decoration: InputDecoration(labelText: l10n.writingType),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<WritingType>(
-                  key: _writingTypeField,
-                  value: _writingType,
-                  isExpanded: true,
-                  items: [
-                    for (final type in WritingType.values)
-                      DropdownMenuItem(
-                        value: type,
-                        child: Text(_writingTypeLabel(type, l10n)),
-                      ),
-                  ],
-                  onChanged: (type) {
-                    if (type != null) setState(() => _writingType = type);
-                  },
-                ),
-              ),
-            ),
-            if (_writingType != WritingType.kanji && _hasKanji)
-              SwitchListTile.adaptive(
-                key: _kanjiEnabledField,
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n.kanjiDirections),
-                value: _kanjiEnabled,
-                onChanged: (enabled) => setState(() => _kanjiEnabled = enabled),
-              ),
-            if (_partOfSpeech.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  '${l10n.partOfSpeech}: '
-                  '${_partOfSpeechLabel(_partOfSpeech, l10n)}',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            const SizedBox(height: 16),
-            TextField(
-              key: _glossField,
-              controller: _gloss,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: l10n.gloss,
-                helperText:
-                    _hint ??
-                    switch (widget.deck.language) {
-                      GlossLanguage.id => l10n.languageIndonesian,
-                      GlossLanguage.en => l10n.languageEnglish,
-                    },
-                helperMaxLines: 3,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.tonalIcon(
-                key: _suggestButton,
-                onPressed:
-                    _suggesting ||
-                        _kanji.text.trim().isEmpty ||
-                        _reading.text.trim().isEmpty
-                    ? null
-                    : _suggest,
-                icon: _suggesting
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.auto_awesome),
-                label: Text(l10n.suggestWithAi),
-              ),
-            ),
-            if (_suggestion case final suggestion?)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: _AiSuggestionCard(
-                  suggestion: suggestion,
-                  onAccept: _acceptSuggestion,
-                ),
-              ),
-            const SizedBox(height: 16),
-            SectionHeader(
-              l10n.meaningDecoys,
-              padding: const EdgeInsets.only(top: 8, bottom: 12),
-            ),
-            for (var index = 0; index < _decoys.length; index++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: TextField(
-                  key: decoyField(index),
-                  controller: _decoys[index],
-                  decoration: InputDecoration(
-                    labelText: l10n.meaningDecoy(index + 1),
-                  ),
-                ),
-              ),
           ],
+        ),
+        body: SafeArea(
+          child: ListView(
+            controller: _scroll,
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            children: [
+              TextField(
+                key: _kanjiField,
+                controller: _kanji,
+                focusNode: _kanjiFocus,
+                autofocus: true,
+                textInputAction: TextInputAction.next,
+                onEditingComplete: _readingFocus.requestFocus,
+                style: const TextStyle(locale: Locale('ja')),
+                onChanged: _onKanjiChanged,
+                decoration: InputDecoration(labelText: l10n.japaneseSpelling),
+              ),
+              if (_notReady)
+                _LookupMessage(l10n.dictionaryNotReady)
+              else if (_failed)
+                _LookupMessage(l10n.lookupError, isError: true)
+              else if (_matches case final matches? when matches.isEmpty)
+                _LookupMessage(l10n.dictionaryNoMatch)
+              else if (_matches case final matches?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Column(
+                    children: [
+                      for (final word in matches)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _Suggestion(
+                            word: word,
+                            onTap: () => _select(word),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 16),
+              TextField(
+                key: _readingField,
+                controller: _reading,
+                focusNode: _readingFocus,
+                textInputAction: TextInputAction.next,
+                onEditingComplete: _glossFocus.requestFocus,
+                style: const TextStyle(locale: Locale('ja')),
+                onChanged: (_) {
+                  _readingEdited = true;
+                  _suggestRequest++;
+                  setState(() {
+                    _suggestion = null;
+                    _suggesting = false;
+                    _exampleJa = '';
+                    _exampleTr = '';
+                  });
+                },
+                decoration: InputDecoration(labelText: l10n.reading),
+              ),
+              const SizedBox(height: 16),
+              InputDecorator(
+                decoration: InputDecoration(labelText: l10n.writingType),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<WritingType>(
+                    key: _writingTypeField,
+                    value: _writingType,
+                    isExpanded: true,
+                    items: [
+                      for (final type in WritingType.values)
+                        DropdownMenuItem(
+                          value: type,
+                          child: Text(_writingTypeLabel(type, l10n)),
+                        ),
+                    ],
+                    onChanged: (type) {
+                      if (type != null) setState(() => _writingType = type);
+                    },
+                  ),
+                ),
+              ),
+              if (_writingType != WritingType.kanji && _hasKanji)
+                SwitchListTile.adaptive(
+                  key: _kanjiEnabledField,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.kanjiDirections),
+                  value: _kanjiEnabled,
+                  onChanged: (enabled) =>
+                      setState(() => _kanjiEnabled = enabled),
+                ),
+              if (_partOfSpeech.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    '${l10n.partOfSpeech}: '
+                    '${_partOfSpeechLabel(_partOfSpeech, l10n)}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 16),
+              TextField(
+                key: _glossField,
+                controller: _gloss,
+                focusNode: _glossFocus,
+                textInputAction: TextInputAction.done,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: l10n.gloss,
+                  helperText:
+                      _hint ??
+                      switch (widget.deck.language) {
+                        GlossLanguage.id => l10n.languageIndonesian,
+                        GlossLanguage.en => l10n.languageEnglish,
+                      },
+                  helperMaxLines: 3,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton.tonalIcon(
+                  key: _suggestButton,
+                  onPressed:
+                      _suggesting ||
+                          _kanji.text.trim().isEmpty ||
+                          _reading.text.trim().isEmpty
+                      ? null
+                      : _suggest,
+                  icon: _suggesting
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.auto_awesome),
+                  label: Text(l10n.suggestWithAi),
+                ),
+              ),
+              if (_suggestion case final suggestion?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: _AiSuggestionCard(
+                    suggestion: suggestion,
+                    onAccept: _acceptSuggestion,
+                  ),
+                ),
+              const SizedBox(height: 16),
+              SectionHeader(
+                l10n.meaningDecoys,
+                padding: const EdgeInsets.only(top: 8, bottom: 12),
+              ),
+              for (var index = 0; index < _decoys.length; index++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: TextField(
+                    key: decoyField(index),
+                    controller: _decoys[index],
+                    textInputAction: index < _decoys.length - 1
+                        ? TextInputAction.next
+                        : TextInputAction.done,
+                    decoration: InputDecoration(
+                      labelText: l10n.meaningDecoy(index + 1),
+                    ),
+                  ),
+                ),
+              OutlinedButton.icon(
+                key: _saveAndAddButton,
+                onPressed: canSave ? () => _save(addAnother: true) : null,
+                icon: const Icon(Icons.playlist_add),
+                label: Text(l10n.saveAndAddAnother),
+              ),
+            ],
+          ),
         ),
       ),
     );

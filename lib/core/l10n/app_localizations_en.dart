@@ -238,6 +238,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get save => 'Save';
 
   @override
+  String get saveAndAddAnother => 'Save and add another';
+
+  @override
+  String entrySaved(String word) {
+    return '$word saved.';
+  }
+
+  @override
+  String get discardChangesTitle => 'Discard changes?';
+
+  @override
+  String get discardChangesBody => 'Your unsaved changes will be lost.';
+
+  @override
+  String get discardChanges => 'Discard';
+
+  @override
+  String get keepEditing => 'Keep editing';
+
+  @override
+  String get moreActions => 'More actions';
+
+  @override
   String get saveError => 'Could not save the entry.';
 
   @override

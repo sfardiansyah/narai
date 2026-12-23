@@ -153,11 +153,33 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Test deck'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Ubah entri'));
+    await tester.tap(find.text('kucing'));
     await tester.pumpAndSettle();
 
     expect(find.text('Ubah entri'), findsWidgets);
     expect(find.byKey(const Key('entry.kanji')), findsOneWidget);
+
+    // Nothing changed yet, so leaving needs no confirmation.
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('entry.kanji')), findsNothing);
+
+    await tester.tap(find.text('kucing'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('entry.gloss')), 'anjing');
+    await tester.pump();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Buang perubahan?'), findsOneWidget);
+    await tester.tap(find.text('Lanjut mengedit'));
+    await tester.pumpAndSettle();
+    expect(find.text('anjing'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('entry.save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Buang perubahan?'), findsNothing);
+    expect(find.byKey(const Key('entry.kanji')), findsNothing);
+    expect(find.text('anjing'), findsOneWidget);
   });
 
   Future<_CandidateLlmClient> pumpUpgradeEditor(WidgetTester tester) async {

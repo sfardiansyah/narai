@@ -102,8 +102,16 @@ void main() {
     expect(find.text('きつね'), findsOneWidget);
     expect(find.text('6 kartu'), findsOneWidget);
     expect(find.text('2 kartu'), findsOneWidget);
-    expect(find.textContaining('bacaan → arti'), findsOneWidget);
-    expect(find.text('kanji → arti · arti → kanji'), findsOneWidget);
+    expect(find.textContaining('→'), findsNothing);
+
+    // Regenerating is one step away from the tile, not a bare icon on it.
+    expect(find.text('Buat ulang pengecoh'), findsNothing);
+    await tester.tap(find.byTooltip('Tindakan lain').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Buat ulang pengecoh'), findsOneWidget);
+    await tester.tap(find.text('Ubah entri'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('entry.gloss')), findsOneWidget);
   });
 
   testWidgets('entry kanji and reading use the loaded question font', (

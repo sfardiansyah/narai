@@ -515,6 +515,48 @@ abstract class AppLocalizations {
   /// **'Simpan'**
   String get save;
 
+  /// No description provided for @saveAndAddAnother.
+  ///
+  /// In id, this message translates to:
+  /// **'Simpan dan tambah lagi'**
+  String get saveAndAddAnother;
+
+  /// No description provided for @entrySaved.
+  ///
+  /// In id, this message translates to:
+  /// **'{word} tersimpan.'**
+  String entrySaved(String word);
+
+  /// No description provided for @discardChangesTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Buang perubahan?'**
+  String get discardChangesTitle;
+
+  /// No description provided for @discardChangesBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Perubahan yang belum disimpan akan hilang.'**
+  String get discardChangesBody;
+
+  /// No description provided for @discardChanges.
+  ///
+  /// In id, this message translates to:
+  /// **'Buang'**
+  String get discardChanges;
+
+  /// No description provided for @keepEditing.
+  ///
+  /// In id, this message translates to:
+  /// **'Lanjut mengedit'**
+  String get keepEditing;
+
+  /// No description provided for @moreActions.
+  ///
+  /// In id, this message translates to:
+  /// **'Tindakan lain'**
+  String get moreActions;
+
   /// No description provided for @saveError.
   ///
   /// In id, this message translates to:

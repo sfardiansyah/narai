@@ -91,6 +91,20 @@
     }
   },
   "save": "Save",
+  "saveAndAddAnother": "Save and add another",
+  "entrySaved": "{word} saved.",
+  "@entrySaved": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "discardChangesTitle": "Discard changes?",
+  "discardChangesBody": "Your unsaved changes will be lost.",
+  "discardChanges": "Discard",
+  "keepEditing": "Keep editing",
+  "moreActions": "More actions",
   "saveError": "Could not save the entry.",
   "duplicateEntry": "This word is already in your deck.",
   "noEntries": "No entries yet. Add a word to get started.",

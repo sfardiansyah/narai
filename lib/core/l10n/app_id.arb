@@ -105,6 +105,20 @@
     }
   },
   "save": "Simpan",
+  "saveAndAddAnother": "Simpan dan tambah lagi",
+  "entrySaved": "{word} tersimpan.",
+  "@entrySaved": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "discardChangesTitle": "Buang perubahan?",
+  "discardChangesBody": "Perubahan yang belum disimpan akan hilang.",
+  "discardChanges": "Buang",
+  "keepEditing": "Lanjut mengedit",
+  "moreActions": "Tindakan lain",
   "saveError": "Entri gagal disimpan.",
   "duplicateEntry": "Kata ini sudah ada di dek.",
   "noEntries": "Belum ada entri. Tambahkan kata untuk mulai.",
