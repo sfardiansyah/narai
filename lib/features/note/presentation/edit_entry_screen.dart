@@ -257,6 +257,13 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
               decoration: InputDecoration(labelText: l10n.reading),
             ),
             const SizedBox(height: 16),
+            TextField(
+              key: _glossField,
+              controller: _gloss,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(labelText: l10n.gloss),
+            ),
+            const SizedBox(height: 16),
             InputDecorator(
               decoration: InputDecoration(labelText: l10n.writingType),
               child: DropdownButtonHideUnderline(
@@ -311,13 +318,6 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
               decoration: InputDecoration(labelText: l10n.exampleTranslation),
             ),
             const SizedBox(height: 16),
-            TextField(
-              key: _glossField,
-              controller: _gloss,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(labelText: l10n.gloss),
-            ),
-            const SizedBox(height: 8),
             SectionHeader(
               l10n.decoyPools,
               padding: const EdgeInsets.only(top: 8, bottom: 4),

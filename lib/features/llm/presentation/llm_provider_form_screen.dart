@@ -272,14 +272,14 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
                 });
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             TextField(
               key: _labelField,
               controller: _label,
               decoration: InputDecoration(labelText: l10n.providerLabel),
             ),
             if (_type == LlmProviderType.custom) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               TextField(
                 key: _baseUrlField,
                 controller: _baseUrl,
@@ -291,13 +291,13 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
                 ),
               ),
             ],
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             TextField(
               key: _modelField,
               controller: _model,
               decoration: InputDecoration(labelText: l10n.providerModel),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             TextField(
               key: _keyField,
               controller: _key,
@@ -311,7 +311,7 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
                     : l10n.providerApiKeyHint,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(
@@ -337,7 +337,7 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             TextField(
               controller: _priority,
               keyboardType: TextInputType.number,
@@ -363,7 +363,7 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
               label: Text(l10n.testConnection),
             ),
             if (_testResult case final result?) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               Builder(
                 builder: (context) {
                   final theme = Theme.of(context);

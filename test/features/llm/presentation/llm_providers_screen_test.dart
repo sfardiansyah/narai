@@ -97,6 +97,11 @@ void main() {
     await tester.tap(find.text('Agree'));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.text('Connection OK: OK'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Connection OK: OK'), findsOneWidget);
     expect(keys.values.containsValue('sk-secret'), isFalse);
     expect(connection.tested.single.label, 'My DeepSeek');

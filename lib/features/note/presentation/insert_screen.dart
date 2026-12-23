@@ -413,7 +413,7 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
               ),
             if (_partOfSpeech.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.only(top: 12),
                 child: Text(
                   '${l10n.partOfSpeech}: '
                   '${_partOfSpeechLabel(_partOfSpeech, l10n)}',
@@ -422,6 +422,7 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
                   ),
                 ),
               ),
+            const SizedBox(height: 16),
             TextField(
               key: _glossField,
               controller: _gloss,
@@ -434,8 +435,10 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
                       GlossLanguage.id => l10n.languageIndonesian,
                       GlossLanguage.en => l10n.languageEnglish,
                     },
+                helperMaxLines: 3,
               ),
             ),
+            const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,
               child: FilledButton.tonalIcon(
@@ -457,18 +460,21 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
               ),
             ),
             if (_suggestion case final suggestion?)
-              _AiSuggestionCard(
-                suggestion: suggestion,
-                onAccept: _acceptSuggestion,
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: _AiSuggestionCard(
+                  suggestion: suggestion,
+                  onAccept: _acceptSuggestion,
+                ),
               ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             SectionHeader(
               l10n.meaningDecoys,
               padding: const EdgeInsets.only(top: 8, bottom: 12),
             ),
             for (var index = 0; index < _decoys.length; index++)
               Padding(
-                padding: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.only(bottom: 16),
                 child: TextField(
                   key: decoyField(index),
                   controller: _decoys[index],

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/widgets/section_header.dart';
 import '../../note/domain/card.dart';
 import '../../settings/domain/settings.dart';
 import '../../settings/presentation/providers.dart';
@@ -190,6 +191,7 @@ class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             ListTile(
+              contentPadding: EdgeInsets.zero,
               title: Text(l10n.glossLanguage),
               subtitle: Text(
                 '${glossLanguageLabel(widget.deck.language, l10n)}\n'
@@ -197,9 +199,10 @@ class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
               ),
             ),
             const Divider(),
-            _Section(title: l10n.enabledDirections),
+            SectionHeader(l10n.enabledDirections),
             for (final direction in allCardDirections)
               SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
                 title: Text(
                   '${faceLabel(direction.prompt, l10n)} → '
                   '${faceLabel(direction.answer, l10n)}',
@@ -208,7 +211,7 @@ class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
                 onChanged: (enabled) => _toggleDirection(direction, enabled),
               ),
             const Divider(),
-            _Section(title: l10n.dailyLimits),
+            SectionHeader(l10n.dailyLimits),
             _NumberField(
               fieldKey: _dailyNewEntries,
               controller: _newNotes,
@@ -261,6 +264,7 @@ class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
             ),
             const SizedBox(height: 16),
             SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
               key: _reminder,
               title: Text(l10n.reminders),
               value: _reminderEnabled,
@@ -269,6 +273,7 @@ class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
             ),
             if (_reminderEnabled)
               ListTile(
+                contentPadding: EdgeInsets.zero,
                 key: _reminderTime,
                 title: Text(l10n.reminderTime),
                 trailing: Text(_formatTime(_reminderTimeOfDay)),
@@ -279,18 +284,6 @@ class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
       ),
     );
   }
-}
-
-class _Section extends StatelessWidget {
-  const _Section({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-  );
 }
 
 class _NumberField extends StatelessWidget {
@@ -306,7 +299,7 @@ class _NumberField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.only(bottom: 16),
     child: TextField(
       key: fieldKey,
       controller: controller,
