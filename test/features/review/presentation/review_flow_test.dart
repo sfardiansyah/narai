@@ -5,7 +5,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart'
-    show FilledButton, Icons, LinearProgressIndicator;
+    show Icons, LinearProgressIndicator;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:narai/core/database/database.dart';
 import 'package:narai/features/deck/data/deck_repository.dart';
@@ -417,24 +417,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('answering keeps every option the same size and place', (
+  testWidgets('answering moves neither the prompt nor the options', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     tester.binding.platformDispatcher.localesTestValue = const [Locale('en')];
     addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
     await pumpApp(tester);
     await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
-    const options = ['kucing', 'anjing', 'burung', 'ikan'];
-    (Size, double) geometry(String option) => (
-      tester.getSize(
-        find.ancestor(
-          of: find.text(option),
-          matching: find.byType(FilledButton),
-        ),
-      ),
-      tester.getCenter(find.text(option)).dx,
-    );
+    const options = ['猫', 'kucing', 'anjing', 'burung', 'ikan'];
+    Rect geometry(String option) => tester.getRect(find.text(option));
     final before = {for (final option in options) option: geometry(option)};
 
     await tester.tap(find.text('anjing'));
@@ -447,8 +443,10 @@ void main() {
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
+    final prompt = geometry('猫');
     await tester.tap(find.text('kucing'));
     await tester.pumpAndSettle();
+    expect(geometry('猫'), prompt);
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
 

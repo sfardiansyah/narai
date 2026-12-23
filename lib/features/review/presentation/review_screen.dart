@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -339,7 +340,8 @@ class _CardView extends StatelessWidget {
     final promptIsJapanese = sessionCard.card.promptFace != Face.gloss;
     final answerIsJapanese = sessionCard.card.answerFace != Face.gloss;
     final promptStyle = theme.textTheme.displayLarge;
-    Widget prompt(BoxConstraints constraints) => Text(
+    final answerStyle = _faceStyle(sessionCard.card.answerFace, questionFamily);
+    Widget prompt(BoxConstraints constraints, double footerHeight) => Text(
       sessionCard.prompt,
       textAlign: TextAlign.center,
       maxLines: promptIsJapanese ? 1 : null,
@@ -353,6 +355,7 @@ class _CardView extends StatelessWidget {
                 sessionCard.prompt,
                 promptStyle,
                 constraints,
+                footerHeight,
               ),
         fontFamily: promptIsJapanese ? questionFamily : null,
         locale: promptIsJapanese ? const Locale('ja') : null,
@@ -360,116 +363,126 @@ class _CardView extends StatelessWidget {
     );
 
     return LayoutBuilder(
-      builder: (context, constraints) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            key: const Key('review.position'),
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 12,
-            children: [
-              Text(l10n.roundRecap(roundNo), style: positionStyle),
-              Text(
-                l10n.sessionProgress(correctCards, dueTotal),
-                style: positionStyle,
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(end: progress),
-              duration: _motion(context),
-              builder: (context, value, _) => LinearProgressIndicator(
-                key: const Key('review.progress'),
-                value: value,
-                minHeight: 6,
+      builder: (context, constraints) {
+        final footerHeight = _footerHeight(
+          context,
+          sessionCard.answer,
+          answerStyle,
+          constraints,
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              key: const Key('review.position'),
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              children: [
+                Text(l10n.roundRecap(roundNo), style: positionStyle),
+                Text(
+                  l10n.sessionProgress(correctCards, dueTotal),
+                  style: positionStyle,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(end: progress),
+                duration: _motion(context),
+                builder: (context, value, _) => LinearProgressIndicator(
+                  key: const Key('review.progress'),
+                  value: value,
+                  minHeight: 6,
+                ),
               ),
             ),
-          ),
-          Expanded(
-            // Each presentation gets fresh options and scroll position; reused
-            // buttons would animate from the previous Card's font and colours.
-            key: ObjectKey(sessionCard),
-            child: LayoutBuilder(
-              builder: (context, contentConstraints) => SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: contentConstraints.maxHeight,
-                  ),
-                  child: IntrinsicHeight(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Spacer(),
-                        if (promptIsJapanese)
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: prompt(constraints),
-                          )
-                        else
-                          prompt(constraints),
-                        const SizedBox(height: 12),
-                        Text(
-                          switch (sessionCard.card.answerFace) {
-                            Face.gloss => l10n.answerPrompt,
-                            Face.reading => l10n.answerPromptReading,
-                            Face.kanji => l10n.answerPromptKanji,
-                          },
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const Spacer(),
-                        for (final option in sessionCard.options) ...[
-                          _OptionButton(
-                            label: option,
-                            questionFamily: answerIsJapanese
-                                ? questionFamily
-                                : null,
-                            japanese: answerIsJapanese,
-                            isAnswer: option == sessionCard.answer,
-                            isChosen: option == review?.chosen,
-                            answered: answered,
-                            enabled: !answered && !submitting,
-                            onPressed: () => onSelect(option),
-                            onReport: () => onReport(option),
-                          ),
+            Expanded(
+              // Each presentation gets fresh options and scroll position; reused
+              // buttons would animate from the previous Card's font and colours.
+              key: ObjectKey(sessionCard),
+              child: LayoutBuilder(
+                builder: (context, contentConstraints) => SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      // Leaves the footer's space empty until it appears, so
+                      // answering moves nothing. Options that need the space
+                      // still use it rather than scroll.
+                      minHeight: max(
+                        0,
+                        contentConstraints.maxHeight -
+                            (answered ? 0 : footerHeight),
+                      ),
+                    ),
+                    child: IntrinsicHeight(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Spacer(),
+                          if (promptIsJapanese)
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: prompt(constraints, footerHeight),
+                            )
+                          else
+                            prompt(constraints, footerHeight),
                           const SizedBox(height: 12),
+                          Text(
+                            switch (sessionCard.card.answerFace) {
+                              Face.gloss => l10n.answerPrompt,
+                              Face.reading => l10n.answerPromptReading,
+                              Face.kanji => l10n.answerPromptKanji,
+                            },
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const Spacer(),
+                          for (final option in sessionCard.options) ...[
+                            _OptionButton(
+                              label: option,
+                              questionFamily: answerIsJapanese
+                                  ? questionFamily
+                                  : null,
+                              japanese: answerIsJapanese,
+                              isAnswer: option == sessionCard.answer,
+                              isChosen: option == review?.chosen,
+                              answered: answered,
+                              enabled: !answered && !submitting,
+                              onPressed: () => onSelect(option),
+                              onReport: () => onReport(option),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-          if (answered)
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: constraints.maxHeight * 0.6,
-              ),
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1),
-                duration: _motion(context),
-                builder: (context, opacity, child) =>
-                    Opacity(opacity: opacity, child: child),
-                child: _AnsweredFooter(
-                  review: review!,
-                  answer: sessionCard.answer,
-                  answerStyle: _faceStyle(
-                    sessionCard.card.answerFace,
-                    questionFamily,
+            if (answered)
+              SizedBox(
+                height: footerHeight,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: 1),
+                  duration: _motion(context),
+                  builder: (context, opacity, child) =>
+                      Opacity(opacity: opacity, child: child),
+                  child: _AnsweredFooter(
+                    review: review!,
+                    answer: sessionCard.answer,
+                    answerStyle: answerStyle,
+                    onUndo: onUndo,
+                    onNext: onNext,
                   ),
-                  onUndo: onUndo,
-                  onNext: onNext,
                 ),
               ),
-            ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 }
@@ -489,19 +502,6 @@ class _AnsweredFooter extends StatelessWidget {
   final VoidCallback? onUndo;
   final VoidCallback onNext;
 
-  /// The localized sentence with only the answer in the question font.
-  TextSpan _incorrectSpan(AppLocalizations l10n) {
-    const slot = '\u{FFFC}';
-    final parts = l10n.incorrect(slot).split(slot);
-    return TextSpan(
-      children: [
-        TextSpan(text: parts.first),
-        TextSpan(text: answer, style: answerStyle),
-        TextSpan(text: parts.last),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -517,43 +517,41 @@ class _AnsweredFooter extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Flexible(
-            child: SingleChildScrollView(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: feedbackSurface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: feedbackColor.withValues(alpha: 0.35),
                 ),
-                decoration: BoxDecoration(
-                  color: feedbackSurface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: feedbackColor.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      review.correct ? Icons.check_circle : Icons.cancel,
-                      color: feedbackColor,
-                      size: 22,
-                    ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text.rich(
-                        review.correct
-                            ? TextSpan(text: l10n.correct)
-                            : _incorrectSpan(l10n),
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: feedbackColor,
+              ),
+              child: Center(
+                child: SingleChildScrollView(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        review.correct ? Icons.check_circle : Icons.cancel,
+                        color: feedbackColor,
+                        size: 22,
+                      ),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text.rich(
+                          review.correct
+                              ? TextSpan(text: l10n.correct)
+                              : _incorrectSpan(l10n, answer, answerStyle),
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: feedbackColor,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -826,6 +824,56 @@ class _SessionSummary extends ConsumerWidget {
   }
 }
 
+/// The localized sentence with only the answer in the question font.
+TextSpan _incorrectSpan(
+  AppLocalizations l10n,
+  String answer,
+  TextStyle? answerStyle,
+) {
+  const slot = '\u{FFFC}';
+  final parts = l10n.incorrect(slot).split(slot);
+  return TextSpan(
+    children: [
+      TextSpan(text: parts.first),
+      TextSpan(text: answer, style: answerStyle),
+      TextSpan(text: parts.last),
+    ],
+  );
+}
+
+/// The answer footer's height, sized for its longest message so it is known
+/// before the answer and is the same whether that answer is right or wrong.
+double _footerHeight(
+  BuildContext context,
+  String answer,
+  TextStyle? answerStyle,
+  BoxConstraints constraints,
+) {
+  final theme = Theme.of(context);
+  final scaler = MediaQuery.textScalerOf(context);
+  final painter =
+      TextPainter(
+        text: TextSpan(
+          style: theme.textTheme.titleMedium,
+          children: [
+            _incorrectSpan(AppLocalizations.of(context), answer, answerStyle),
+          ],
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+      )..layout(
+        // Box padding and border, then the icon and its gap.
+        maxWidth: max(0, constraints.maxWidth - 34 - 32),
+      );
+  final box = max(22, painter.height) + 26;
+  painter.dispose();
+  final buttons = max(48, scaler.scale(20) + 24);
+  return min(
+    8 + box + 12 + buttons,
+    constraints.maxHeight * 0.6,
+  ).ceilToDouble();
+}
+
 /// Japanese Faces use the question font and Japanese glyph shapes wherever they
 /// appear inside other text; a Gloss keeps the surrounding style.
 TextStyle? _faceStyle(Face face, String? questionFamily) => face == Face.gloss
@@ -858,14 +906,16 @@ double _glossFontSize(
   String text,
   TextStyle style,
   BoxConstraints constraints,
+  double footerHeight,
 ) {
   final scaler = MediaQuery.textScalerOf(context);
-  // Position label, progress bar, instruction, four one-line options and the
-  // answer footer, split into fixed spacing and text that scales. This is an
-  // estimate; the scroll view catches whatever it misses.
-  const fixedHeight = 14 + 12 + 4 * (56 + 12) + 92;
-  final textHeight = scaler.scale(20) + scaler.scale(24) + scaler.scale(44);
-  final maxHeight = constraints.maxHeight - fixedHeight - textHeight;
+  // Position label, progress bar, instruction and four one-line options, split
+  // into fixed spacing and text that scales. This is an estimate; the scroll
+  // view catches whatever it misses.
+  const fixedHeight = 14 + 12 + 4 * (56 + 12);
+  final textHeight = scaler.scale(20) + scaler.scale(24);
+  final maxHeight =
+      constraints.maxHeight - fixedHeight - textHeight - footerHeight;
 
   final painter = TextPainter(
     textAlign: TextAlign.center,
