@@ -4,7 +4,8 @@ import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart' show LinearProgressIndicator;
+import 'package:material_ui/material_ui.dart'
+    show FilledButton, Icons, LinearProgressIndicator;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:narai/core/database/database.dart';
 import 'package:narai/features/deck/data/deck_repository.dart';
@@ -414,6 +415,48 @@ void main() {
     );
     expect(progress.value, 1);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('answering keeps every option the same size and place', (
+    tester,
+  ) async {
+    tester.binding.platformDispatcher.localesTestValue = const [Locale('en')];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const Key('deck.startReview')));
+    await tester.pumpAndSettle();
+    const options = ['kucing', 'anjing', 'burung', 'ikan'];
+    (Size, double) geometry(String option) => (
+      tester.getSize(
+        find.ancestor(
+          of: find.text(option),
+          matching: find.byType(FilledButton),
+        ),
+      ),
+      tester.getCenter(find.text(option)).dx,
+    );
+    final before = {for (final option in options) option: geometry(option)};
+
+    await tester.tap(find.text('anjing'));
+    await tester.pumpAndSettle();
+
+    for (final option in options) {
+      expect(geometry(option), before[option]);
+    }
+    expect(find.byTooltip('Report bad decoy'), findsNWidgets(3));
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('kucing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    // Both attempts are listed; the wrong one comes first.
+    expect(
+      tester.getTopLeft(find.byIcon(Icons.cancel)).dy,
+      lessThan(tester.getTopLeft(find.byIcon(Icons.check_circle)).dy),
+    );
   });
 
   testWidgets('a round can end before its configured size', (tester) async {

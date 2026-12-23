@@ -240,6 +240,26 @@ void main() {
         );
   }
 
+  testWidgets('wrong-answer feedback shows the answer in the question font', (
+    tester,
+  ) async {
+    await seedGlossPrompt('kucing');
+    await pumpReview(tester);
+    await tester.ensureVisible(find.text('犬'));
+    await tester.tap(find.text('犬'));
+    await tester.pumpAndSettle();
+
+    final feedback = tester.widget<Text>(find.textContaining('Wrong.'));
+    TextSpan? answer;
+    feedback.textSpan!.visitChildren((span) {
+      if (span is TextSpan && span.text == '猫') answer = span;
+      return answer == null;
+    });
+    expect(feedback.textSpan!.toPlainText(), 'Wrong. The correct answer is: 猫');
+    expect(answer!.style!.fontFamily, minchoFontFamily);
+    expect(answer!.style!.locale, const Locale('ja'));
+  });
+
   for (final scale in [1.0, 2.0]) {
     testWidgets('a long Gloss prompt shrinks and keeps its size at ${scale}x', (
       tester,

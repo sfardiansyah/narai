@@ -46,6 +46,7 @@
   "answerPromptKanji": "Choose the correct kanji",
   "next": "Next",
   "correct": "Correct",
+  "wrongAnswer": "Wrong",
   "incorrect": "Wrong. The correct answer is: {answer}",
   "noCardsDue": "No cards are due.",
   "reportDecoy": "Report bad decoy",

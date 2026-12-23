@@ -46,6 +46,7 @@
   "answerPromptKanji": "Pilih kanji yang benar",
   "next": "Berikutnya",
   "correct": "Benar",
+  "wrongAnswer": "Salah",
   "incorrect": "Salah. Jawaban yang benar: {answer}",
   "@incorrect": {
     "placeholders": {

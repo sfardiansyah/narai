@@ -287,6 +287,12 @@ abstract class AppLocalizations {
   /// **'Benar'**
   String get correct;
 
+  /// No description provided for @wrongAnswer.
+  ///
+  /// In id, this message translates to:
+  /// **'Salah'**
+  String get wrongAnswer;
+
   /// No description provided for @incorrect.
   ///
   /// In id, this message translates to:

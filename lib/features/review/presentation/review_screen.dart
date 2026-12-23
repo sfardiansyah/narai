@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -138,6 +139,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
     if (session == null || session.lastReview != null) return;
 
     _responseTime.stop();
+    unawaited(HapticFeedback.lightImpact());
 
     try {
       await session.submit(option, _responseTime.elapsedMilliseconds);
@@ -283,6 +285,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
       ReviewPhase.recap when session.recap != null => _RecapView(
         recap: session.recap!,
         totals: session.totals,
+        questionFamily: questionFamily,
         onNextRound: _nextRound,
         onFinish: _finish,
         onDone: _done,
@@ -375,10 +378,14 @@ class _CardView extends StatelessWidget {
           const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              key: const Key('review.progress'),
-              value: progress,
-              minHeight: 6,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: progress),
+              duration: _motion(context),
+              builder: (context, value, _) => LinearProgressIndicator(
+                key: const Key('review.progress'),
+                value: value,
+                minHeight: 6,
+              ),
             ),
           ),
           Expanded(
@@ -417,31 +424,18 @@ class _CardView extends StatelessWidget {
                         ),
                         const Spacer(),
                         for (final option in sessionCard.options) ...[
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _OptionButton(
-                                  label: option,
-                                  questionFamily: answerIsJapanese
-                                      ? questionFamily
-                                      : null,
-                                  japanese: answerIsJapanese,
-                                  isAnswer: option == sessionCard.answer,
-                                  isChosen: option == review?.chosen,
-                                  answered: answered,
-                                  enabled: !answered && !submitting,
-                                  onPressed: () => onSelect(option),
-                                ),
-                              ),
-                              if (answered && option != sessionCard.answer)
-                                IconButton(
-                                  tooltip: l10n.reportDecoy,
-                                  icon: const Icon(Icons.flag_outlined),
-                                  onPressed: submitting
-                                      ? null
-                                      : () => onReport(option),
-                                ),
-                            ],
+                          _OptionButton(
+                            label: option,
+                            questionFamily: answerIsJapanese
+                                ? questionFamily
+                                : null,
+                            japanese: answerIsJapanese,
+                            isAnswer: option == sessionCard.answer,
+                            isChosen: option == review?.chosen,
+                            answered: answered,
+                            enabled: !answered && !submitting,
+                            onPressed: () => onSelect(option),
+                            onReport: () => onReport(option),
                           ),
                           const SizedBox(height: 12),
                         ],
@@ -457,11 +451,21 @@ class _CardView extends StatelessWidget {
               constraints: BoxConstraints(
                 maxHeight: constraints.maxHeight * 0.6,
               ),
-              child: _AnsweredFooter(
-                review: review!,
-                answer: sessionCard.answer,
-                onUndo: onUndo,
-                onNext: onNext,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: _motion(context),
+                builder: (context, opacity, child) =>
+                    Opacity(opacity: opacity, child: child),
+                child: _AnsweredFooter(
+                  review: review!,
+                  answer: sessionCard.answer,
+                  answerStyle: _faceStyle(
+                    sessionCard.card.answerFace,
+                    questionFamily,
+                  ),
+                  onUndo: onUndo,
+                  onNext: onNext,
+                ),
               ),
             ),
         ],
@@ -474,14 +478,29 @@ class _AnsweredFooter extends StatelessWidget {
   const _AnsweredFooter({
     required this.review,
     required this.answer,
+    required this.answerStyle,
     required this.onUndo,
     required this.onNext,
   });
 
   final Review review;
   final String answer;
+  final TextStyle? answerStyle;
   final VoidCallback? onUndo;
   final VoidCallback onNext;
+
+  /// The localized sentence with only the answer in the question font.
+  TextSpan _incorrectSpan(AppLocalizations l10n) {
+    const slot = '\u{FFFC}';
+    final parts = l10n.incorrect(slot).split(slot);
+    return TextSpan(
+      children: [
+        TextSpan(text: parts.first),
+        TextSpan(text: answer, style: answerStyle),
+        TextSpan(text: parts.last),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -524,8 +543,10 @@ class _AnsweredFooter extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     Flexible(
-                      child: Text(
-                        review.correct ? l10n.correct : l10n.incorrect(answer),
+                      child: Text.rich(
+                        review.correct
+                            ? TextSpan(text: l10n.correct)
+                            : _incorrectSpan(l10n),
                         textAlign: TextAlign.center,
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: feedbackColor,
@@ -563,6 +584,7 @@ class _RecapView extends ConsumerWidget {
   const _RecapView({
     required this.recap,
     required this.totals,
+    required this.questionFamily,
     required this.onNextRound,
     required this.onFinish,
     required this.onDone,
@@ -570,6 +592,7 @@ class _RecapView extends ConsumerWidget {
 
   final RoundRecap recap;
   final SessionTotals totals;
+  final String? questionFamily;
   final VoidCallback onNextRound;
   final VoidCallback onFinish;
   final VoidCallback onDone;
@@ -612,13 +635,45 @@ class _RecapView extends ConsumerWidget {
         Expanded(
           child: ListView(
             children: [
-              for (final answer in recap.answers)
+              // Wrong answers first: they are what is worth rereading.
+              for (final answer in [
+                ...recap.answers.where((answer) => !answer.review.correct),
+                ...recap.answers.where((answer) => answer.review.correct),
+              ])
                 ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    '${answer.card.prompt} → ${answer.card.answer}',
-                    locale: const Locale('ja'),
+                  leading: answer.review.correct
+                      ? Icon(
+                          Icons.check_circle,
+                          color: context.semanticColors.correct,
+                          semanticLabel: l10n.correct,
+                        )
+                      : Icon(
+                          Icons.cancel,
+                          color: context.semanticColors.incorrect,
+                          semanticLabel: l10n.wrongAnswer,
+                        ),
+                  title: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: answer.card.prompt,
+                          style: _faceStyle(
+                            answer.card.card.promptFace,
+                            questionFamily,
+                          ),
+                        ),
+                        const TextSpan(text: ' → '),
+                        TextSpan(
+                          text: answer.card.answer,
+                          style: _faceStyle(
+                            answer.card.card.answerFace,
+                            questionFamily,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   subtitle: Text(
                     _gradeLabel(l10n, answer.review.grade),
@@ -771,6 +826,18 @@ class _SessionSummary extends ConsumerWidget {
   }
 }
 
+/// Japanese Faces use the question font and Japanese glyph shapes wherever they
+/// appear inside other text; a Gloss keeps the surrounding style.
+TextStyle? _faceStyle(Face face, String? questionFamily) => face == Face.gloss
+    ? null
+    : TextStyle(fontFamily: questionFamily, locale: const Locale('ja'));
+
+/// Entrance and progress motion, skipped when the device reduces motion.
+Duration _motion(BuildContext context) =>
+    MediaQuery.disableAnimationsOf(context)
+    ? Duration.zero
+    : const Duration(milliseconds: 150);
+
 String _seconds(int milliseconds) => (milliseconds / 1000).toStringAsFixed(1);
 
 /// Longer Japanese prompts shrink so a Reading fits on one line.
@@ -842,6 +909,7 @@ class _OptionButton extends StatelessWidget {
     required this.answered,
     required this.enabled,
     required this.onPressed,
+    required this.onReport,
   });
 
   final String label;
@@ -852,6 +920,7 @@ class _OptionButton extends StatelessWidget {
   final bool answered;
   final bool enabled;
   final VoidCallback onPressed;
+  final VoidCallback onReport;
 
   @override
   Widget build(BuildContext context) {
@@ -896,28 +965,46 @@ class _OptionButton extends StatelessWidget {
                 ? scheme.outlineVariant
                 : Colors.transparent,
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: EdgeInsets.zero,
           textStyle: theme.textTheme.titleMedium?.copyWith(
             fontFamily: questionFamily,
             locale: japanese ? const Locale('ja') : null,
           ),
         ),
+        // Both side slots are always reserved, so the label never moves or
+        // rewraps when the result icon and report flag appear.
         child: Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (showCheck) ...[
-              Icon(Icons.check_circle, color: foreground, size: 20),
-              const SizedBox(width: 8),
-            ],
-            if (showCross) ...[
-              Icon(Icons.cancel, color: foreground, size: 20),
-              const SizedBox(width: 8),
-            ],
-            Flexible(
-              child: japanese
-                  ? FittedBox(fit: BoxFit.scaleDown, child: labelText)
-                  : labelText,
+            SizedBox(
+              width: _optionSlot,
+              child: showCheck
+                  ? Icon(Icons.check_circle, color: foreground, size: 20)
+                  : showCross
+                  ? Icon(Icons.cancel, color: foreground, size: 20)
+                  : null,
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: japanese
+                    ? FittedBox(fit: BoxFit.scaleDown, child: labelText)
+                    : labelText,
+              ),
+            ),
+            SizedBox(
+              width: _optionSlot,
+              child: answered && !isAnswer
+                  ? IconButton(
+                      tooltip: AppLocalizations.of(context).reportDecoy,
+                      padding: EdgeInsets.zero,
+                      icon: Icon(
+                        Icons.flag_outlined,
+                        size: 20,
+                        color: foreground ?? scheme.onSurfaceVariant,
+                      ),
+                      onPressed: onReport,
+                    )
+                  : null,
             ),
           ],
         ),
@@ -925,6 +1012,8 @@ class _OptionButton extends StatelessWidget {
     );
   }
 }
+
+const _optionSlot = 48.0;
 
 Color _gradeColor(NaraiColors colors, Grade grade) => switch (grade) {
   Grade.again => colors.gradeAgain,

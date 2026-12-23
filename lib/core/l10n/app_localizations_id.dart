@@ -112,6 +112,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get correct => 'Benar';
 
   @override
+  String get wrongAnswer => 'Salah';
+
+  @override
   String incorrect(String answer) {
     return 'Salah. Jawaban yang benar: $answer';
   }

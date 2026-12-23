@@ -381,6 +381,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(_glossField), 'kucing');
+    await tester.tap(find.byKey(const Key('entry.decoys')));
+    await tester.pump();
     for (var index = 0; index < 3; index++) {
       await tester.enterText(find.byKey(decoyField(index)), 'pengecoh $index');
     }
@@ -516,6 +518,8 @@ void main() {
     await tester.enterText(find.byKey(_kanjiField), '猫');
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('entry.decoys')));
+    await tester.pump();
     await tester.enterText(find.byKey(decoyField(0)), 'pengecoh manual');
 
     await tester.ensureVisible(find.byKey(_suggestButton));
@@ -543,6 +547,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(_glossField), 'arti sendiri');
+    expect(find.byKey(decoyField(0)), findsNothing);
 
     await tester.ensureVisible(find.byKey(_suggestButton));
     await tester.tap(find.byKey(_suggestButton));
@@ -599,6 +604,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(_glossField), 'kucing manual');
+    await tester.tap(find.byKey(const Key('entry.decoys')));
+    await tester.pump();
     await tester.enterText(find.byKey(decoyField(0)), 'pengecoh manual');
 
     await tester.ensureVisible(find.byKey(_suggestButton));
@@ -668,6 +675,8 @@ void main() {
     }
 
     await type(_kanjiField, '猫');
+    await tester.tap(find.byKey(const Key('entry.decoys')));
+    await tester.pump();
     await type(decoyField(0), 'pengecoh manual');
     await tester.tap(find.byKey(_suggestButton));
     await tester.pumpAndSettle();

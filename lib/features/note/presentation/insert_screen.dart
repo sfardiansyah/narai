@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/widgets/ai_consent_dialog.dart';
-import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/unsaved_changes_scope.dart';
 import '../../deck/domain/deck.dart';
 import '../../dictionary/domain/dictionary.dart';
@@ -23,6 +22,7 @@ const _writingTypeField = Key('entry.writingType');
 const _kanjiEnabledField = Key('entry.kanjiEnabled');
 const _saveButton = Key('entry.save');
 const _saveAndAddButton = Key('entry.saveAndAdd');
+const _decoysToggle = Key('entry.decoys');
 const _suggestButton = Key('entry.suggest');
 const _acceptSuggestionButton = Key('entry.acceptSuggestion');
 const _suggestionCard = Key('entry.suggestion');
@@ -65,6 +65,7 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
   Enrichment? _suggestion;
   WritingType _writingType = WritingType.kana;
   bool _kanjiEnabled = false;
+  bool _decoysOpen = false;
   List<String> _partOfSpeech = const [];
   String? _hint;
   String _exampleJa = '';
@@ -157,6 +158,7 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
       _readingEdited = false;
       _suggesting = false;
       _suggestion = null;
+      _decoysOpen = false;
       _writingType = WritingType.kana;
       _kanjiEnabled = false;
       _partOfSpeech = const [];
@@ -316,6 +318,7 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
         if (field.text.trim().isNotEmpty) continue;
         if (next >= suggestion.decoys.length) break;
         _autoFill(field, suggestion.decoys[next++]);
+        _decoysOpen = true;
       }
       _exampleJa = suggestion.example.map((segment) => segment.text).join();
       _exampleTr = suggestion.translation;
@@ -548,29 +551,73 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
                   ),
                 ),
               const SizedBox(height: 16),
-              SectionHeader(
-                l10n.meaningDecoys,
-                padding: const EdgeInsets.only(top: 8, bottom: 12),
+              _DecoysHeader(
+                open: _decoysOpen,
+                onTap: () => setState(() => _decoysOpen = !_decoysOpen),
               ),
-              for (var index = 0; index < _decoys.length; index++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: TextField(
-                    key: decoyField(index),
-                    controller: _decoys[index],
-                    textInputAction: index < _decoys.length - 1
-                        ? TextInputAction.next
-                        : TextInputAction.done,
-                    decoration: InputDecoration(
-                      labelText: l10n.meaningDecoy(index + 1),
+              const SizedBox(height: 12),
+              if (_decoysOpen)
+                for (var index = 0; index < _decoys.length; index++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: TextField(
+                      key: decoyField(index),
+                      controller: _decoys[index],
+                      textInputAction: index < _decoys.length - 1
+                          ? TextInputAction.next
+                          : TextInputAction.done,
+                      decoration: InputDecoration(
+                        labelText: l10n.meaningDecoy(index + 1),
+                      ),
                     ),
                   ),
-                ),
               OutlinedButton.icon(
                 key: _saveAndAddButton,
                 onPressed: canSave ? () => _save(addAnother: true) : null,
                 icon: const Icon(Icons.playlist_add),
                 label: Text(l10n.saveAndAddAnother),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Folds the optional Decoy fields away; most words never need them.
+class _DecoysHeader extends StatelessWidget {
+  const _DecoysHeader({required this.open, required this.onTap});
+
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      button: true,
+      expanded: open,
+      child: InkWell(
+        key: _decoysToggle,
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  AppLocalizations.of(context).meaningDecoys,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+              ),
+              Icon(
+                open ? Icons.expand_less : Icons.expand_more,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ],
           ),
