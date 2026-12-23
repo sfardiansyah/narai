@@ -52,6 +52,7 @@ class ReadingMutator {
   }
 
   static Iterable<String> _smallKana(String reading) sync* {
+    final smallTsu = _isKatakana(reading) ? 'ッ' : 'っ';
     for (var index = 0; index < reading.length; index++) {
       final char = reading[index];
       if (char == 'っ' || char == 'ッ') {
@@ -64,11 +65,17 @@ class ReadingMutator {
       if (_largeToSmall.containsKey(char)) {
         yield reading.replaceRange(index, index + 1, _largeToSmall[char]!);
       }
-      if (_canTakeSmallTsu(char) && (index == 0 || reading[index - 1] != 'っ')) {
-        yield '${reading.substring(0, index)}っ${reading.substring(index)}';
+      if (_canTakeSmallTsu(char) &&
+          (index == 0 ||
+              (reading[index - 1] != 'っ' && reading[index - 1] != 'ッ'))) {
+        yield '${reading.substring(0, index)}$smallTsu'
+            '${reading.substring(index)}';
       }
     }
   }
+
+  static bool _isKatakana(String reading) =>
+      RegExp(r'[\u30a1-\u30f6\u30fd-\u30fe\u31f0-\u31ff]').hasMatch(reading);
 
   static Iterable<String> _katakanaLookAlikes(String reading) sync* {
     for (var index = 0; index < reading.length; index++) {

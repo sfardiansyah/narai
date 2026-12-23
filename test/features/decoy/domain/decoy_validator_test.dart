@@ -36,6 +36,25 @@ void main() {
     expect(valid, ['ねご', 'ねか']);
   });
 
+  test('a Reading Decoy stays in the answer script and cannot mix kana', () {
+    expect(
+      validator.valid(
+        face: Face.reading,
+        answer: 'パン',
+        candidates: const ['ハン', 'バン', 'っパン', 'ッパン', 'パン', 'アパン'],
+      ),
+      ['ハン', 'バン', 'ッパン'],
+    );
+    expect(
+      validator.valid(
+        face: Face.reading,
+        answer: 'ねこ',
+        candidates: const ['ねご', 'ネコ', 'ねッこ', 'ねか'],
+      ),
+      ['ねご', 'ねか'],
+    );
+  });
+
   test('a Gloss Decoy keeps the script and length band', () {
     final valid = validator.valid(
       face: Face.gloss,

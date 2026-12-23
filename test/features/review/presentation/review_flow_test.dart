@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
@@ -478,6 +480,34 @@ void main() {
     expect(find.text('Choose the correct meaning'), findsOneWidget);
   });
 
+  Future<void> seedGlossDirection(Face answer, List<String> decoys) async {
+    final entry = (await db.select(db.entries).get()).single;
+    await db.delete(db.cards).go();
+    final at = DateTime.now();
+    await db
+        .into(db.cards)
+        .insert(
+          CardsCompanion.insert(
+            entryId: entry.id,
+            promptFace: Face.gloss.name,
+            answerFace: answer.name,
+            due: at.subtract(const Duration(minutes: 1)),
+          ),
+        );
+    await db
+        .into(db.decoyPools)
+        .insert(
+          DecoyPoolsCompanion.insert(
+            entryId: entry.id,
+            face: answer.name,
+            items: jsonEncode(decoys),
+            status: const Value('ready'),
+            source: const Value('test'),
+            updatedAt: at,
+          ),
+        );
+  }
+
   testWidgets('falls back to English for an unsupported device language', (
     tester,
   ) async {
@@ -491,5 +521,57 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Choose the correct meaning'), findsOneWidget);
+  });
+
+  testWidgets('a Reading answer uses the Reading prompt in both locales', (
+    tester,
+  ) async {
+    for (final (locale, prompt) in const [
+      (Locale('en'), 'Choose the correct reading'),
+      (Locale('id'), 'Pilih bacaan yang benar'),
+    ]) {
+      await db.delete(db.reviewLogs).go();
+      await db.delete(db.reviewSessions).go();
+      await db.delete(db.decoyPools).go();
+      await db.delete(db.cards).go();
+      await db.delete(db.entries).go();
+      await db
+          .into(db.entries)
+          .insert(
+            EntriesCompanion.insert(
+              deckId: Value((await db.select(db.decks).get()).single.id),
+              writing: 'kanji',
+              kanji: '猫',
+              reading: 'ねこ',
+              gloss: 'kucing',
+              createdAt: DateTime.now(),
+            ),
+          );
+      await seedGlossDirection(Face.reading, const ['ねご', 'ねか', 'ねけ']);
+
+      tester.binding.platformDispatcher.localesTestValue = [locale];
+      addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpApp(tester);
+      await tester.tap(find.byKey(const Key('deck.startReview')));
+      await tester.pumpAndSettle();
+
+      expect(find.text(prompt), findsOneWidget, reason: locale.languageCode);
+      expect(find.text('Choose the correct meaning'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('a kanji answer uses the kanji prompt', (tester) async {
+    tester.binding.platformDispatcher.localesTestValue = const [Locale('en')];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    await seedGlossDirection(Face.kanji, const ['犬', '鳥', '魚']);
+
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const Key('deck.startReview')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choose the correct kanji'), findsOneWidget);
+    expect(find.text('Choose the correct meaning'), findsNothing);
   });
 }

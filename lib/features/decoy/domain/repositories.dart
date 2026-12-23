@@ -5,10 +5,14 @@ import 'generation_job.dart';
 
 /// Persistence for Decoy Pools, bad-Decoy reports and Generation Jobs.
 abstract interface class DecoyRepository {
+  /// Changes when the database is replaced, invalidating older background work.
+  int get dataGeneration;
+
   Future<DecoyPool?> poolFor(int entryId, Face answerFace);
 
   /// Replaces the pool for [entryId] and [answerFace], creating it if needed.
   /// With [replaceSource], only an existing pool with that source is replaced.
+  /// A write with a stale [expectedGeneration] is refused.
   Future<bool> savePool({
     required int entryId,
     required Face answerFace,
@@ -19,6 +23,7 @@ abstract interface class DecoyRepository {
     required String promptVersion,
     required DateTime now,
     String? replaceSource,
+    int? expectedGeneration,
   });
 
   Future<void> report(int poolId, String item, DateTime now);
@@ -33,7 +38,11 @@ abstract interface class DecoyRepository {
 
   Future<GenerationJob?> jobFor(int entryId);
 
-  Future<void> enqueueJob(int entryId, List<Face> faces);
+  Future<void> enqueueJob(
+    int entryId,
+    List<Face> faces, {
+    int? expectedGeneration,
+  });
 
   Future<void> updateJob({
     required int id,
@@ -41,6 +50,7 @@ abstract interface class DecoyRepository {
     required String status,
     required int attempts,
     DateTime? nextRetryAt,
+    int? expectedGeneration,
   });
 
   Future<List<GenerationJob>> dueJobs(DateTime now);

@@ -34,6 +34,7 @@ final insertEntryProvider = Provider<InsertEntry>((ref) {
 
 final editEntryProvider = Provider<EditEntry>((ref) {
   final fill = ref.watch(fillDecoyPoolsProvider);
+  final upgrade = ref.watch(upgradeDecoyPoolsProvider);
   ReviewRepository? reviews;
   try {
     reviews = ref.watch(reviewRepositoryProvider);
@@ -71,6 +72,7 @@ final editEntryProvider = Provider<EditEntry>((ref) {
                 now: now,
               );
             }
+            if (upgrade != null) unawaited(upgrade.run(now));
           },
   );
 });

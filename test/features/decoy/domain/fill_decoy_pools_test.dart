@@ -205,7 +205,12 @@ void main() {
     );
     final saved = await add(entry, manualDecoys: const ['teh', 'susu', 'jus']);
 
-    expect((await decoys.poolFor(saved.id, Face.reading))?.isReady, isTrue);
+    final reading = await decoys.poolFor(saved.id, Face.reading);
+    expect(reading?.isReady, isTrue);
+    expect(
+      reading!.decoys,
+      everyElement(matches(RegExp(r'^[\u30a0-\u30ffー]+$'))),
+    );
     expect(await decoys.poolFor(saved.id, Face.kanji), isNull);
     expect(await DriftStudyRepository(db).dueCount(now), 2);
   });

@@ -118,6 +118,7 @@ Future<ReminderService?> _startReminders(AppDatabase db) async {
     await scheduler.initialize();
     final reminders = ReminderService(
       study: DriftStudyRepository(db),
+      reviews: DriftReviewRepository(db),
       scheduler: scheduler,
     );
     unawaited(

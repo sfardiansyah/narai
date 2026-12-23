@@ -556,6 +556,34 @@ void main() {
     expect(textOf(tester, decoyField(2)), 'ikan');
   });
 
+  testWidgets(
+    'saving an accepted suggestion keeps its example and translation',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final entries = FakeEntryRepository();
+      final client = FakeLlmClient(_enrichJson);
+      await tester.pumpWidget(app(entries: entries, llm: client));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(_kanjiField), '猫');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(_suggestButton));
+      await tester.tap(find.byKey(_suggestButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(_acceptSuggestionButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(_saveButton));
+      await tester.pumpAndSettle();
+
+      final saved = entries.entries.single;
+      expect(saved.gloss, 'kucing');
+      expect(saved.exampleJa, '毎日猫と遊ぶ。');
+      expect(saved.exampleTr, 'bermain dengan kucing setiap hari');
+    },
+  );
+
   testWidgets('a failed suggestion leaves the manual flow intact', (
     tester,
   ) async {

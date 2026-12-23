@@ -3,13 +3,13 @@
 Date: 2026-12-20
 Scope: whole repository, validated against source, tests, PRD and generated Android manifests.
 Result: 20 findings reviewed — 15 confirmed, 4 need qualification, 1 rejected.
-Implementation: 2026-12-22 — must-fix items #1, #2, #3, #5, #6, #7 are fixed in `5a20edb`; other findings remain open.
+Implementation: 2026-12-22 — must-fix items #1, #2, #3, #5, #6, #7 fixed in `5a20edb`; confirmed defects/risks #8, #9, #10, #11, #12, #13, #14, #16, #17, #20 implemented in the working tree.
 
 ## Status summary
 
 - **Rejected:** #4 (`POST_NOTIFICATIONS` manifest entry)
 - **Confirmed must fix (implemented in `5a20edb`):** #1, #2, #3, #5, #6, #7
-- **Confirmed real defects/risks (open):** #8, #9, #10, #11, #12, #13, #14, #16, #17, #20
+- **Confirmed real defects/risks (implemented):** #8, #9, #10, #11, #12, #13, #14, #16, #17, #20
 - **Product decision required (open):** #15
 - **Benchmark before changing (open):** #18
 - **Missing MVP feature (open):** #19
@@ -75,6 +75,7 @@ Implementation: 2026-12-22 — must-fix items #1, #2, #3, #5, #6, #7 are fixed i
    - **What this is:** Import checks only that each value is a string, number or boolean, not that it matches its column.
    - **Problem:** SQLite accepts mismatched types. A backup with `decks.meaning_lang = "fr"` imports successfully, then `GlossLanguage.values.byName` throws whenever the Deck list loads. Wrong-typed integer columns similarly break Drift reads.
    - **Fix:** Validate each column's expected type and allowed enum values before the transaction, or insert through typed Drift companions instead of raw SQL. Add tests for a bad enum and a wrong-typed integer.
+   - **Implemented:** Import validates every row against Drift column types, nullability, enum values and JSON lists before the transaction; covered for a bad `meaning_lang` enum and a wrong-typed integer.
    - **If skipped:** A malformed backup reports success and then breaks the UI.
 
 9. **LLM and dictionary HTTP calls have no response timeout**
@@ -82,6 +83,7 @@ Implementation: 2026-12-22 — must-fix items #1, #2, #3, #5, #6, #7 are fixed i
    - **What this is:** `connectionTimeout` bounds only opening the connection, not waiting for the response or body.
    - **Problem:** A server that accepts a connection and then stalls hangs the call indefinitely. Suggest stays disabled, `UpgradeDecoyPools._running` never clears, and dictionary refresh keeps `_updating` true with a frozen progress bar.
    - **Fix:** Add request/response/stream timeouts, map them to normal network/download failures, and abort the client. Add stalled-transport and stalled-server tests.
+   - **Implemented:** LLM, manifest and pack HTTP calls have request/response/stream timeouts that abort the client and map to network/download failures; stalled-header and stalled-body tests cover both.
    - **If skipped:** A bad network state requires killing the app.
 
 10. **Reminder counts ignore review eligibility rules**
@@ -89,6 +91,7 @@ Implementation: 2026-12-22 — must-fix items #1, #2, #3, #5, #6, #7 are fixed i
     - **What this is:** `study.dueCount` counts raw due Cards with a ready pool.
     - **Problem:** It ignores enabled directions, unlock stability and daily limits. A locked Gloss → kanji Card can be counted while the Deck list and Review screen both report nothing is due.
     - **Fix:** Reuse the eligibility count used by the Deck list (`BuildSession.count` with `AppSettings` and the daily new allowance) for reminders, and pass settings into `ReminderService.sync`.
+    - **Implemented:** Reminders use the shared eligible-Card count with enabled directions, unlock stability, daily review cap and new-Entry allowance; covered with locked, capped and fresh-Card tests.
     - **If skipped:** Reminders can point users to an empty session or show the wrong count.
 
 11. **Every review says “Choose the correct meaning”**
@@ -96,6 +99,7 @@ Implementation: 2026-12-22 — must-fix items #1, #2, #3, #5, #6, #7 are fixed i
     - **What this is:** The instruction above the options is one fixed string.
     - **Problem:** Cards whose answer is a Reading or kanji still show the meaning instruction: four of the six directions.
     - **Fix:** Pick a localized prompt per answer side (“Choose the correct meaning / reading / kanji”), or use a neutral “Choose the correct answer”. Add tests for a non-meaning direction in both locales.
+    - **Implemented:** The answer prompt follows the answer Face with English and Indonesian strings for meaning, reading and kanji; covered in both locales.
     - **If skipped:** Most directions show the wrong instruction.
 
 12. **Katakana Reading decoys can contain hiragana っ**
@@ -103,6 +107,7 @@ Implementation: 2026-12-22 — must-fix items #1, #2, #3, #5, #6, #7 are fixed i
     - **What this is:** The Reading mutator inserts small っ, and the validator only checks that text is kana of either script.
     - **Problem:** For katakana words the mutator inserts hiragana `っ`, and the validator accepts mixed script. Verified output: `パン -> [ハン, バン, っパン]`, `シソ -> [ジソ, シゾ, っシソ]`, `アニメ -> [アーニメ, アっニメ, アニっメ]`. Manual mixed-script readings pass too.
     - **Fix:** Use `っ` or `ッ` based on the word's script in the mutator, and reject mixed hiragana/katakana in the validator for Reading answers. Add katakana tests.
+    - **Implemented:** Katakana mutations insert `ッ`; Reading validation requires the answer's script and rejects mixed kana, with mutator, validator and fill tests.
     - **If skipped:** Common katakana words get visibly wrong-script options.
 
 13. **Suggest with AI shows an example sentence and translation, but Save drops them**
@@ -110,6 +115,7 @@ Implementation: 2026-12-22 — must-fix items #1, #2, #3, #5, #6, #7 are fixed i
     - **What this is:** Accepting a suggestion copies only the Gloss and meaning Decoys.
     - **Problem:** The screen shows furigana, the example sentence and its translation, but Insert has no example fields and `InsertEntry` has no example parameters. Saved Entries have empty `exampleJa` and `exampleTr`. No later background example enrichment exists.
     - **Fix:** Keep the accepted example and translation, pass them through `InsertEntry` into `Entry`, and add a widget test that saves after accepting and checks the stored values.
+    - **Implemented:** Accepting a suggestion keeps its example and translation through Save into the stored Entry; covered by widget and InsertEntry tests.
     - **If skipped:** Users see content from the AI result that is silently lost.
 
 14. **Editing an Entry does not schedule the LLM Decoy upgrade**
@@ -117,6 +123,7 @@ Implementation: 2026-12-22 — must-fix items #1, #2, #3, #5, #6, #7 are fixed i
     - **What this is:** Saving an edit or regenerating one pool runs only local filling; other callers also start the LLM upgrade.
     - **Problem:** If the old pool came from the LLM, local regeneration replaces it with fallback or pending Decoys and does not schedule an upgrade. It can still be upgraded later by another trigger or an existing timed retry, but not by the edit itself.
     - **Fix:** Call `unawaited(upgrade.run(now))` after local fill in both the edit callback and `_regeneratePool`, matching `DeckScreen`. Add a test with a fake upgrade client.
+    - **Implemented:** Saving an edit and regenerating a pool both schedule the LLM upgrade; covered with a fake client in edit-screen widget tests.
     - **If skipped:** Editing a word can silently downgrade its Decoys until another trigger runs.
 
 15. **PRODUCT DECISION — Editing a suspended leech leaves its lapse count over threshold**
@@ -131,6 +138,7 @@ Implementation: 2026-12-22 — must-fix items #1, #2, #3, #5, #6, #7 are fixed i
     - **What this is:** A network upgrade holds old Entry ids and pool sources while import replaces database rows.
     - **Problem:** Backups preserve numeric ids. A slow upgrade response can arrive after import; `savePool` finds the restored Entry with the same id and matching fallback/dictionary source, then saves old-word Decoys onto it. There is no target-pool-id, Entry-content or database-generation check. Confirmed by code path, not reproduced in a concurrency test.
     - **Fix:** Serialize import with background writes, or add a data-generation check so a job cannot save after the database was replaced. Stop or invalidate running jobs on import. Add a slow-client regression test.
+    - **Implemented:** Import bumps the database generation; background fill/upgrade jobs stop and repository writes reject stale generations. Covered by a slow-client restore test.
     - **If skipped:** A restore can silently put wrong options on restored words.
 
 17. **Restoring a backup does not resync the daily reminder**
@@ -138,6 +146,7 @@ Implementation: 2026-12-22 — must-fix items #1, #2, #3, #5, #6, #7 are fixed i
     - **What this is:** Import replaces settings and reloads the screen, but never calls the reminder service.
     - **Problem:** If the backup disables reminders or changes their time, the old scheduled notification stays until the next review, restart or settings save. If it enables reminders, none is scheduled until then.
     - **Fix:** After import, load the restored settings and call `reminderService.sync(...)`, or cancel when disabled. Add a fake reminder test for import.
+    - **Implemented:** Settings import reloads the restored settings and syncs the reminder service; fake-scheduler tests cover both enabling and disabling reminders.
     - **If skipped:** A restored backup can leave ghost reminders at the wrong time.
 
 18. **BENCHMARK — Deck list and Entry screen do extra queries that grow with the library**
@@ -159,6 +168,7 @@ Implementation: 2026-12-22 — must-fix items #1, #2, #3, #5, #6, #7 are fixed i
     - **What this is:** Task routing shows a row for `LlmTask.suggest`.
     - **Problem:** No request uses `LlmTask.suggest`; Suggest with AI uses `LlmTask.enrich`, so a provider/model chosen for Suggestions never applies.
     - **Fix:** Remove `suggest` and its labels/route row, or route the Suggest action through it if intended. Add a test that the displayed tasks match the tasks used.
+    - **Implemented:** Removed the unused `suggest` task, labels and route row; a route-screen test checks the displayed tasks match `LlmTask.values`.
     - **If skipped:** Users can configure a setting that does nothing.
 
 ## Suggested implementation order
@@ -179,8 +189,8 @@ Implementation: 2026-12-22 — must-fix items #1, #2, #3, #5, #6, #7 are fixed i
 
 ## Implementation verification (2026-12-22)
 
-- `flutter test`: 354 passed (13 new regression tests for must-fix items).
-- `flutter analyze`: no issues.
+- Confirmed defects/risks implemented: `flutter test` 373 passed; `flutter analyze` no issues.
+- Must-fix verification: `flutter test` 354 passed (13 new regression tests for must-fix items).
 - Integration suite on Pixel 7 Pro (Android 17, wireless debugging): 6 passed, covering backup restore (including `generation_jobs`), insert flow, theme persistence, AI suggestion, review session and undo.
 - Integration test fixes for current UI/backup shape committed in `fe70c55`; plan file committed in `6cf2cb4`.
 
@@ -189,4 +199,4 @@ Implementation: 2026-12-22 — must-fix items #1, #2, #3, #5, #6, #7 are fixed i
 - No iOS device run.
 - No real notification, timezone or live LLM/dictionary-host test.
 - No benchmark for finding #18.
-- No concurrency regression test for finding #16.
+- Slow-client backup restore regression test covers finding #16; no live network timeout test against a real provider.

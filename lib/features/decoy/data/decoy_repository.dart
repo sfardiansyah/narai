@@ -16,6 +16,9 @@ class DriftDecoyRepository implements DecoyRepository {
   final AppDatabase db;
 
   @override
+  int get dataGeneration => db.dataGeneration;
+
+  @override
   Future<DecoyPool?> poolFor(int entryId, Face answerFace) async {
     final row =
         await (db.select(db.decoyPools)
@@ -41,7 +44,11 @@ class DriftDecoyRepository implements DecoyRepository {
     required String promptVersion,
     required DateTime now,
     String? replaceSource,
-  }) async {
+    int? expectedGeneration,
+  }) => db.transaction(() async {
+    if (expectedGeneration != null && db.dataGeneration != expectedGeneration) {
+      return false;
+    }
     final existing = await poolFor(entryId, answerFace);
     final values = DecoyPoolsCompanion(
       lang: Value(lang),
@@ -77,7 +84,7 @@ class DriftDecoyRepository implements DecoyRepository {
           ),
         );
     return true;
-  }
+  });
 
   @override
   Future<void> report(int poolId, String item, DateTime now) => db
@@ -167,14 +174,23 @@ class DriftDecoyRepository implements DecoyRepository {
   }
 
   @override
-  Future<void> enqueueJob(int entryId, List<Face> faces) => db
-      .into(db.generationJobs)
-      .insert(
-        GenerationJobsCompanion.insert(
-          entryId: entryId,
-          faces: faces.map((face) => face.name).join(','),
-        ),
-      );
+  Future<void> enqueueJob(
+    int entryId,
+    List<Face> faces, {
+    int? expectedGeneration,
+  }) {
+    if (expectedGeneration != null && db.dataGeneration != expectedGeneration) {
+      return Future.value();
+    }
+    return db
+        .into(db.generationJobs)
+        .insert(
+          GenerationJobsCompanion.insert(
+            entryId: entryId,
+            faces: faces.map((face) => face.name).join(','),
+          ),
+        );
+  }
 
   @override
   Future<void> updateJob({
@@ -183,14 +199,22 @@ class DriftDecoyRepository implements DecoyRepository {
     required String status,
     required int attempts,
     DateTime? nextRetryAt,
-  }) => (db.update(db.generationJobs)..where((job) => job.id.equals(id))).write(
-    GenerationJobsCompanion(
-      faces: Value(faces.map((face) => face.name).join(',')),
-      status: Value(status),
-      attempts: Value(attempts),
-      nextRetryAt: Value(nextRetryAt),
-    ),
-  );
+    int? expectedGeneration,
+  }) {
+    if (expectedGeneration != null && db.dataGeneration != expectedGeneration) {
+      return Future.value();
+    }
+    return (db.update(
+      db.generationJobs,
+    )..where((job) => job.id.equals(id))).write(
+      GenerationJobsCompanion(
+        faces: Value(faces.map((face) => face.name).join(',')),
+        status: Value(status),
+        attempts: Value(attempts),
+        nextRetryAt: Value(nextRetryAt),
+      ),
+    );
+  }
 
   @override
   Future<List<GenerationJob>> dueJobs(DateTime now) async {

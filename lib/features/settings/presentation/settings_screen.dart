@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -135,6 +137,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ref.invalidate(decksProvider);
       await _load();
       if (!mounted) return;
+      final reminders = ref.read(reminderServiceProvider);
+      if (reminders != null && _settings != null) {
+        unawaited(
+          reminders
+              .sync(_settings!, requestPermission: _settings!.reminderEnabled)
+              .catchError((_) {}),
+        );
+      }
       _showMessage(AppLocalizations.of(context).backupImported);
     } on BackupException catch (error) {
       if (!mounted) return;

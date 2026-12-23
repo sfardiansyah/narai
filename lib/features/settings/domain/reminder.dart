@@ -1,4 +1,5 @@
 import '../../review/domain/repositories.dart';
+import '../../review/domain/session.dart';
 import 'settings.dart';
 
 /// The platform's local-notification boundary.
@@ -15,10 +16,15 @@ abstract interface class ReminderScheduler {
 
 /// Schedules the daily reminder only when Cards are actually due by then.
 class ReminderService {
-  const ReminderService({required this.study, required this.scheduler});
+  const ReminderService({
+    required this.study,
+    required this.scheduler,
+    this.reviews,
+  });
 
   final StudyRepository study;
   final ReminderScheduler scheduler;
+  final ReviewRepository? reviews;
 
   Future<void> sync(
     AppSettings settings, {
@@ -29,8 +35,14 @@ class ReminderService {
     if (!settings.reminderEnabled) return;
     if (!await scheduler.ensurePermission(request: requestPermission)) return;
 
-    final at = nextReminder(now ?? DateTime.now(), settings.reminderTime);
-    final due = await study.dueCount(at);
+    final localNow = now ?? DateTime.now();
+    final at = nextReminder(localNow, settings.reminderTime);
+    final due = await eligibleDueCount(
+      study: study,
+      reviews: reviews,
+      now: at,
+      settings: settings,
+    );
     if (due <= 0) return;
     await scheduler.schedule(at, dueCount: due);
   }

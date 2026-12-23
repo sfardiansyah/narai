@@ -3,7 +3,10 @@ import 'package:narai/features/decoy/domain/decoy_set.dart';
 import 'package:narai/features/note/domain/card.dart';
 import 'package:narai/features/note/domain/entry.dart';
 import 'package:narai/features/note/domain/face.dart';
+import 'package:narai/features/review/domain/grading.dart';
 import 'package:narai/features/review/domain/repositories.dart';
+import 'package:narai/features/review/domain/review.dart';
+import 'package:narai/features/review/domain/scheduler.dart';
 import 'package:narai/features/settings/domain/reminder.dart';
 import 'package:narai/features/settings/domain/settings.dart';
 
@@ -103,6 +106,78 @@ void main() {
     expect(scheduler.scheduled, isNull);
   });
 
+  test('reminder counts skip Cards still locked by recognition', () async {
+    final scheduler = FakeScheduler();
+    final study = FakeStudy(
+      cards: [
+        Card(
+          id: 1,
+          entryId: 1,
+          promptFace: Face.gloss,
+          answerFace: Face.kanji,
+          due: now,
+        ),
+        Card(
+          id: 2,
+          entryId: 1,
+          promptFace: Face.kanji,
+          answerFace: Face.gloss,
+          due: now.add(const Duration(days: 2)),
+          stability: 0,
+        ),
+      ],
+    );
+    final service = ReminderService(study: study, scheduler: scheduler);
+
+    await service.sync(
+      const AppSettings(reminderEnabled: true, reminderTime: '20:00'),
+      now: now,
+    );
+    expect(scheduler.scheduled, isNull);
+
+    await service.sync(
+      const AppSettings(
+        reminderEnabled: true,
+        reminderTime: '20:00',
+        unlockStability: 0,
+      ),
+      now: now,
+    );
+    expect(scheduler.scheduled?.dueCount, 1);
+  });
+
+  test('reminder counts apply the daily review and new-entry limits', () async {
+    final scheduler = FakeScheduler();
+    final study = FakeStudy(due: 1);
+    final reviews = FakeReviews(newEntriesToday: 20);
+    final service = ReminderService(
+      study: study,
+      reviews: reviews,
+      scheduler: scheduler,
+    );
+
+    await service.sync(
+      const AppSettings(reminderEnabled: true, reminderTime: '20:00'),
+      now: now,
+    );
+    expect(scheduler.scheduled, isNull);
+
+    reviews.newEntriesToday = 19;
+    reviews.reviewsToday = 200;
+    await service.sync(
+      const AppSettings(reminderEnabled: true, reminderTime: '20:00'),
+      now: now,
+    );
+    expect(scheduler.scheduled, isNull);
+
+    reviews.reviewsToday = 199;
+    await service.sync(
+      const AppSettings(reminderEnabled: true, reminderTime: '20:00'),
+      now: now,
+    );
+    expect(scheduler.scheduled?.dueCount, 1);
+  });
+
   test('the reminder moves to tomorrow once today has passed', () {
     expect(nextReminder(now, '09:00'), DateTime(2026, 12, 9, 9));
     expect(nextReminder(now, '20:00'), DateTime(2026, 12, 8, 20));
@@ -114,32 +189,49 @@ void main() {
 }
 
 class FakeStudy implements StudyRepository {
-  FakeStudy({required this.due});
+  FakeStudy({int due = 0, List<Card>? cards})
+    : cards =
+          cards ??
+          [
+            for (var index = 1; index <= due; index++)
+              Card(
+                id: index,
+                entryId: index,
+                promptFace: Face.kanji,
+                answerFace: Face.gloss,
+                due: DateTime(2026, 12, 8, 10),
+              ),
+          ];
 
-  final int due;
+  final List<Card> cards;
+
+  Iterable<Card> _due(DateTime at) =>
+      cards.where((card) => !card.due!.isAfter(at));
 
   @override
-  Future<int> dueCount(DateTime now, {int? deckId}) async => due;
+  Future<int> dueCount(DateTime now, {int? deckId}) async => _due(now).length;
+
+  @override
+  Future<List<Card>> dueCards(DateTime now, {int? deckId}) async =>
+      _due(now).toList();
+
+  @override
+  Future<List<Card>> cardsForEntry(int entryId) async =>
+      cards.where((card) => card.entryId == entryId).toList();
+
+  @override
+  Future<bool> hasReviews(int entryId) async => false;
 
   @override
   Future<Card?> nextDueCard(
     DateTime now, {
     int? deckId,
     Set<int> skip = const {},
-  }) => throw UnimplementedError();
+  }) async => _due(now).where((card) => !skip.contains(card.id)).firstOrNull;
 
   @override
-  Future<List<Card>> dueCards(DateTime now, {int? deckId}) =>
-      throw UnimplementedError();
-
-  @override
-  Future<List<Card>> cardsForEntry(int entryId) => throw UnimplementedError();
-
-  @override
-  Future<Card?> cardById(int id) => throw UnimplementedError();
-
-  @override
-  Future<bool> hasReviews(int entryId) => throw UnimplementedError();
+  Future<Card?> cardById(int id) async =>
+      cards.where((card) => card.id == id).firstOrNull;
 
   @override
   Future<Entry?> entryById(int id) => throw UnimplementedError();
@@ -147,6 +239,46 @@ class FakeStudy implements StudyRepository {
   @override
   Future<DecoySet?> decoySetFor(int entryId, Face answerFace) =>
       throw UnimplementedError();
+}
+
+class FakeReviews implements ReviewRepository {
+  FakeReviews({this.reviewsToday = 0, this.newEntriesToday = 0});
+
+  int reviewsToday;
+  int newEntriesToday;
+
+  @override
+  Future<int> countSince(DateTime since) async => reviewsToday;
+
+  @override
+  Future<int> countNewEntriesSince(DateTime since) async => newEntriesToday;
+
+  @override
+  Future<int> count() => throw UnimplementedError();
+
+  @override
+  Future<GradingHistory> historyFor(Card card) => throw UnimplementedError();
+
+  @override
+  Future<void> record(
+    Review review,
+    ScheduledCard schedule, {
+    int leechThreshold = 8,
+    bool revisitPending = false,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<int> startSession(int roundSize, DateTime now) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> endSession(int id, DateTime now) => throw UnimplementedError();
+
+  @override
+  Future<void> undo(Card previous) => throw UnimplementedError();
+
+  @override
+  Future<void> unsuspendForEntry(int entryId) => throw UnimplementedError();
 }
 
 class FakeScheduler implements ReminderScheduler {

@@ -57,6 +57,8 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
   bool _kanjiEnabled = false;
   List<String> _partOfSpeech = const [];
   String? _hint;
+  String _exampleJa = '';
+  String _exampleTr = '';
 
   @override
   void dispose() {
@@ -89,6 +91,8 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
       _writingType = writingTypeFor(query);
       _kanjiEnabled = false;
       _hint = null;
+      _exampleJa = '';
+      _exampleTr = '';
       if (query.isEmpty) {
         _matches = null;
         _failed = false;
@@ -174,6 +178,8 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
       _writingType = _typeFor(word);
       _kanjiEnabled = false;
       _hint = word.definition.isEmpty ? null : word.definition;
+      _exampleJa = '';
+      _exampleTr = '';
       _matches = null;
       _failed = false;
     });
@@ -251,6 +257,8 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
         if (next >= suggestion.decoys.length) break;
         field.text = suggestion.decoys[next++];
       }
+      _exampleJa = suggestion.example.map((segment) => segment.text).join();
+      _exampleTr = suggestion.translation;
     });
   }
 
@@ -276,6 +284,8 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
         writingType: _writingType,
         kanjiEnabled: _kanjiEnabled,
         partOfSpeech: _partOfSpeech,
+        exampleJa: _exampleJa,
+        exampleTr: _exampleTr,
         manualDecoys: [
           for (final decoy in _decoys)
             if (decoy.text.trim().isNotEmpty) decoy.text.trim(),
@@ -366,6 +376,8 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
                 setState(() {
                   _suggestion = null;
                   _suggesting = false;
+                  _exampleJa = '';
+                  _exampleTr = '';
                 });
               },
               decoration: InputDecoration(labelText: l10n.reading),

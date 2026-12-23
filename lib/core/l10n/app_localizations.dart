@@ -263,6 +263,18 @@ abstract class AppLocalizations {
   /// **'Pilih arti yang benar'**
   String get answerPrompt;
 
+  /// No description provided for @answerPromptReading.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih bacaan yang benar'**
+  String get answerPromptReading;
+
+  /// No description provided for @answerPromptKanji.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih kanji yang benar'**
+  String get answerPromptKanji;
+
   /// No description provided for @next.
   ///
   /// In id, this message translates to:
@@ -1090,12 +1102,6 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Pengayaan'**
   String get taskEnrich;
-
-  /// No description provided for @taskSuggest.
-  ///
-  /// In id, this message translates to:
-  /// **'Saran'**
-  String get taskSuggest;
 
   /// No description provided for @settings.
   ///

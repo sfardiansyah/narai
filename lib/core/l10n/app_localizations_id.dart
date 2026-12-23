@@ -100,6 +100,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get answerPrompt => 'Pilih arti yang benar';
 
   @override
+  String get answerPromptReading => 'Pilih bacaan yang benar';
+
+  @override
+  String get answerPromptKanji => 'Pilih kanji yang benar';
+
+  @override
   String get next => 'Berikutnya';
 
   @override
@@ -560,9 +566,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get taskEnrich => 'Pengayaan';
-
-  @override
-  String get taskSuggest => 'Saran';
 
   @override
   String get settings => 'Pengaturan';

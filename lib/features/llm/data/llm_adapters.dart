@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -21,7 +22,17 @@ abstract interface class LlmTransport {
 }
 
 class HttpLlmTransport implements LlmTransport {
-  const HttpLlmTransport();
+  const HttpLlmTransport({
+    this.connectionTimeout = const Duration(seconds: 20),
+    this.requestTimeout = const Duration(seconds: 20),
+    this.responseTimeout = const Duration(seconds: 60),
+    this.streamTimeout = const Duration(seconds: 60),
+  });
+
+  final Duration connectionTimeout;
+  final Duration requestTimeout;
+  final Duration responseTimeout;
+  final Duration streamTimeout;
 
   @override
   Future<LlmHttpResponse> post(
@@ -29,20 +40,27 @@ class HttpLlmTransport implements LlmTransport {
     Map<String, String> headers,
     Object body,
   ) async {
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 20);
+    final client = HttpClient()..connectionTimeout = connectionTimeout;
     try {
-      final request = await client.postUrl(url);
+      final request = await client.postUrl(url).timeout(requestTimeout);
       request.headers.contentType = ContentType.json;
       for (final entry in headers.entries) {
         request.headers.set(entry.key, entry.value);
       }
       request.write(jsonEncode(body));
-      final response = await request.close();
-      final text = await response.transform(utf8.decoder).join();
+      final response = await request.close().timeout(responseTimeout);
+      final text = await response
+          .timeout(streamTimeout)
+          .transform(utf8.decoder)
+          .join();
       return LlmHttpResponse(response.statusCode, text);
     } on LlmFailure {
       rethrow;
+    } on TimeoutException {
+      throw const LlmFailure(
+        LlmFailureKind.network,
+        'The provider took too long to respond.',
+      );
     } on Exception {
       throw const LlmFailure(
         LlmFailureKind.network,

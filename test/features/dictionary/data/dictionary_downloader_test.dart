@@ -6,6 +6,7 @@ import 'package:narai/features/dictionary/data/dictionary_downloader.dart';
 import 'package:narai/features/dictionary/domain/dictionary_release.dart';
 
 import '../../../support/dictionary_server.dart';
+import '../../../support/stalled_server.dart';
 
 void main() {
   late Directory directory;
@@ -98,5 +99,31 @@ void main() {
     expect(server.ranges, ['bytes=4096-']);
     expect(await file.readAsBytes(), bytes);
     expect(await part.exists(), isFalse);
+  });
+
+  test('a stalled response or body times out as a download failure', () async {
+    for (final sendHeaders in [false, true]) {
+      final stalled = await StalledHttpServer.start(sendHeaders: sendHeaders);
+      addTearDown(stalled.close);
+      final downloader = DictionaryDownloader(
+        directory: directory,
+        requestTimeout: const Duration(milliseconds: 100),
+        responseTimeout: const Duration(milliseconds: 100),
+        streamTimeout: const Duration(milliseconds: 100),
+      );
+      final stalledRelease = DictionaryRelease(
+        version: 'stalled',
+        url: stalled.url,
+        sha256: '0' * 64,
+        size: bytes.length,
+      );
+
+      await expectLater(
+        downloader.download(stalledRelease),
+        throwsA(isA<DictionaryDownloadException>()),
+        reason: sendHeaders ? 'stalled body' : 'stalled headers',
+      );
+      await stalled.close();
+    }
   });
 }

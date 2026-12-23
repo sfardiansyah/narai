@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:narai/features/llm/data/llm_adapters.dart';
 import 'package:narai/features/llm/domain/llm.dart';
 
+import '../../../support/stalled_server.dart';
+
 class _FakeTransport implements LlmTransport {
   _FakeTransport(this.responses);
 
@@ -247,6 +249,35 @@ void main() {
       );
     });
   }
+
+  test('a stalled provider response times out as a network failure', () async {
+    for (final sendHeaders in [false, true]) {
+      final server = await StalledHttpServer.start(sendHeaders: sendHeaders);
+      addTearDown(server.close);
+      final transport = HttpLlmTransport(
+        responseTimeout: const Duration(milliseconds: 100),
+        streamTimeout: const Duration(milliseconds: 100),
+      );
+      final adapter = adapterFor(
+        _provider(LlmProviderType.custom, baseUrl: server.baseUrl),
+        'sk-test',
+        transport: transport,
+      );
+
+      await expectLater(
+        adapter.complete(_request),
+        throwsA(
+          isA<LlmFailure>().having(
+            (failure) => failure.kind,
+            'kind',
+            LlmFailureKind.network,
+          ),
+        ),
+        reason: sendHeaders ? 'stalled body' : 'stalled headers',
+      );
+      await server.close();
+    }
+  });
 
   test(
     'DeepSeek reports an invalid response after two empty answers',

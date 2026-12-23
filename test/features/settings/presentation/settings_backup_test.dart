@@ -10,9 +10,12 @@ import 'package:narai/core/di/providers.dart';
 import 'package:narai/core/router/app.dart';
 import 'package:narai/features/deck/data/deck_repository.dart';
 import 'package:narai/features/note/data/entry_repository.dart';
+import 'package:narai/features/review/data/review_repository.dart';
+import 'package:narai/features/review/data/study_repository.dart';
 import 'package:narai/features/settings/data/database_backup.dart';
 import 'package:narai/features/settings/data/settings_repository.dart';
 import 'package:narai/features/settings/domain/backup.dart';
+import 'package:narai/features/settings/domain/reminder.dart';
 import 'package:narai/features/settings/domain/settings.dart';
 
 import '../../../support/seed.dart';
@@ -46,7 +49,10 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<void> pumpApp(WidgetTester tester) async {
+  Future<void> pumpApp(
+    WidgetTester tester, {
+    ReminderService? reminders,
+  }) async {
     tester.binding.platformDispatcher.localesTestValue = const [Locale('en')];
     addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
     await tester.pumpWidget(
@@ -59,6 +65,8 @@ void main() {
           ),
           backupRepositoryProvider.overrideWithValue(DatabaseBackup(db)),
           backupFileStoreProvider.overrideWithValue(files),
+          if (reminders != null)
+            reminderServiceProvider.overrideWithValue(reminders),
         ],
         child: const NaraiApp(),
       ),
@@ -188,4 +196,83 @@ void main() {
     expect(find.text('Backup restored.'), findsNothing);
     expect(await db.select(db.decks).get(), hasLength(1));
   });
+
+  testWidgets('import resyncs an enabled reminder from the restored settings', (
+    tester,
+  ) async {
+    final source = AppDatabase(NativeDatabase.memory());
+    addTearDown(source.close);
+    await seedReviewableEntry(source);
+    await DriftSettingsRepository(source)
+        .save(const AppSettings(reminderEnabled: true, reminderTime: '20:00'));
+    files.readContents = await DatabaseBackup(source).export();
+
+    final scheduler = _FakeReminderScheduler();
+    final reminders = ReminderService(
+      study: DriftStudyRepository(db),
+      reviews: DriftReviewRepository(db),
+      scheduler: scheduler,
+    );
+    await pumpApp(tester, reminders: reminders);
+    await openSettings(tester);
+    await tester.tap(find.byKey(const Key('settings.import')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('settings.importConfirm')));
+    await tester.pumpAndSettle();
+
+    expect(scheduler.cancelled, 1);
+    expect(scheduler.permissionRequests, [true]);
+    expect(scheduler.scheduledAt?.hour, 20);
+    expect(scheduler.scheduledDue, 1);
+  });
+
+  testWidgets('import cancels reminders disabled by the restored settings', (
+    tester,
+  ) async {
+    final source = AppDatabase(NativeDatabase.memory());
+    addTearDown(source.close);
+    await seedDeck(source, name: 'No reminders');
+    files.readContents = await DatabaseBackup(source).export();
+
+    final scheduler = _FakeReminderScheduler();
+    final reminders = ReminderService(
+      study: DriftStudyRepository(db),
+      reviews: DriftReviewRepository(db),
+      scheduler: scheduler,
+    );
+    await pumpApp(tester, reminders: reminders);
+    await openSettings(tester);
+    await tester.tap(find.byKey(const Key('settings.import')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('settings.importConfirm')));
+    await tester.pumpAndSettle();
+
+    expect(scheduler.cancelled, 1);
+    expect(scheduler.permissionRequests, isEmpty);
+    expect(scheduler.scheduledAt, isNull);
+  });
+}
+
+class _FakeReminderScheduler implements ReminderScheduler {
+  int cancelled = 0;
+  final List<bool> permissionRequests = [];
+  DateTime? scheduledAt;
+  int? scheduledDue;
+
+  @override
+  Future<void> cancel() async {
+    cancelled++;
+  }
+
+  @override
+  Future<bool> ensurePermission({bool request = false}) async {
+    permissionRequests.add(request);
+    return true;
+  }
+
+  @override
+  Future<void> schedule(DateTime at, {required int dueCount}) async {
+    scheduledAt = at;
+    scheduledDue = dueCount;
+  }
 }

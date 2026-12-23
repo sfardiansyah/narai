@@ -198,6 +198,14 @@ class Settings extends Table {
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
+  int _dataGeneration = 0;
+
+  /// Incremented when import replaces every row, so background work started
+  /// against the old data cannot save onto the restored rows.
+  int get dataGeneration => _dataGeneration;
+
+  void markDataReplaced() => _dataGeneration++;
+
   @override
   int get schemaVersion => 7;
 

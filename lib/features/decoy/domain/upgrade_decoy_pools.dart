@@ -86,8 +86,9 @@ class UpgradeDecoyPools {
   Future<void> run(DateTime now) async {
     if (_running) return;
     _running = true;
+    final generation = decoys.dataGeneration;
     try {
-      await _drain(now);
+      await _drain(now, generation);
     } finally {
       _running = false;
       try {
@@ -98,8 +99,8 @@ class UpgradeDecoyPools {
     }
   }
 
-  Future<void> _drain(DateTime now) async {
-    while (true) {
+  Future<void> _drain(DateTime now, int generation) async {
+    while (decoys.dataGeneration == generation) {
       final targets = await decoys.upgradeTargets(now: now, limit: batchSize);
       if (targets.isEmpty) return;
 
@@ -109,7 +110,9 @@ class UpgradeDecoyPools {
       }
       var progressed = false;
       for (final entry in byFace.entries) {
-        if (await _upgrade(entry.key, entry.value, now)) progressed = true;
+        if (await _upgrade(entry.key, entry.value, now, generation)) {
+          progressed = true;
+        }
       }
       // A skipped batch stays eligible; stop instead of spinning on it.
       if (!progressed) return;
@@ -132,6 +135,7 @@ class UpgradeDecoyPools {
     Face face,
     List<DecoyUpgradeTarget> targets,
     DateTime now,
+    int generation,
   ) async {
     final forbidden = <int, Set<String>>{};
     final deckEntries = <int, List<Entry>>{};
@@ -163,12 +167,12 @@ class UpgradeDecoyPools {
       forbidden.putIfAbsent(target.entry.id, () => {}).addAll(reported);
       eligible.add(target);
     }
-    if (eligible.isEmpty) return false;
+    if (eligible.isEmpty || decoys.dataGeneration != generation) return false;
 
     try {
-      final candidates = _parseCandidates(
-        (await _generate(face, eligible)).text,
-      );
+      final generated = await _generate(face, eligible);
+      if (decoys.dataGeneration != generation) return false;
+      final candidates = _parseCandidates(generated.text);
       final validated = <int, List<String>>{
         for (final target in eligible)
           target.entry.id: validator.valid(
@@ -179,10 +183,12 @@ class UpgradeDecoyPools {
             limit: _candidateCount,
           ),
       };
+      if (decoys.dataGeneration != generation) return false;
       // Verification is meaning-only and may only remove options.
       final flagged = face == Face.gloss
           ? await _verify(eligible, validated)
           : const <int, Set<int>>{};
+      if (decoys.dataGeneration != generation) return false;
 
       final failed = <DecoyUpgradeTarget>[];
       var progressed = false;
@@ -209,27 +215,32 @@ class UpgradeDecoyPools {
           promptVersion: promptVersion,
           now: now,
           replaceSource: target.pool.source,
+          expectedGeneration: generation,
         );
         if (!replaced) {
+          if (decoys.dataGeneration != generation) return false;
           // Another writer changed the pool; it is no longer our target.
           progressed = true;
           continue;
         }
-        await _completeJob(id, face);
+        await _completeJob(id, face, generation);
         progressed = true;
       }
       if (failed.isNotEmpty) {
-        await _fail(failed, face, now);
+        await _fail(failed, face, now, generation);
+        if (decoys.dataGeneration != generation) return false;
         progressed = true;
       }
       return progressed;
     } on LlmFailure catch (failure) {
+      if (decoys.dataGeneration != generation) return false;
       if (_isProviderUnavailable(failure.kind)) return false;
-      await _fail(eligible, face, now);
-      return true;
+      await _fail(eligible, face, now, generation);
+      return decoys.dataGeneration == generation;
     } catch (_) {
-      await _fail(eligible, face, now);
-      return true;
+      if (decoys.dataGeneration != generation) return false;
+      await _fail(eligible, face, now, generation);
+      return decoys.dataGeneration == generation;
     }
   }
 
@@ -301,10 +312,14 @@ class UpgradeDecoyPools {
     List<DecoyUpgradeTarget> targets,
     Face face,
     DateTime now,
+    int generation,
   ) async {
+    if (decoys.dataGeneration != generation) return;
     for (final target in targets) {
+      if (decoys.dataGeneration != generation) return;
       final id = target.entry.id;
       final current = await decoys.poolFor(id, face);
+      if (decoys.dataGeneration != generation) return;
       if (current == null || !_isUpgradeableSource(current.source, face)) {
         continue;
       }
@@ -319,10 +334,11 @@ class UpgradeDecoyPools {
           promptVersion: current.promptVersion,
           now: now,
           replaceSource: current.source,
+          expectedGeneration: generation,
         );
         if (!replaced) continue;
       }
-      await _recordFailure(id, face, now);
+      await _recordFailure(id, face, now, generation);
     }
   }
 
@@ -330,10 +346,18 @@ class UpgradeDecoyPools {
       source == DecoySources.fallback ||
       (face == Face.kanji && source == DecoySources.dictionary);
 
-  Future<void> _recordFailure(int entryId, Face face, DateTime now) async {
+  Future<void> _recordFailure(
+    int entryId,
+    Face face,
+    DateTime now,
+    int generation,
+  ) async {
+    if (decoys.dataGeneration != generation) return;
     var job = await decoys.jobFor(entryId);
+    if (decoys.dataGeneration != generation) return;
     if (job == null) {
-      await decoys.enqueueJob(entryId, [face]);
+      await decoys.enqueueJob(entryId, [face], expectedGeneration: generation);
+      if (decoys.dataGeneration != generation) return;
       job = await decoys.jobFor(entryId);
       if (job == null) return;
     }
@@ -345,12 +369,14 @@ class UpgradeDecoyPools {
       status: generationRetryStatus(attempts),
       attempts: attempts,
       nextRetryAt: now.add(generationRetryDelay(attempts)),
+      expectedGeneration: generation,
     );
   }
 
-  Future<void> _completeJob(int entryId, Face face) async {
+  Future<void> _completeJob(int entryId, Face face, int generation) async {
+    if (decoys.dataGeneration != generation) return;
     final job = await decoys.jobFor(entryId);
-    if (job == null) return;
+    if (job == null || decoys.dataGeneration != generation) return;
     final remaining = [
       for (final other in job.faces)
         if (other != face) other,
@@ -360,6 +386,7 @@ class UpgradeDecoyPools {
       faces: remaining,
       status: remaining.isEmpty ? 'done' : 'pending',
       attempts: remaining.isEmpty ? 0 : job.attempts,
+      expectedGeneration: generation,
     );
   }
 

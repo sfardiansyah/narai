@@ -457,6 +457,26 @@ class ReviewSession {
   }
 }
 
+/// How many Cards a Review could present at [now], applying the daily limits
+/// when [reviews] is available, enabled directions and unlock stability.
+Future<int> eligibleDueCount({
+  required StudyRepository study,
+  required DateTime now,
+  required AppSettings settings,
+  ReviewRepository? reviews,
+  int? deckId,
+}) async {
+  if (reviews != null) {
+    final dayStart = studyDayStart(now, settings.dayBoundaryHour);
+    if (await reviews.countSince(dayStart) >= settings.dailyReviews) return 0;
+    final allowNew =
+        await reviews.countNewEntriesSince(dayStart) < settings.dailyNewEntries;
+    return BuildSession(study)
+        .count(now, deckId: deckId, settings: settings, allowNew: allowNew);
+  }
+  return BuildSession(study).count(now, deckId: deckId, settings: settings);
+}
+
 /// The local start of the study day that contains [now]. The 4 AM default
 /// keeps a late-night sitting on the same day.
 DateTime studyDayStart(DateTime now, int boundaryHour) {

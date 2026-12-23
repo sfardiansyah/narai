@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +13,7 @@ import 'package:narai/features/deck/domain/gloss_language.dart';
 import 'package:narai/features/decoy/data/decoy_repository.dart';
 import 'package:narai/features/decoy/domain/decoy_pool.dart';
 import 'package:narai/features/dictionary/domain/dictionary.dart';
+import 'package:narai/features/llm/domain/llm.dart';
 import 'package:narai/features/note/data/entry_repository.dart';
 import 'package:narai/features/note/domain/card.dart';
 import 'package:narai/features/note/domain/entry.dart';
@@ -156,6 +159,103 @@ void main() {
     expect(find.text('Ubah entri'), findsWidgets);
     expect(find.byKey(const Key('entry.kanji')), findsOneWidget);
   });
+
+  Future<_CandidateLlmClient> pumpUpgradeEditor(WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final deck = await seedDeck(db);
+    final entries = DriftEntryRepository(db);
+    const word = Entry(
+      id: 0,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+      partOfSpeech: ['n'],
+    );
+    final saved = await entries.add(
+      deck.id,
+      word,
+      materialiseCards(word),
+      DateTime.now(),
+    );
+    final decoys = DriftDecoyRepository(db);
+    final llm = _CandidateLlmClient();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          deckRepositoryProvider.overrideWithValue(DriftDeckRepository(db)),
+          settingsRepositoryProvider.overrideWithValue(
+            DriftSettingsRepository(db),
+          ),
+          entryRepositoryProvider.overrideWithValue(entries),
+          decoyRepositoryProvider.overrideWithValue(decoys),
+          studyRepositoryProvider.overrideWithValue(DriftStudyRepository(db)),
+          reviewRepositoryProvider.overrideWithValue(DriftReviewRepository(db)),
+          readingSourceProvider.overrideWithValue(const _NoReadings()),
+          llmClientProvider.overrideWithValue(llm),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('id'),
+          home: EditEntryScreen(deck: deck, entry: saved),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return llm;
+  }
+
+  testWidgets('saving an edit schedules the LLM decoy upgrade', (tester) async {
+    final llm = await pumpUpgradeEditor(tester);
+
+    await tester.enterText(
+      find.byKey(const Key('entry.gloss')),
+      'kucing rumahan',
+    );
+    await tester.tap(find.byKey(const Key('entry.save')));
+    await tester.pumpAndSettle();
+
+    expect(
+      llm.requests.where((request) => request.task == LlmTask.decoys),
+      isNotEmpty,
+    );
+  });
+
+  testWidgets('regenerating a pool schedules the LLM decoy upgrade', (
+    tester,
+  ) async {
+    final llm = await pumpUpgradeEditor(tester);
+
+    await tester.tap(find.byKey(poolRegenerateButton(Face.gloss)));
+    await tester.pumpAndSettle();
+
+    expect(
+      llm.requests.where((request) => request.task == LlmTask.decoys),
+      isNotEmpty,
+    );
+  });
+}
+
+class _CandidateLlmClient implements LlmClient {
+  final List<LlmRequest> requests = [];
+
+  @override
+  Future<LlmResponse> complete(LlmRequest request) async {
+    requests.add(request);
+    if (request.task == LlmTask.verify) {
+      return const LlmResponse(text: '{}', model: 'fake');
+    }
+    final payload = jsonDecode(request.prompt) as Map<String, dynamic>;
+    return LlmResponse(
+      text: jsonEncode({
+        for (final id in payload.keys)
+          id: const ['merah', 'biru', 'hijau', 'putih', 'hitam'],
+      }),
+      model: 'fake',
+    );
+  }
 }
 
 class _NoReadings implements ReadingSource {

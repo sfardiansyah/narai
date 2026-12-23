@@ -49,6 +49,10 @@ class DecoyValidator {
       _clean(value).toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 
   static final _kana = RegExp(r'^[\u3040-\u30ff\u31f0-\u31ffー]+$');
+  static final _hiraganaChar = RegExp(r'[\u3041-\u3096\u309d-\u309f]');
+  static final _katakanaChar = RegExp(
+    r'[\u30a1-\u30f6\u30fd-\u30fe\u31f0-\u31ff]',
+  );
   static final _kanjiChar = RegExp(r'[\u3400-\u9fff]');
   static final _japanese = RegExp(r'[\u3040-\u30ff\u3400-\u9fff]');
   static final _latin = RegExp(r'[A-Za-z]');
@@ -59,13 +63,25 @@ class DecoyValidator {
     String value,
     bool requireKanjiShape,
   ) => switch (face) {
-    Face.reading => _kana.hasMatch(value),
+    Face.reading => _readingScriptOk(answer, value),
     Face.kanji =>
       requireKanjiShape
           ? _kanjiSpellingOk(answer, value)
           : _kanjiChar.hasMatch(value) && !_latin.hasMatch(value),
     Face.gloss => !_japanese.hasMatch(value),
   };
+
+  static bool _readingScriptOk(String answer, String value) {
+    if (!_kana.hasMatch(value)) return false;
+    final valueHiragana = _hiraganaChar.hasMatch(value);
+    final valueKatakana = _katakanaChar.hasMatch(value);
+    if (valueHiragana && valueKatakana) return false;
+    final answerHiragana = _hiraganaChar.hasMatch(answer);
+    final answerKatakana = _katakanaChar.hasMatch(answer);
+    if (answerHiragana && !answerKatakana && valueKatakana) return false;
+    if (answerKatakana && !answerHiragana && valueHiragana) return false;
+    return true;
+  }
 
   static bool _kanjiSpellingOk(String answer, String value) {
     if (value.length != answer.length || !_kanjiChar.hasMatch(value)) {

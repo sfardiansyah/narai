@@ -23,6 +23,9 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
     DictionaryDownloader? downloader,
     DateTime Function()? clock,
     Future<HttpClient> Function()? clientFactory,
+    this.requestTimeout = const Duration(seconds: 20),
+    this.responseTimeout = const Duration(seconds: 30),
+    this.streamTimeout = const Duration(seconds: 30),
   }) : _db = db, // ignore: prefer_initializing_formals
        _directory = directory,
        _manifestUrl = manifestUrl, // ignore: prefer_initializing_formals
@@ -31,6 +34,9 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
            DictionaryDownloader(
              directory: directory,
              clientFactory: clientFactory,
+             requestTimeout: requestTimeout,
+             responseTimeout: responseTimeout,
+             streamTimeout: streamTimeout,
            ),
        _clientFactory = clientFactory ?? (() async => HttpClient()),
        _clock = clock ?? DateTime.now;
@@ -41,6 +47,9 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
   final DictionaryDownloader _downloader;
   final Future<HttpClient> Function() _clientFactory;
   final DateTime Function() _clock;
+  final Duration requestTimeout;
+  final Duration responseTimeout;
+  final Duration streamTimeout;
 
   /// Where the pack and the question font are stored.
   Directory get directory => _directory;
@@ -218,18 +227,21 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
   Future<DictionaryRelease> _fetchManifest() async {
     final client = await _clientFactory();
     try {
-      final request = await client.getUrl(_manifestUrl);
+      final request = await client.getUrl(_manifestUrl).timeout(requestTimeout);
       request.headers.set(HttpHeaders.userAgentHeader, 'narai');
-      final response = await request.close();
+      final response = await request.close().timeout(responseTimeout);
       if (response.statusCode != HttpStatus.ok) {
-        await response.drain<void>();
+        await response.drain<void>().timeout(streamTimeout);
         throw DictionaryDownloadException(
           'manifest request failed with ${response.statusCode}',
         );
       }
-      return DictionaryRelease.fromJson(
-        jsonDecode(await utf8.decoder.bind(response).join()),
-      );
+      final text = await utf8.decoder
+          .bind(response.timeout(streamTimeout))
+          .join();
+      return DictionaryRelease.fromJson(jsonDecode(text));
+    } on TimeoutException {
+      throw const DictionaryDownloadException('manifest request timed out');
     } finally {
       client.close(force: true);
     }

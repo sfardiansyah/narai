@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -183,14 +185,17 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
     final fill = ref.read(fillDecoyPoolsProvider);
     if (fill == null) return;
     final l10n = AppLocalizations.of(context);
+    final now = DateTime.now();
     try {
       await fill.forEntry(
         widget.entry,
         deckId: widget.deck.id,
         answerFaces: {face},
-        now: DateTime.now(),
+        now: now,
         regenerate: true,
       );
+      final upgrade = ref.read(upgradeDecoyPoolsProvider);
+      if (upgrade != null) unawaited(upgrade.run(now));
       await _loadPools();
       if (!mounted) return;
       _show(l10n.decoysRegenerated);

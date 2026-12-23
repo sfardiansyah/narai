@@ -11,6 +11,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../../../../tool/dictionary_builder.dart';
 import '../../../support/dictionary_server.dart';
+import '../../../support/stalled_server.dart';
 
 void main() {
   late Directory packDirectory;
@@ -223,6 +224,36 @@ void main() {
 
     expect(second.status, isA<DictionaryReady>());
     expect(await second.search('猫'), hasLength(1));
+  });
+
+  test('a stalled manifest times out and leaves refresh retryable', () async {
+    final stalled = await StalledHttpServer.start();
+    addTearDown(stalled.close);
+    final dictionary = DictionaryService(
+      db: db,
+      directory: directory,
+      manifestUrl: stalled.url,
+      clock: () => DateTime.utc(2026, 12, 9),
+      requestTimeout: const Duration(milliseconds: 100),
+      responseTimeout: const Duration(milliseconds: 100),
+      streamTimeout: const Duration(milliseconds: 100),
+    );
+    addTearDown(dictionary.close);
+
+    await dictionary.start();
+    await dictionary.refresh();
+    expect(
+      dictionary.status,
+      isA<DictionaryUnavailable>().having(
+        (status) => status.problem,
+        'problem',
+        DictionaryProblem.failed,
+      ),
+    );
+    expect(stalled.requests, 1);
+
+    await dictionary.refresh();
+    expect(stalled.requests, 2);
   });
 }
 

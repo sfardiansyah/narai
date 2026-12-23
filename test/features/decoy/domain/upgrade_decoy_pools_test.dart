@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -14,6 +15,7 @@ import 'package:narai/features/note/data/entry_repository.dart';
 import 'package:narai/features/note/domain/card.dart';
 import 'package:narai/features/note/domain/entry.dart';
 import 'package:narai/features/note/domain/face.dart';
+import 'package:narai/features/settings/data/database_backup.dart';
 
 import '../../../support/fixture_dictionary.dart';
 import '../../../support/seed.dart';
@@ -55,6 +57,20 @@ class _NoReadings implements ReadingSource {
 
   @override
   Future<List<DictionaryWord>> homophones(String reading) async => const [];
+}
+
+class _PendingLlmClient implements LlmClient {
+  final started = Completer<LlmRequest>();
+  final _response = Completer<LlmResponse>();
+
+  void finish(String text) =>
+      _response.complete(LlmResponse(text: text, model: 'fake'));
+
+  @override
+  Future<LlmResponse> complete(LlmRequest request) {
+    if (!started.isCompleted) started.complete(request);
+    return _response.future;
+  }
 }
 
 void main() {
@@ -504,6 +520,76 @@ void main() {
       final requests = client.requests.length;
       await upgrade.run(now);
       expect(client.requests, hasLength(requests));
+    },
+  );
+
+  test(
+    'a backup restore during a slow LLM call keeps the restored pools',
+    () async {
+      final old = await addEntry('猫', 'ねこ', 'kucing');
+      await savePool(
+        old,
+        Face.gloss,
+        items: const ['lama1', 'lama2', 'lama3'],
+        status: DecoyPoolStatus.ready,
+      );
+
+      final backupDb = AppDatabase(NativeDatabase.memory());
+      addTearDown(backupDb.close);
+      final backupDeck = await seedDeck(backupDb);
+      const restoredEntry = Entry(
+        id: 0,
+        kanji: '犬',
+        reading: 'いぬ',
+        gloss: 'anjing',
+        glossLanguage: GlossLanguage.id,
+        partOfSpeech: ['n'],
+      );
+      final restored = await DriftEntryRepository(
+        backupDb,
+      ).add(backupDeck.id, restoredEntry, materialiseCards(restoredEntry), now);
+      await DriftDecoyRepository(backupDb).savePool(
+        entryId: restored.id,
+        answerFace: Face.gloss,
+        lang: 'id',
+        decoys: const ['merah', 'biru', 'hijau'],
+        status: DecoyPoolStatus.ready,
+        source: DecoySources.fallback,
+        promptVersion: 'fallback-v1',
+        now: now,
+      );
+      final contents = await DatabaseBackup(backupDb).export();
+
+      final client = _PendingLlmClient();
+      final upgrade = UpgradeDecoyPools(
+        decoys: decoys,
+        llm: client,
+        readings: const _NoReadings(),
+      );
+      final running = upgrade.run(now);
+      await client.started.future;
+      await DatabaseBackup(db).import(contents);
+      client.finish(
+        jsonEncode({
+          '${restored.id}': const [
+            'salah1',
+            'salah2',
+            'salah3',
+            'salah4',
+            'salah5',
+          ],
+        }),
+      );
+      await running;
+
+      final pool = (await decoys.poolFor(restored.id, Face.gloss))!;
+      expect(pool.source, DecoySources.fallback);
+      expect(pool.decoys, ['merah', 'biru', 'hijau']);
+      final restoredStored = (await DriftEntryRepository(db).all(backupDeck.id))
+          .single
+          .entry;
+      expect(restoredStored.kanji, '犬');
+      expect(restoredStored.gloss, 'anjing');
     },
   );
 }

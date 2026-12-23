@@ -100,6 +100,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get answerPrompt => 'Choose the correct meaning';
 
   @override
+  String get answerPromptReading => 'Choose the correct reading';
+
+  @override
+  String get answerPromptKanji => 'Choose the correct kanji';
+
+  @override
   String get next => 'Next';
 
   @override
@@ -561,9 +567,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get taskEnrich => 'Enrichment';
-
-  @override
-  String get taskSuggest => 'Suggestions';
 
   @override
   String get settings => 'Settings';

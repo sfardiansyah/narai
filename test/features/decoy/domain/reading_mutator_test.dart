@@ -20,6 +20,21 @@ void main() {
     expect(mutator.mutate('シソ'), containsAll(['ツソ', 'シン']));
   });
 
+  test('katakana readings insert ッ and never mix in hiragana', () {
+    expect(mutator.mutate('パン'), contains('ッパン'));
+    expect(mutator.mutate('シソ'), contains('ッシソ'));
+    expect(mutator.mutate('アニメ'), containsAll(['アッニメ', 'アニッメ']));
+    for (final word in ['パン', 'シソ', 'アニメ']) {
+      expect(
+        mutator
+            .mutate(word)
+            .where((value) => RegExp(r'[\u3040-\u309f]').hasMatch(value)),
+        isEmpty,
+        reason: word,
+      );
+    }
+  });
+
   test('wrong on-yomi changes the vowel of a kana', () {
     expect(mutator.mutate('いぬ'), contains('あぬ'));
     expect(mutator.mutate('カタカナ'), contains('キタカナ'));

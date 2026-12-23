@@ -44,6 +44,8 @@ class InsertEntry {
     bool kanjiEnabled = false,
     List<String> partOfSpeech = const [],
     List<String> manualDecoys = const [],
+    String exampleJa = '',
+    String exampleTr = '',
   }) async {
     final spelling = kanji.trim();
     final kana = reading.trim();
@@ -72,6 +74,8 @@ class InsertEntry {
       writingType: writingType ?? writingTypeFor(spelling),
       kanjiEnabled: kanjiEnabled,
       partOfSpeech: partOfSpeech,
+      exampleJa: exampleJa.trim(),
+      exampleTr: exampleTr.trim(),
     );
     final directions = materialiseCards(entry)
         .where(deck.isEnabled)

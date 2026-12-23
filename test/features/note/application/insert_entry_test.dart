@@ -196,6 +196,22 @@ void main() {
     expect(entries.decoys[saved.id], ['anjing', 'burung', 'ikan']);
   });
 
+  test('example sentence and translation reach the Entry trimmed', () async {
+    final result = await insertEntry(
+      deck: deck,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      now: now,
+      exampleJa: ' 猫が寝る ',
+      exampleTr: ' kucing tidur ',
+    );
+
+    final saved = (result as EntryInserted).entry;
+    expect(saved.exampleJa, '猫が寝る');
+    expect(saved.exampleTr, 'kucing tidur');
+  });
+
   test('a hand-typed word records its script-guessed writing type', () async {
     final result = await insertEntry(
       deck: deck,

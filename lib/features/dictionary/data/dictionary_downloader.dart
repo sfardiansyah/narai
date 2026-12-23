@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -60,10 +61,16 @@ class DictionaryDownloader {
   DictionaryDownloader({
     required this.directory,
     Future<HttpClient> Function()? clientFactory,
+    this.requestTimeout = const Duration(seconds: 20),
+    this.responseTimeout = const Duration(seconds: 30),
+    this.streamTimeout = const Duration(seconds: 30),
   }) : _clientFactory = clientFactory ?? (() async => HttpClient());
 
   final Directory directory;
   final Future<HttpClient> Function() _clientFactory;
+  final Duration requestTimeout;
+  final Duration responseTimeout;
+  final Duration streamTimeout;
 
   Future<File> download(
     DictionaryRelease release, {
@@ -111,17 +118,17 @@ class DictionaryDownloader {
 
     final client = await _clientFactory();
     try {
-      final request = await client.getUrl(url);
+      final request = await client.getUrl(url).timeout(requestTimeout);
       cancel?.onCancel(request.abort);
       request.headers.set(HttpHeaders.userAgentHeader, 'narai');
       if (existing > 0) {
         request.headers.set(HttpHeaders.rangeHeader, 'bytes=$existing-');
       }
-      final response = await request.close();
+      final response = await request.close().timeout(responseTimeout);
 
       if (response.statusCode == HttpStatus.requestedRangeNotSatisfiable &&
           existing == size) {
-        await response.drain<void>();
+        await response.drain<void>().timeout(streamTimeout);
       } else if (response.statusCode == HttpStatus.ok) {
         // The server ignored the Range request; restart from zero.
         existing = 0;
@@ -129,11 +136,14 @@ class DictionaryDownloader {
       } else if (response.statusCode == HttpStatus.partialContent) {
         await _receive(response, part, size, existing, onProgress, cancel);
       } else {
-        await response.drain<void>();
+        await response.drain<void>().timeout(streamTimeout);
         throw DictionaryDownloadException(
           'pack request failed with ${response.statusCode}',
         );
       }
+    } on TimeoutException {
+      if (cancel?.isCancelled ?? false) throw const DownloadCancelled();
+      throw const DictionaryDownloadException('download timed out');
     } catch (_) {
       if (cancel?.isCancelled ?? false) throw const DownloadCancelled();
       rethrow;
@@ -169,7 +179,7 @@ class DictionaryDownloader {
     var received = existing;
     onProgress?.call(received, total);
     try {
-      await for (final chunk in response) {
+      await for (final chunk in response.timeout(streamTimeout)) {
         cancel?.throwIfCancelled();
         sink.add(chunk);
         received += chunk.length;

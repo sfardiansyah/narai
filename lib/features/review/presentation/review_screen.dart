@@ -390,7 +390,11 @@ class _CardView extends StatelessWidget {
                           prompt,
                         const SizedBox(height: 12),
                         Text(
-                          l10n.answerPrompt,
+                          switch (sessionCard.card.answerFace) {
+                            Face.gloss => l10n.answerPrompt,
+                            Face.reading => l10n.answerPromptReading,
+                            Face.kanji => l10n.answerPromptKanji,
+                          },
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyLarge?.copyWith(
                             color: scheme.onSurfaceVariant,

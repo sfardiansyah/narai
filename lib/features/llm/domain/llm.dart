@@ -1,5 +1,5 @@
 /// A unit of LLM work, used for routing and usage accounting.
-enum LlmTask { decoys, verify, enrich, suggest }
+enum LlmTask { decoys, verify, enrich }
 
 /// The API formats the app can talk to.
 enum LlmProviderType {

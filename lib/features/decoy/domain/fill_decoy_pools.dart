@@ -33,13 +33,16 @@ class FillDecoyPools {
     Iterable<Face>? answerFaces,
     DateTime? now,
     bool regenerate = false,
+    int? expectedGeneration,
   }) async {
     final at = now ?? DateTime.now();
+    final generation = expectedGeneration ?? decoys.dataGeneration;
     final faces = (answerFaces ?? await decoys.answerFacesFor(entry.id))
         .toSet();
     var failed = false;
 
     for (final face in faces) {
+      if (decoys.dataGeneration != generation) return;
       try {
         final pool = await decoys.poolFor(entry.id, face);
         if (!regenerate && pool?.isReady == true) continue;
@@ -51,7 +54,14 @@ class FillDecoyPools {
           pool: pool,
           regenerate: regenerate,
         );
-        await _save(entry, face, attempt, pool: pool, now: at);
+        await _save(
+          entry,
+          face,
+          attempt,
+          pool: pool,
+          now: at,
+          expectedGeneration: generation,
+        );
       } catch (_) {
         failed = true;
         final pool = await decoys.poolFor(entry.id, face);
@@ -64,17 +74,26 @@ class FillDecoyPools {
           source: pool?.source ?? DecoySources.fallback,
           promptVersion: promptVersion,
           now: at,
+          expectedGeneration: generation,
         );
       }
     }
 
-    await _updateJob(entry.id, at, faces: faces, failed: failed);
+    await _updateJob(
+      entry.id,
+      at,
+      faces: faces,
+      failed: failed,
+      expectedGeneration: generation,
+    );
   }
 
   /// Re-runs a job that failed or is due after backoff. Best effort: startup
   /// must not fail because a pool retry did.
   Future<void> retryDue(DateTime now) async {
+    final generation = decoys.dataGeneration;
     for (final job in await decoys.dueJobs(now)) {
+      if (decoys.dataGeneration != generation) return;
       try {
         final context = await decoys.entryContext(job.entryId);
         if (context == null) continue;
@@ -83,6 +102,7 @@ class FillDecoyPools {
           deckId: context.deckId,
           answerFaces: job.faces,
           now: now,
+          expectedGeneration: generation,
         );
       } catch (_) {
         // The job keeps its status and is retried on the next launch.
@@ -93,8 +113,16 @@ class FillDecoyPools {
   /// Explicit regeneration of every Entry in a Deck. Review history is left
   /// untouched; manual pools are preserved.
   Future<void> regenerateDeck(int deckId, DateTime now) async {
+    final generation = decoys.dataGeneration;
     for (final entry in await decoys.entriesInDeck(deckId)) {
-      await forEntry(entry, deckId: deckId, now: now, regenerate: true);
+      if (decoys.dataGeneration != generation) return;
+      await forEntry(
+        entry,
+        deckId: deckId,
+        now: now,
+        regenerate: true,
+        expectedGeneration: generation,
+      );
     }
   }
 
@@ -233,6 +261,7 @@ class FillDecoyPools {
     _Attempt attempt, {
     required DecoyPool? pool,
     required DateTime now,
+    int? expectedGeneration,
   }) => decoys.savePool(
     entryId: entry.id,
     answerFace: face,
@@ -244,6 +273,7 @@ class FillDecoyPools {
     source: attempt.source,
     promptVersion: promptVersion,
     now: now,
+    expectedGeneration: expectedGeneration,
   );
 
   Future<void> _updateJob(
@@ -251,16 +281,35 @@ class FillDecoyPools {
     DateTime now, {
     required Set<Face> faces,
     required bool failed,
+    int? expectedGeneration,
   }) async {
+    if (expectedGeneration != null &&
+        decoys.dataGeneration != expectedGeneration) {
+      return;
+    }
     final job = await decoys.jobFor(entryId);
+    if (expectedGeneration != null &&
+        decoys.dataGeneration != expectedGeneration) {
+      return;
+    }
     final tracked = {...(job?.faces ?? const <Face>[]), ...faces};
     final pending = <Face>[];
     for (final face in tracked) {
       final pool = await decoys.poolFor(entryId, face);
       if (pool?.isReady != true) pending.add(face);
     }
+    if (expectedGeneration != null &&
+        decoys.dataGeneration != expectedGeneration) {
+      return;
+    }
     if (job == null) {
-      if (pending.isNotEmpty) await decoys.enqueueJob(entryId, pending);
+      if (pending.isNotEmpty) {
+        await decoys.enqueueJob(
+          entryId,
+          pending,
+          expectedGeneration: expectedGeneration,
+        );
+      }
       return;
     }
     if (pending.isEmpty) {
@@ -269,6 +318,7 @@ class FillDecoyPools {
         faces: const [],
         status: 'done',
         attempts: 0,
+        expectedGeneration: expectedGeneration,
       );
       return;
     }
@@ -280,6 +330,7 @@ class FillDecoyPools {
       status: failed ? generationRetryStatus(attempts) : 'pending',
       attempts: attempts,
       nextRetryAt: failed ? now.add(generationRetryDelay(attempts)) : null,
+      expectedGeneration: expectedGeneration,
     );
   }
 

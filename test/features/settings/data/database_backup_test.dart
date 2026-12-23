@@ -316,6 +316,78 @@ void main() {
     expect(decks.map((deck) => deck.name), ['Keep me']);
   });
 
+  test('refuses a bad enum value before changing data', () async {
+    final source = AppDatabase(NativeDatabase.memory());
+    addTearDown(source.close);
+    await _seed(source);
+    final decoded = jsonDecode(
+      await DatabaseBackup(source).export(),
+    ) as Map<String, dynamic>;
+    final tables = decoded['tables'] as Map<String, dynamic>;
+    (tables['decks'] as List).first['meaning_lang'] = 'fr';
+
+    final target = AppDatabase(NativeDatabase.memory());
+    addTearDown(target.close);
+    await target
+        .into(target.decks)
+        .insert(
+          DecksCompanion.insert(
+            name: 'Keep me',
+            glossLang: 'id',
+            createdAt: DateTime.utc(2020),
+          ),
+        );
+
+    await expectLater(
+      DatabaseBackup(target).import(jsonEncode(decoded)),
+      throwsA(
+        isA<BackupException>().having(
+          (error) => error.error,
+          'error',
+          BackupError.invalidFile,
+        ),
+      ),
+    );
+    final decks = await target.select(target.decks).get();
+    expect(decks.map((deck) => deck.name), ['Keep me']);
+  });
+
+  test('refuses a wrongly typed integer column before changing data', () async {
+    final source = AppDatabase(NativeDatabase.memory());
+    addTearDown(source.close);
+    await _seed(source);
+    final decoded = jsonDecode(
+      await DatabaseBackup(source).export(),
+    ) as Map<String, dynamic>;
+    final tables = decoded['tables'] as Map<String, dynamic>;
+    (tables['cards'] as List).first['reps'] = 'many';
+
+    final target = AppDatabase(NativeDatabase.memory());
+    addTearDown(target.close);
+    await target
+        .into(target.decks)
+        .insert(
+          DecksCompanion.insert(
+            name: 'Keep me',
+            glossLang: 'id',
+            createdAt: DateTime.utc(2020),
+          ),
+        );
+
+    await expectLater(
+      DatabaseBackup(target).import(jsonEncode(decoded)),
+      throwsA(
+        isA<BackupException>().having(
+          (error) => error.error,
+          'error',
+          BackupError.invalidFile,
+        ),
+      ),
+    );
+    final decks = await target.select(target.decks).get();
+    expect(decks.map((deck) => deck.name), ['Keep me']);
+  });
+
   test(
     'refuses malformed and non-backup files without changing data',
     () async {
