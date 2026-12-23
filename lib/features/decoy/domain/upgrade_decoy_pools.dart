@@ -8,6 +8,8 @@ import '../../note/domain/face.dart';
 import 'decoy_pool.dart';
 import 'decoy_validator.dart';
 import 'generation_job.dart';
+import 'kanji_decoy_composer.dart';
+import 'kanji_look_alikes.dart';
 import 'repositories.dart';
 
 /// Upgrades local Decoy Pools through the user's LLM: `fallback` meaning pools
@@ -29,7 +31,7 @@ class UpgradeDecoyPools {
   final DecoyValidator validator;
   final int batchSize;
 
-  static const promptVersion = 'decoys-v4';
+  static const promptVersion = 'decoys-v5';
 
   static const _candidateCount = 5;
 
@@ -45,27 +47,30 @@ class UpgradeDecoyPools {
       'senses separated by ";", each with optional parenthetical context, '
       'for example "tenggelam (karena berat)". Return an object with the '
       'same ids as keys and, for each, exactly five short plausible but '
-      'incorrect meanings in the target language. Match the word\'s part of '
-      'speech, word form and length, and mirror the gloss\'s format: the '
-      'same number of ";"-separated meanings, each with optional '
-      'parenthetical context. A decoy may reuse the gloss\'s base word only '
-      'with a different parenthetical context that makes it incorrect. '
-      'Never use a correct translation, a synonym or another valid answer. '
-      'No explanations and no markdown.';
+      'incorrect meanings in the target language. Keep every decoy to at '
+      'most 48 characters and at most two ";"-separated meanings, never more '
+      'meanings than the gloss. Match the word\'s part of speech and word '
+      'form. Each meaning may add optional parenthetical context. A decoy '
+      'may reuse the gloss\'s base word only with a different parenthetical '
+      'context that makes it incorrect. Never use a correct translation, a '
+      'synonym or another valid answer. No explanations and no markdown.';
 
   static const _kanjiSystem =
       'You write wrong Japanese spellings for a kanji quiz. Reply with one '
       'JSON object only.\n'
-      'The user message maps Entry ids to Japanese words and readings, and '
-      'includes local_candidates from an offline look-alike table. Treat '
-      'local_candidates as optional hints, not a fixed list: use them only '
-      'when they are plausible, and also generate your own better candidates '
-      'from kanji components and visual similarity. Return an object with '
-      'the same ids as keys and, for each, exactly five plausible but '
-      'incorrect alternative spellings of the same length. Keep every kana '
-      'character exactly where it is in the correct spelling and replace '
-      'only kanji characters with other kanji. Never return a real word read '
-      'the same way as the correct word. No explanations and no markdown.';
+      'The user message maps Entry ids to Japanese words and readings, gives '
+      'alternatives_per_position, and includes local_candidates from an '
+      'offline look-alike table. Treat local_candidates as optional hints, '
+      'not a fixed list: use them only when they are plausible, and also '
+      'generate your own better alternatives from kanji components and '
+      'visual similarity. Return an object with the same ids as keys and, '
+      'for each, an array with one entry per kanji position in the word, in '
+      'order; do not include kana positions. Each entry is an array of '
+      'distinct single-kanji alternatives for that position, with '
+      'alternatives_per_position entries. Keep every kana character exactly '
+      'where it is in the correct spelling and replace only kanji characters '
+      'with other kanji. Never return a real word read the same way as the '
+      'correct word. No explanations and no markdown.';
 
   static const _verifierSystem =
       'You check multiple-choice options for a Japanese vocabulary quiz. '
@@ -172,17 +177,51 @@ class UpgradeDecoyPools {
     try {
       final generated = await _generate(face, eligible);
       if (decoys.dataGeneration != generation) return false;
-      final candidates = _parseCandidates(generated.text);
-      final validated = <int, List<String>>{
-        for (final target in eligible)
-          target.entry.id: validator.valid(
+      final validated = <int, List<String>>{};
+      if (face == Face.kanji) {
+        final alternatives = _parseKanjiAlternatives(generated.text);
+        for (final target in eligible) {
+          final id = target.entry.id;
+          final leading = alternatives[id];
+          if (leading == null) continue;
+          final merged = mergeKanjiAlternatives(
+            target.entry.kanji,
+            leading: leading,
+            spellings: [
+              ...target.pool.decoys,
+              ...kanjiCandidates(target.entry.kanji),
+            ],
+          );
+          final candidates = composeKanjiCandidates(target.entry.kanji, merged);
+          final valid = candidates.isEmpty
+              ? const <String>[]
+              : validator.valid(
+                  face: face,
+                  answer: target.entry.kanji,
+                  candidates: candidates,
+                  forbidden: forbidden[id] ?? const {},
+                  limit: candidates.length,
+                );
+          validated[id] = selectKanjiDecoys(
+            target.entry.kanji,
+            valid,
+            alternatives: merged,
+            llmCounts: kanjiLlmCounts(target.entry.kanji, merged, leading),
+          );
+        }
+      } else {
+        final candidates = _parseCandidates(generated.text);
+        for (final target in eligible) {
+          final id = target.entry.id;
+          validated[id] = validator.valid(
             face: face,
             answer: target.entry.valueFor(face),
-            candidates: candidates[target.entry.id] ?? const [],
-            forbidden: forbidden[target.entry.id] ?? const {},
+            candidates: candidates[id] ?? const [],
+            forbidden: forbidden[id] ?? const {},
             limit: _candidateCount,
-          ),
-      };
+          );
+        }
+      }
       if (decoys.dataGeneration != generation) return false;
       // Verification is meaning-only and may only remove options.
       final flagged = face == Face.gloss
@@ -254,7 +293,12 @@ class UpgradeDecoyPools {
               '${target.entry.id}': {
                 'word': target.entry.kanji,
                 'reading': target.entry.reading,
-                if (face == Face.kanji) 'local_candidates': target.pool.decoys,
+                if (face == Face.kanji) ...{
+                  'local_candidates': target.pool.decoys,
+                  'alternatives_per_position': _alternativesPerPosition(
+                    target.entry.kanji,
+                  ),
+                },
                 if (face == Face.gloss) 'gloss': target.entry.gloss,
                 if (face == Face.gloss)
                   'language': target.entry.glossLanguage.englishName,
@@ -263,9 +307,12 @@ class UpgradeDecoyPools {
               },
           }),
           json: true,
-          maxTokens: 1200,
+          maxTokens: 4096,
         ),
       );
+
+  static int _alternativesPerPosition(String spelling) =>
+      kanjiPositions(spelling).length <= 3 ? 5 : 3;
 
   Future<Map<int, Set<int>>> _verify(
     List<DecoyUpgradeTarget> targets,
@@ -396,6 +443,28 @@ class UpgradeDecoyPools {
     LlmFailureKind.capped => true,
     _ => false,
   };
+
+  static Map<int, List<List<String>>> _parseKanjiAlternatives(String text) {
+    final decoded = jsonDecode(text);
+    if (decoded is! Map) throw const FormatException('Expected an object.');
+    final out = <int, List<List<String>>>{};
+    for (final entry in decoded.entries) {
+      final id = int.tryParse('${entry.key}');
+      if (id == null) continue;
+      if (entry.value case final List<dynamic> positions) {
+        out[id] = [
+          for (final position in positions)
+            if (position is List<dynamic>)
+              [for (final item in position) ?singleKanjiAlternative(item)]
+            else
+              throw const FormatException('Expected position arrays.'),
+        ];
+      } else {
+        throw const FormatException('Expected position arrays.');
+      }
+    }
+    return out;
+  }
 
   static Map<int, List<String>> _parseCandidates(String text) {
     final decoded = jsonDecode(text);

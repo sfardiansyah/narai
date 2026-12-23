@@ -80,10 +80,10 @@ void main() {
     expect(valid, ['anjing']);
   });
 
-  test('a Gloss Decoy must match every semicolon meaning', () {
+  test('a Gloss Decoy may have fewer senses but never more than two', () {
     final valid = validator.valid(
       face: Face.gloss,
-      answer: 'mengambil; membawa',
+      answer: 'mengambil; membawa; menahan',
       candidates: const [
         'memakan; meminum',
         'memakan',
@@ -94,7 +94,29 @@ void main() {
       limit: 5,
     );
 
-    expect(valid, ['memakan; meminum']);
+    expect(valid, ['memakan; meminum', 'memakan']);
+  });
+
+  test('a Gloss Decoy cannot add senses beyond the answer', () {
+    final valid = validator.valid(
+      face: Face.gloss,
+      answer: 'kucing',
+      candidates: const ['anjing; burung', 'anjing', 'burung; ikan'],
+      limit: 5,
+    );
+
+    expect(valid, ['anjing']);
+  });
+
+  test('a Gloss Decoy stays within 48 characters', () {
+    final valid = validator.valid(
+      face: Face.gloss,
+      answer: 'a' * 100,
+      candidates: ['x' * 48, 'y' * 49],
+      limit: 5,
+    );
+
+    expect(valid, ['x' * 48]);
   });
 
   test('parenthetical context separates a shared base meaning', () {

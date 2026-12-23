@@ -84,7 +84,7 @@ Saving a note never waits for the LLM. JMdict is searched locally while the user
 2. **Pick:** up to 10 candidates appear, each with kanji, reading, part of speech and English gloss. Exact matches come first, then common words. Picking one fills in the reading, part of speech and writing type.
    - With no match, the user enters the word manually. The reading is then required, and the writing type is guessed from the script.
 3. **Meaning:** an empty field in the deck's language, with the English gloss shown as a hint. The user either types the meaning or taps **Suggest with AI**.
-   - Suggest with AI checks the local result cache first. Only on a cache miss does it run Enrich, one LLM call returning the meaning, an example sentence with translation, and 5 meaning-decoy candidates.
+   - Suggest with AI checks the local result cache first. Only on a cache miss does it run Enrich, one LLM call returning the meaning, an example sentence with translation, and 5 meaning-decoy candidates. The suggested meaning is capped at two `;`-separated meanings and 48 characters; an oversized suggestion is rejected instead of truncated. Invalid decoy candidates are dropped individually.
 4. **Decoys (optional):** a collapsed section where the user can type up to 3 meaning decoys.
 5. **Save:** the note, its cards and a generation job are written at once.
 6. **Background:** anything still missing (example sentence, decoys) is generated, validated and verified, and pools are set to `ready`. Notes added offline and failed jobs retry in batches.
@@ -108,15 +108,17 @@ JMdict is not bundled in the app. It is downloaded on first launch, together wit
 
 ## Decoy generation
 
-Each pool stores exactly 3 decoys, so every question shows 4 options. The generator produces 5 candidates and keeps the best 3 after validation. If fewer than 3 survive, only that pool is generated again.
+Each pool stores exactly 3 decoys, so every question shows 4 options. The generator produces 5 meaning candidates or per-position kanji candidates and keeps the best 3 after validation. If fewer than 3 survive, that pool stays pending or fails and is generated again. If the final kanji selection cannot cover every kanji position, the LLM upgrade fails and backs off rather than saving incomplete coverage.
 
 | Pool | Source | JLPT-style patterns | Must never be |
 | --- | --- | --- | --- |
 | Reading | Local `ReadingMutator`, no AI | Voicing (けいけん / けいげん), long vs short vowel (こうこう / ここう), small っ, ゃゅょ, wrong on'yomi; for katakana words: ー, ッ, look-alikes シ/ツ and ソ/ン | The answer, or anything not in the word's own script (hiragana or katakana) |
-| Kanji | Local look-alike kanji table, then LLM upgrade using local candidates as optional hints or generating its own | Similar parts (経 / 軽 / 径), a same-reading kanji swapped in, made-up compounds like 表記 questions | A real word with the same reading as the answer |
-| Meaning | LLM, written in the deck's language | Same part of speech, word form and length; same topic area | A synonym or another correct translation |
+| Kanji | Local look-alike kanji table, then LLM upgrade with alternatives per kanji position using local candidates as optional hints or generating its own; local look-alikes supplement LLM alternatives | Similar parts (経 / 軽 / 径), a same-reading kanji swapped in, made-up compounds like 表記 questions; final 3 decoys cover every kanji position and balance changes as evenly as practical | A real word with the same reading as the answer; kana changed; a final pool with an uncoverable kanji position |
+| Meaning | LLM, written in the deck's language | Same part of speech, word form and length; same topic area; at most 2 `;`-separated senses and 48 characters, with optional short parenthetical context; decoys may have fewer senses than the answer | A synonym or another correct translation; more than 2 senses, more senses than the answer, or more than 48 characters |
 
-**Validation (local).** Remove duplicates after normalizing, check the script, check length against the answer, and use the full JMdict normal-form index to reject real same-Reading words and alternate spellings in the kanji pool. Search-only `sK` forms are not valid answers.
+**Validation (local).** Remove duplicates after normalizing, check the script, check length against the answer, and reject meaning decoys over 2 `;`-separated senses, more senses than the answer, or 48 characters. Never apply the meaning caps to a user-typed correct meaning. Use the full JMdict normal-form index to reject real same-Reading words and alternate spellings in the kanji pool. Search-only `sK` forms are not valid answers.
+
+**Kanji LLM requests and assembly.** Requests ask for one alternative array per kanji position in order: 5 alternatives per position for 1 to 3 kanji, and 3 per position for longer entries. Kana is never sent as an editable position. Responses are assembled locally into complete spellings, preserving kana and other non-kanji characters; local look-alike alternatives are merged after the model's alternatives so they can fill missing positions or provide validation reserves. Selection is deterministic and prefers fewer total changes, then a more even spread across the final three decoys.
 
 **Verification (LLM, meaning pool only).** Ask which options could also be a correct translation of the word. The model replies with indices only, and flagged options are dropped.
 
@@ -130,7 +132,7 @@ Each pool stores exactly 3 decoys, so every question shows 4 options. The genera
 
 A new Indonesian deck with few notes has little for source 3 to draw on, so its first cards may have weaker decoys until the user types some or adds a key.
 
-**Precedence and status.** Sources rank manual first, then LLM, then fallback. Each pool is `pending`, `ready` or `failed`, and until it is ready its cards use the fallback sources. Each pool records the prompt version that produced it, so pools can be regenerated selectively after prompts improve. Any pool can be edited in the note editor, which makes it `manual`. When a key or consent is added later, the LLM upgrade regenerates `fallback` meaning pools and `fallback` or `dictionary` kanji pools; it never overwrites `manual` pools.
+**Precedence and status.** Sources rank manual first, then LLM, then fallback. Each pool is `pending`, `ready` or `failed`, and until it is ready its cards use the fallback sources. Each pool records the prompt version that produced it, so pools can be regenerated selectively after prompts improve; the current background decoy prompt version is `decoys-v5`. Any pool can be edited in the note editor, which makes it `manual`. When a key or consent is added later, the LLM upgrade regenerates `fallback` meaning pools and `fallback` or `dictionary` kanji pools; it never overwrites `manual` pools. Existing pools are not automatically backfilled or rewritten until that normal edit/regeneration flow.
 
 **Bad decoy.** During review, the user can mark an option as a bad decoy. It is removed from the pool, and that pool is refilled back to 3.
 
@@ -140,7 +142,7 @@ Meanings and meaning decoys are generated directly in the deck's language. They 
 
 - Each deck has a `meaningLang` that is separate from the app's UI language. Indonesian and English come first.
 - JMdict's English gloss is used only inside the prompt, to pin down which sense of the word is meant.
-- Meanings are 1 to 3 words. All 4 options share the answer's form; for example, Indonesian verbs keep the same affix style (*menyerah*, *memutuskan*, *melanjutkan*).
+- Meanings are 1 to 3 words, at most 2 `;`-separated senses and 48 characters, with optional short parenthetical context. All 4 options share the answer's form; for example, Indonesian verbs keep the same affix style (*menyerah*, *memutuskan*, *melanjutkan*). Decoys may use fewer senses than the answer, never more.
 - The example sentence comes with a translation into `meaningLang`.
 - Changing a deck's language regenerates only its meaning pools. Kanji and reading pools stay as they are.
 
@@ -253,12 +255,12 @@ Users add their own API keys for one or more providers, and the app calls those 
 
 The pipeline sends the LLM only what local data can't handle, because output tokens are the main cost.
 
-1. **Local first.** Readings come from rules; kanji decoys start from the look-alike table, checked against JMdict. The LLM handles enrichment, meaning decoys, kanji decoys and verification, using local kanji candidates as optional hints.
+1. **Local first.** Readings come from rules; kanji decoys start from the look-alike table, checked against JMdict. The LLM handles enrichment, meaning decoys, kanji decoys and verification, using local kanji candidates as optional hints and merging local look-alike alternatives after the model's position-based response.
 2. **One call per note.** Enrich runs only when the user taps Suggest with AI, and returns the meaning and meaning decoys together. Otherwise, meaning decoys are generated in background batches. Search-as-you-type uses local JMdict and costs no tokens.
 3. **Tiny verifier replies.** The verifier returns indices only, for example `[2]`.
-4. **Batching.** The background queue sends 10 to 20 notes per request and gets back a JSON array keyed by note id.
+4. **Batching.** The background queue sends up to 20 notes per request with a 4096-token output ceiling and gets back a JSON object keyed by note id.
 5. **Stable prompt prefix.** The static system prompt and examples come first, and per-note data comes last, so providers' prompt caching (automatic on DeepSeek) applies.
-6. **Compact output.** Short keys, arrays instead of objects, no explanations, reasoning or thinking mode off, a tight `max_tokens`, and meanings of 1 to 3 words.
+6. **Compact output.** Short keys, arrays instead of objects, no explanations, reasoning or thinking mode off, a bounded `max_tokens`, meanings of 1 to 3 words capped at 2 senses and 48 characters, and per-position kanji alternatives instead of full spellings.
 7. **Result cache.** Results are cached by `(word, reading, lang)`, so the same word in another deck costs nothing.
 
 ## Architecture

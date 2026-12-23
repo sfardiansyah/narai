@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../../note/domain/face.dart';
+import '../../note/domain/gloss.dart';
 
 /// The local hard guard: a Decoy is stored only when it normalizes to a new
 /// value, uses the Answer Face's script, sits in the face's length band, and is
@@ -105,13 +106,18 @@ class DecoyValidator {
           value.length >= max(1, answer.length - 1) &&
               value.length <= answer.length + 1,
         Face.kanji => value.length == answer.length,
-        Face.gloss => value.length <= min(48, max(12, answer.length * 3)),
+        Face.gloss =>
+          value.length <= min(maxGlossLength, max(12, answer.length * 3)),
       };
 
   static bool _glossOk(String answer, String candidate) {
-    final answers = _meaningParts(answer);
-    final candidates = _meaningParts(candidate);
-    if (answers.length != candidates.length) return false;
+    final answers = glossSenses(answer);
+    final candidates = glossSenses(candidate);
+    if (candidates.isEmpty ||
+        candidates.length > maxGlossSenses ||
+        candidates.length > answers.length) {
+      return false;
+    }
     for (final option in candidates) {
       for (final correct in answers) {
         if (_meaningOverlaps(correct, option)) return false;
@@ -119,11 +125,6 @@ class DecoyValidator {
     }
     return true;
   }
-
-  static List<String> _meaningParts(String value) => [
-    for (final part in value.split(';'))
-      if (part.trim().isNotEmpty) part.trim(),
-  ];
 
   static bool _meaningOverlaps(String answer, String candidate) {
     final left = _splitContext(answer);

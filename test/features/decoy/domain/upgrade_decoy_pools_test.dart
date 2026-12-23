@@ -21,9 +21,15 @@ import '../../../support/fixture_dictionary.dart';
 import '../../../support/seed.dart';
 
 class _BatchClient implements LlmClient {
-  _BatchClient({required this.candidates, this.flags = const {}, this.failure});
+  _BatchClient({
+    this.candidates = const [],
+    this.kanji = const {},
+    this.flags = const {},
+    this.failure,
+  });
 
   final List<String> candidates;
+  final Map<int, List<List<String>>> kanji;
   final Map<int, List<int>> flags;
   final Object? failure;
   final List<LlmRequest> requests = [];
@@ -38,6 +44,15 @@ class _BatchClient implements LlmClient {
         text: jsonEncode({
           for (final id in payload.keys)
             id: flags[int.parse(id)] ?? const <int>[],
+        }),
+        model: 'fake',
+      );
+    }
+    if (request.system.contains('kanji quiz')) {
+      return LlmResponse(
+        text: jsonEncode({
+          for (final id in payload.keys)
+            id: kanji[int.parse(id)] ?? const <List<String>>[],
         }),
         model: 'fake',
       );
@@ -57,6 +72,19 @@ class _NoReadings implements ReadingSource {
 
   @override
   Future<List<DictionaryWord>> homophones(String reading) async => const [];
+}
+
+class _FixedClient implements LlmClient {
+  _FixedClient(this.text);
+
+  final String text;
+  final List<LlmRequest> requests = [];
+
+  @override
+  Future<LlmResponse> complete(LlmRequest request) async {
+    requests.add(request);
+    return LlmResponse(text: text, model: 'fake');
+  }
 }
 
 class _PendingLlmClient implements LlmClient {
@@ -163,6 +191,7 @@ void main() {
       (request) => request.task == LlmTask.decoys,
     );
     expect(generation, hasLength(1));
+    expect(generation.single.maxTokens, 4096);
     final payload =
         jsonDecode(generation.single.prompt) as Map<String, dynamic>;
     expect(payload.keys, hasLength(10));
@@ -171,7 +200,7 @@ void main() {
     for (final entry in saved) {
       final pool = (await decoys.poolFor(entry.id, Face.gloss))!;
       expect(pool.source, DecoySources.llm);
-      expect(pool.promptVersion, UpgradeDecoyPools.promptVersion);
+      expect(pool.promptVersion, 'decoys-v5');
       expect(pool.status, DecoyPoolStatus.ready);
       expect(pool.decoys, ['merah', 'biru', 'hijau']);
     }
@@ -217,9 +246,13 @@ void main() {
       );
       expect(
         generation.system,
-        contains('same number of ";"-separated meanings'),
+        allOf(contains('at most two'), contains('48 characters')),
       );
       expect(generation.system, contains('parenthetical context'));
+      expect(
+        generation.system,
+        isNot(contains('same number of ";"-separated meanings')),
+      );
       final verify = client.requests.singleWhere(
         (request) => request.task == LlmTask.verify,
       );
@@ -237,6 +270,35 @@ void main() {
       ]);
     },
   );
+
+  test('AI meaning decoys may use fewer senses than the gloss', () async {
+    final entry = await addEntry(
+      '溺れる',
+      'おぼれる',
+      'tenggelam (karena tidak bisa berenang); hanyut',
+    );
+    await savePool(entry, Face.gloss);
+
+    final client = _BatchClient(
+      candidates: const [
+        'tenggelam (karena berat)',
+        'anjing',
+        'burung; ikan',
+        'ikan; batu',
+        'api',
+      ],
+    );
+    await UpgradeDecoyPools(
+      decoys: decoys,
+      llm: client,
+      readings: const _NoReadings(),
+    ).run(now);
+
+    final pool = (await decoys.poolFor(entry.id, Face.gloss))!;
+    expect(pool.status, DecoyPoolStatus.ready);
+    expect(pool.source, DecoySources.llm);
+    expect(pool.decoys, ['tenggelam (karena berat)', 'anjing', 'burung; ikan']);
+  });
 
   test('the verifier only drops candidates', () async {
     final entry = await addEntry('猫', 'ねこ', 'kucing');
@@ -377,7 +439,11 @@ void main() {
     await savePool(entry, Face.kanji);
 
     final client = _BatchClient(
-      candidates: const ['致る', '至', 'る至', '室る', '窒る'],
+      kanji: {
+        entry.id: const [
+          ['致', '室', '窒'],
+        ],
+      },
     );
     await UpgradeDecoyPools(
       decoys: decoys,
@@ -404,7 +470,11 @@ void main() {
     await savePool(entry, Face.kanji);
 
     final client = _BatchClient(
-      candidates: const ['到る', '致る', '室る', '窒る', '至'],
+      kanji: {
+        entry.id: const [
+          ['到', '致', '室', '窒'],
+        ],
+      },
     );
     await UpgradeDecoyPools(
       decoys: decoys,
@@ -431,7 +501,16 @@ void main() {
     final unmatched = await addEntry('鰐', 'わに', 'buaya');
     await savePool(unmatched, Face.kanji);
 
-    final client = _BatchClient(candidates: const ['鯉', '鮫', '鯛', '鰯', '鯨']);
+    final client = _BatchClient(
+      kanji: {
+        matched.id: const [
+          ['鯉', '鮫', '鯛', '鰯', '鯨'],
+        ],
+        unmatched.id: const [
+          ['鯉', '鮫', '鯛', '鰯', '鯨'],
+        ],
+      },
+    );
     await UpgradeDecoyPools(
       decoys: decoys,
       llm: client,
@@ -449,7 +528,8 @@ void main() {
     final generation = client.requests.single;
     expect(generation.task, LlmTask.decoys);
     expect(generation.system, contains('spellings'));
-    expect(generation.system, contains('your own better candidates'));
+    expect(generation.system, contains('your own better alternatives'));
+    expect(generation.system, contains('one entry per kanji position'));
     final payload = jsonDecode(generation.prompt) as Map<String, dynamic>;
     expect(payload['${matched.id}']['local_candidates'], ['描', '狛', '犯']);
     expect(payload['${unmatched.id}']['local_candidates'], isEmpty);
@@ -457,6 +537,295 @@ void main() {
       client.requests.where((request) => request.task == LlmTask.verify),
       isEmpty,
     );
+  });
+
+  test('AI kanji decoys cover every position with balanced changes', () async {
+    final entry = await addEntry('大学生活', 'だいがくせいかつ', 'kehidupan mahasiswa');
+    await savePool(entry, Face.kanji);
+
+    final client = _BatchClient(
+      kanji: {
+        entry.id: const [
+          ['太', '犬', '天'],
+          ['宇', '字', '覚'],
+          ['性', '牛', '星'],
+          ['括', '喝', '渇'],
+        ],
+      },
+    );
+    await UpgradeDecoyPools(
+      decoys: decoys,
+      llm: client,
+      readings: const _NoReadings(),
+    ).run(now);
+
+    final pool = (await decoys.poolFor(entry.id, Face.kanji))!;
+    expect(pool.status, DecoyPoolStatus.ready);
+    expect(pool.source, DecoySources.llm);
+    expect(pool.decoys, hasLength(3));
+
+    final changedSets = [
+      for (final decoy in pool.decoys)
+        {
+          for (var index = 0; index < entry.kanji.length; index++)
+            if (decoy[index] != entry.kanji[index]) index,
+        },
+    ];
+    expect(changedSets, everyElement(isNotEmpty));
+    expect(changedSets.expand((changed) => changed).toSet(), {0, 1, 2, 3});
+    expect([for (final changed in changedSets) changed.length]..sort(), [
+      1,
+      1,
+      2,
+    ]);
+
+    final generation = client.requests.singleWhere(
+      (request) => request.task == LlmTask.decoys,
+    );
+    expect(generation.maxTokens, 4096);
+    final payload = jsonDecode(generation.prompt) as Map<String, dynamic>;
+    expect(payload['${entry.id}']['alternatives_per_position'], 3);
+  });
+
+  test(
+    'kanji requests ask five alternatives per position up to three kanji',
+    () async {
+      final short = await addEntry('大学', 'だいがく', 'kuliah');
+      final long = await addEntry('大学生活', 'だいがくせいかつ', 'kehidupan mahasiswa');
+      await savePool(short, Face.kanji);
+      await savePool(long, Face.kanji);
+
+      final client = _BatchClient(
+        kanji: {
+          short.id: const [
+            ['太', '犬', '天'],
+            ['宇', '字', '覚'],
+          ],
+          long.id: const [
+            ['太', '犬', '天'],
+            ['宇', '字', '覚'],
+            ['性', '牛', '星'],
+            ['括', '喝', '渇'],
+          ],
+        },
+      );
+      await UpgradeDecoyPools(
+        decoys: decoys,
+        llm: client,
+        readings: const _NoReadings(),
+      ).run(now);
+
+      final generation = client.requests.singleWhere(
+        (request) => request.task == LlmTask.decoys,
+      );
+      final payload = jsonDecode(generation.prompt) as Map<String, dynamic>;
+      expect(payload['${short.id}']['alternatives_per_position'], 5);
+      expect(payload['${long.id}']['alternatives_per_position'], 3);
+      expect(generation.system, contains('alternatives_per_position'));
+    },
+  );
+
+  test('local look-alikes fill a position omitted by the model', () async {
+    final entry = await addEntry('大学', 'だいがく', 'kuliah');
+    await savePool(entry, Face.kanji);
+
+    final client = _BatchClient(
+      kanji: {
+        entry.id: const [
+          ['太'],
+          [],
+        ],
+      },
+    );
+    await UpgradeDecoyPools(
+      decoys: decoys,
+      llm: client,
+      readings: const _NoReadings(),
+    ).run(now);
+
+    final pool = (await decoys.poolFor(entry.id, Face.kanji))!;
+    expect(pool.status, DecoyPoolStatus.ready);
+    expect(pool.source, DecoySources.llm);
+    expect(pool.decoys.any((decoy) => decoy[0] != entry.kanji[0]), isTrue);
+    expect(pool.decoys.any((decoy) => decoy[1] != entry.kanji[1]), isTrue);
+  });
+
+  test('an LLM kanji reply missing a position fails the upgrade', () async {
+    final entry = await addEntry('猫鰐', 'ねこわに', 'kucing buaya');
+    await savePool(entry, Face.kanji);
+
+    final client = _BatchClient(
+      kanji: {
+        entry.id: const [
+          ['描', '苗', '猶'],
+          [],
+        ],
+      },
+    );
+    await UpgradeDecoyPools(
+      decoys: decoys,
+      llm: client,
+      readings: const _NoReadings(),
+    ).run(now);
+
+    final pool = (await decoys.poolFor(entry.id, Face.kanji))!;
+    expect(pool.source, DecoySources.fallback);
+    expect(pool.status, DecoyPoolStatus.failed);
+    expect(pool.decoys, isEmpty);
+    final job = (await decoys.jobFor(entry.id))!;
+    expect(job.attempts, 1);
+    expect(job.nextRetryAt, isNotNull);
+  });
+
+  test('kanji alternatives preserve embedded kana in place', () async {
+    final entry = await addEntry('取り戻す', 'とりもどす', 'mengambil kembali');
+    await savePool(entry, Face.kanji);
+
+    final client = _BatchClient(
+      kanji: {
+        entry.id: const [
+          ['耳', '最'],
+          ['戾'],
+        ],
+      },
+    );
+    await UpgradeDecoyPools(
+      decoys: decoys,
+      llm: client,
+      readings: const _NoReadings(),
+    ).run(now);
+
+    final pool = (await decoys.poolFor(entry.id, Face.kanji))!;
+    expect(pool.status, DecoyPoolStatus.ready);
+    expect(pool.source, DecoySources.llm);
+    final changedSets = [
+      for (final decoy in pool.decoys)
+        {
+          for (var index = 0; index < entry.kanji.length; index++)
+            if (decoy[index] != entry.kanji[index]) index,
+        },
+    ];
+    expect(changedSets.expand((changed) => changed).toSet(), {0, 2});
+    for (final decoy in pool.decoys) {
+      expect(decoy, hasLength(4));
+      expect(decoy[1], 'り');
+      expect(decoy[3], 'す');
+    }
+  });
+
+  test('malformed and original LLM kanji alternatives are ignored', () async {
+    final entry = await addEntry('至る', 'いたる', 'mencapai');
+    await savePool(entry, Face.kanji);
+
+    final client = _BatchClient(
+      kanji: {
+        entry.id: const [
+          ['至', 'る至', '到', '致', '室', '窒'],
+        ],
+      },
+    );
+    await UpgradeDecoyPools(
+      decoys: decoys,
+      llm: client,
+      readings: const _NoReadings(),
+    ).run(now);
+
+    final pool = (await decoys.poolFor(entry.id, Face.kanji))!;
+    expect(pool.status, DecoyPoolStatus.ready);
+    expect(pool.decoys, hasLength(3));
+    expect(pool.decoys, everyElement(allOf(hasLength(2), endsWith('る'))));
+    expect(pool.decoys, isNot(contains('至る')));
+  });
+
+  test('background meaning upgrades drop a 49-character decoy', () async {
+    final entry = await addEntry('猫', 'ねこ', 'kucing');
+    await savePool(entry, Face.gloss);
+
+    final client = _BatchClient(
+      candidates: ['x' * 49, 'anjing', 'burung', 'ikan', 'batu', 'api'],
+    );
+    await UpgradeDecoyPools(
+      decoys: decoys,
+      llm: client,
+      readings: const _NoReadings(),
+    ).run(now);
+
+    final pool = (await decoys.poolFor(entry.id, Face.gloss))!;
+    expect(pool.status, DecoyPoolStatus.ready);
+    expect(pool.decoys, ['anjing', 'burung', 'ikan']);
+  });
+
+  test('repeated kanji positions stay separate in generated decoys', () async {
+    final entry = await addEntry('人人', 'ひとびと', 'setiap orang');
+    await savePool(entry, Face.kanji);
+
+    final client = _BatchClient(
+      kanji: {
+        entry.id: const [
+          ['入'],
+          ['八'],
+        ],
+      },
+    );
+    await UpgradeDecoyPools(
+      decoys: decoys,
+      llm: client,
+      readings: const _NoReadings(),
+    ).run(now);
+
+    final pool = (await decoys.poolFor(entry.id, Face.kanji))!;
+    expect(pool.status, DecoyPoolStatus.ready);
+    expect(pool.source, DecoySources.llm);
+    final changedSets = [
+      for (final decoy in pool.decoys)
+        {
+          for (var index = 0; index < entry.kanji.length; index++)
+            if (decoy[index] != entry.kanji[index]) index,
+        },
+    ];
+    expect(changedSets.expand((changed) => changed).toSet(), {0, 1});
+  });
+
+  test('malformed kanji responses do not save local pools as LLM', () async {
+    Future<void> expectFailure(
+      String kanji,
+      String reading,
+      String gloss,
+      String Function(int id) response,
+    ) async {
+      final entry = await addEntry(kanji, reading, gloss);
+      await savePool(entry, Face.kanji);
+      final client = _FixedClient(response(entry.id));
+      await UpgradeDecoyPools(
+        decoys: decoys,
+        llm: client,
+        readings: const _NoReadings(),
+      ).run(now);
+      final pool = (await decoys.poolFor(entry.id, Face.kanji))!;
+      expect(pool.source, DecoySources.fallback);
+      expect(pool.status, DecoyPoolStatus.failed);
+      expect((await decoys.jobFor(entry.id))?.attempts, 1);
+    }
+
+    await expectFailure(
+      '猫',
+      'ねこ',
+      'kucing',
+      (id) => jsonEncode({
+        '$id': ['描', '苗', '猶'],
+      }),
+    );
+    await expectFailure(
+      '犬',
+      'いぬ',
+      'anjing',
+      (_) => jsonEncode({
+        '999': [
+          ['描'],
+        ],
+      }),
+    );
+    await expectFailure('鳥', 'とり', 'burung', (_) => 'not json');
   });
 
   test('never upgrades manual kanji pools', () async {

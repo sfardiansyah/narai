@@ -1,6 +1,9 @@
 import 'dart:convert';
 
+import '../../decoy/domain/decoy_validator.dart';
 import '../../deck/domain/gloss_language.dart';
+import '../../note/domain/face.dart';
+import '../../note/domain/gloss.dart';
 import 'llm.dart';
 
 /// One piece of an example sentence and its kana reading, for Furigana.
@@ -41,9 +44,10 @@ class EnrichEntry {
       'only.\n'
       'Return these keys:\n'
       '- "gloss": the word\'s meaning in the target language. If the word has '
-      'several distinct meanings, separate them with ";". Each meaning is 1 '
-      'to 3 words and may add a short parenthetical context, for example '
-      '"tenggelam (karena berat)".\n'
+      'several distinct meanings, separate them with ";", but give at most '
+      'two meanings and keep the whole gloss to at most 48 characters. Each '
+      'meaning is 1 to 3 words and may add a short parenthetical context, '
+      'for example "tenggelam (karena berat)".\n'
       '- "example": one natural Japanese sentence using the word, split into '
       'segments. Each segment is a two-item array [text, kana reading]. Put '
       'the kana reading in the second item, and an empty string for kana or '
@@ -51,8 +55,9 @@ class EnrichEntry {
       '- "translation": the example sentence translated into the target '
       'language.\n'
       '- "decoys": exactly five plausible wrong meanings in the target '
-      'language. Match the word\'s part of speech, length and the gloss\'s '
-      'format: use the same number of ";"-separated meanings, each with '
+      'language. Match the word\'s part of speech and word form. Keep every '
+      'decoy to at most 48 characters and at most two ";"-separated '
+      'meanings, never more meanings than the gloss. Each meaning may add '
       'optional parenthetical context. A decoy may reuse the gloss\'s base '
       'word only with a different parenthetical context that makes it '
       'incorrect. Never use a synonym or another correct translation.\n'
@@ -101,16 +106,22 @@ class EnrichEntry {
     if (decoded is! Map) throw _invalid();
 
     final gloss = decoded['gloss'];
-    if (gloss is! String || gloss.trim().isEmpty) throw _invalid();
+    if (gloss is! String) throw _invalid();
+    final cleanGloss = gloss.trim();
+    if (cleanGloss.isEmpty || !glossWithinLimits(cleanGloss)) throw _invalid();
 
     final translation = decoded['translation'];
-    final decoys = <String>[];
+    var decoys = const <String>[];
     if (decoded['decoys'] case final List<dynamic> values) {
-      for (final value in values) {
-        if (value is String && value.trim().isNotEmpty) {
-          decoys.add(value.trim());
-        }
-      }
+      decoys = const DecoyValidator().valid(
+        face: Face.gloss,
+        answer: cleanGloss,
+        candidates: [
+          for (final value in values)
+            if (value is String && value.trim().isNotEmpty) value.trim(),
+        ],
+        limit: 5,
+      );
     }
 
     final example = <FuriganaSegment>[];
@@ -126,7 +137,7 @@ class EnrichEntry {
     }
 
     return Enrichment(
-      gloss: gloss.trim(),
+      gloss: cleanGloss,
       example: example,
       translation: translation is String ? translation.trim() : '',
       decoys: decoys,
