@@ -337,7 +337,7 @@ class _CardView extends StatelessWidget {
     final promptIsJapanese = sessionCard.card.promptFace != Face.gloss;
     final answerIsJapanese = sessionCard.card.answerFace != Face.gloss;
     final promptStyle = theme.textTheme.displayLarge;
-    final prompt = Text(
+    Widget prompt(BoxConstraints constraints) => Text(
       sessionCard.prompt,
       textAlign: TextAlign.center,
       maxLines: promptIsJapanese ? 1 : null,
@@ -346,7 +346,12 @@ class _CardView extends StatelessWidget {
       style: promptStyle?.copyWith(
         fontSize: promptIsJapanese
             ? _japaneseFontSize(sessionCard.prompt, promptStyle.fontSize ?? 58)
-            : null,
+            : _glossFontSize(
+                context,
+                sessionCard.prompt,
+                promptStyle,
+                constraints,
+              ),
         fontFamily: promptIsJapanese ? questionFamily : null,
         locale: promptIsJapanese ? const Locale('ja') : null,
       ),
@@ -388,9 +393,12 @@ class _CardView extends StatelessWidget {
                       children: [
                         const Spacer(),
                         if (promptIsJapanese)
-                          FittedBox(fit: BoxFit.scaleDown, child: prompt)
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: prompt(constraints),
+                          )
                         else
-                          prompt,
+                          prompt(constraints),
                         const SizedBox(height: 12),
                         Text(
                           switch (sessionCard.card.answerFace) {
@@ -767,6 +775,50 @@ double _japaneseFontSize(String text, double baseSize) {
   final length = text.runes.length;
   if (length <= comfortableChars) return baseSize;
   return baseSize * comfortableChars / length;
+}
+
+const _minGlossFontSize = 24.0;
+
+/// The largest size at which a Gloss prompt fits above the options without
+/// splitting a word. [constraints] is the whole Card area, so the size is the
+/// same before and after the answer footer appears.
+double _glossFontSize(
+  BuildContext context,
+  String text,
+  TextStyle style,
+  BoxConstraints constraints,
+) {
+  final scaler = MediaQuery.textScalerOf(context);
+  // Position label, progress bar, instruction, four one-line options and the
+  // answer footer, split into fixed spacing and text that scales. This is an
+  // estimate; the scroll view catches whatever it misses.
+  const fixedHeight = 14 + 12 + 4 * (56 + 12) + 92;
+  final textHeight = scaler.scale(20) + scaler.scale(24) + scaler.scale(44);
+  final maxHeight = constraints.maxHeight - fixedHeight - textHeight;
+
+  final painter = TextPainter(
+    textAlign: TextAlign.center,
+    textDirection: Directionality.of(context),
+    textScaler: scaler,
+  );
+  try {
+    for (var size = style.fontSize ?? 58; size > _minGlossFontSize; size -= 2) {
+      painter
+        ..text = TextSpan(
+          text: text,
+          style: style.copyWith(fontSize: size),
+        )
+        ..layout(maxWidth: constraints.maxWidth);
+      // The minimum intrinsic width is the widest unbreakable word.
+      if (painter.height <= maxHeight &&
+          painter.minIntrinsicWidth <= constraints.maxWidth) {
+        return size;
+      }
+    }
+    return _minGlossFontSize;
+  } finally {
+    painter.dispose();
+  }
 }
 
 String _gradeLabel(AppLocalizations l10n, Grade grade) => switch (grade) {

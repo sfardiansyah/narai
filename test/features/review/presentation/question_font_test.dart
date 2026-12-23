@@ -174,10 +174,7 @@ void main() {
     }
 
     final rendered = tester.widget<RichText>(
-      find.descendant(
-        of: find.text('anjing'),
-        matching: find.byType(RichText),
-      ),
+      find.descendant(of: find.text('anjing'), matching: find.byType(RichText)),
     );
     expect(rendered.text.style?.fontFamily, isNot(minchoFontFamily));
   });
@@ -216,5 +213,73 @@ void main() {
     expect(fitted.fit, BoxFit.scaleDown);
     expect(tester.getSize(find.text(reading)).height, lessThan(baseSize));
     expect(tester.takeException(), isNull);
+  });
+
+  Future<void> seedGlossPrompt(String gloss) async {
+    final entry = (await db.select(db.entries).get()).single;
+    await (db.update(db.entries)..where((row) => row.id.equals(entry.id)))
+        .write(EntriesCompanion(gloss: Value(gloss)));
+    final card = (await db.select(db.cards).get()).single;
+    await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
+      CardsCompanion(
+        promptFace: Value(Face.gloss.name),
+        answerFace: Value(Face.kanji.name),
+      ),
+    );
+    await db
+        .into(db.decoyPools)
+        .insert(
+          DecoyPoolsCompanion.insert(
+            entryId: entry.id,
+            face: Face.kanji.name,
+            items: jsonEncode(['犬', '鳥', '魚']),
+            status: const Value('ready'),
+            source: const Value('test'),
+            updatedAt: DateTime.now(),
+          ),
+        );
+  }
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('a long Gloss prompt shrinks and keeps its size at ${scale}x', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const gloss = 'tenggelam (tak bisa berenang); hanyut oleh arus';
+      expect(gloss.length, inInclusiveRange(46, 48));
+      await seedGlossPrompt(gloss);
+
+      await pumpReview(tester);
+
+      final size = tester.widget<Text>(find.text(gloss)).style!.fontSize!;
+      expect(size, inInclusiveRange(24, 57));
+      if (scale == 1) {
+        for (final option in ['猫', '犬', '鳥', '魚']) {
+          expect(find.text(option).hitTestable(), findsOneWidget);
+        }
+      }
+      await tester.ensureVisible(find.text('猫'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('猫'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.text(gloss)).style!.fontSize, size);
+      expect(find.text('Next').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a short Gloss prompt keeps the full size', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await seedGlossPrompt('air');
+    await pumpReview(tester);
+    expect(tester.widget<Text>(find.text('air')).style!.fontSize, 58);
   });
 }
