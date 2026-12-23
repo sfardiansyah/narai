@@ -373,6 +373,9 @@ class _CardView extends StatelessWidget {
             ),
           ),
           Expanded(
+            // Each presentation gets fresh options and scroll position; reused
+            // buttons would animate from the previous Card's font and colours.
+            key: ObjectKey(sessionCard),
             child: LayoutBuilder(
               builder: (context, contentConstraints) => SingleChildScrollView(
                 child: ConstrainedBox(

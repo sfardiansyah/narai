@@ -127,6 +127,61 @@ void main() {
     expect(optionFamily(tester, '猫'), minchoFontFamily);
   });
 
+  testWidgets('gloss options never flash the previous Card\'s Mincho', (
+    tester,
+  ) async {
+    await db.delete(db.cards).go();
+    final entry = (await db.select(db.entries).get()).single;
+    final now = DateTime.now();
+    Future<int> addCard(Face prompt, Face answer) => db
+        .into(db.cards)
+        .insert(
+          CardsCompanion.insert(
+            entryId: entry.id,
+            promptFace: prompt.name,
+            answerFace: answer.name,
+            due: now.subtract(const Duration(minutes: 1)),
+          ),
+        );
+    await addCard(Face.reading, Face.kanji);
+    final glossCard = await addCard(Face.kanji, Face.gloss);
+    // Hold the gloss Card back so the kanji options always come first.
+    await (db.update(db.cards)..where((row) => row.id.equals(glossCard))).write(
+      const CardsCompanion(suspended: Value(true)),
+    );
+    await db
+        .into(db.decoyPools)
+        .insert(
+          DecoyPoolsCompanion.insert(
+            entryId: entry.id,
+            face: Face.kanji.name,
+            items: jsonEncode(['犬', '鳥', '魚']),
+            status: const Value('ready'),
+            source: const Value('test'),
+            updatedAt: now,
+          ),
+        );
+
+    await pumpReview(tester);
+    await tester.tap(find.text('猫'));
+    await tester.pumpAndSettle();
+    await (db.update(db.cards)..where((row) => row.id.equals(glossCard))).write(
+      const CardsCompanion(suspended: Value(false)),
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Next'));
+    for (var i = 0; i < 20 && find.text('anjing').evaluate().isEmpty; i++) {
+      await tester.pump();
+    }
+
+    final rendered = tester.widget<RichText>(
+      find.descendant(
+        of: find.text('anjing'),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(rendered.text.style?.fontFamily, isNot(minchoFontFamily));
+  });
+
   testWidgets('a long reading prompt shrinks to stay on one line', (
     tester,
   ) async {
