@@ -76,16 +76,19 @@ class BuildSession {
   }
 
   /// How many Cards [call] could still present, without building them.
+  /// [newEntryLimit] caps how many never-reviewed Entries are counted.
   Future<int> count(
     DateTime now, {
     int? deckId,
     AppSettings settings = const AppSettings(),
     Set<int> skip = const {},
     bool allowNew = true,
+    int? newEntryLimit,
   }) async {
     final cards = await study.dueCards(now, deckId: deckId);
     final cardsByEntry = <int, List<Card>>{};
     final reviewedByEntry = <int, bool>{};
+    final newEntries = <int>{};
     var count = 0;
     for (final card in cards) {
       if (skip.contains(card.id)) continue;
@@ -96,6 +99,15 @@ class BuildSession {
         cardsByEntry: cardsByEntry,
         reviewedByEntry: reviewedByEntry,
       )) {
+        if (newEntryLimit != null &&
+            card.state == CardState.fresh &&
+            !await _cachedReview(reviewedByEntry, card.entryId)) {
+          if (!newEntries.contains(card.entryId) &&
+              newEntries.length >= newEntryLimit) {
+            continue;
+          }
+          newEntries.add(card.entryId);
+        }
         count++;
       }
     }

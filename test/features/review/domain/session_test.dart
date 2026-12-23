@@ -58,7 +58,6 @@ void main() {
       );
 
       await session.submit('anjing', 500);
-      expect(session.roundTotal, 3);
       await session.next();
       expect(session.current?.card.id, 2);
 
@@ -152,7 +151,6 @@ void main() {
       await session.start();
       expect(session.current?.card.id, 1);
       expect(session.current?.retry, SessionRetry.laterRound);
-      expect(session.roundTotal, 3);
 
       await session.submit('kucing', 500);
       await session.next();
@@ -196,7 +194,6 @@ void main() {
       await session.startNextRound();
       expect(session.current?.card.id, 1);
       expect(session.current?.retry, SessionRetry.none);
-      expect(session.roundTotal, 2);
 
       await session.submit('kucing', 500);
       await session.next();
@@ -221,7 +218,6 @@ void main() {
     await session.submit('anjing', 500);
     await session.next();
     expect(session.current?.retry, SessionRetry.sameRound);
-    expect(session.roundTotal, 3);
 
     await session.submit('kucing', 500);
     await session.next();
@@ -328,9 +324,7 @@ void main() {
 
     await session.start();
     await session.submit('anjing', 500);
-    expect(session.roundTotal, 3);
     await session.undo();
-    expect(session.roundTotal, 2);
 
     await session.submit('kucing', 500);
     await session.next();
@@ -403,6 +397,96 @@ void main() {
       session.current!.options,
       containsAll(['kucing', 'sapi', 'ayam', 'bebek']),
     );
+  });
+
+  test('progress counts each Card once and only when correct', () async {
+    final study = FakeStudy(3);
+    final session = sessionFor(study, FakeReviews(study), roundSize: 1);
+
+    await session.start();
+    expect((session.correctCards, session.dueTotal), (0, 3));
+
+    await session.submit('anjing', 500);
+    expect((session.correctCards, session.dueTotal), (0, 3));
+    await session.next();
+    expect(session.current?.card.id, 1);
+    await session.submit('kucing', 500);
+    expect((session.correctCards, session.dueTotal), (1, 3));
+    await session.next();
+
+    // The later-Round revisit of the same Card does not count again.
+    await session.startNextRound();
+    expect(session.correctCards, 1);
+    while (session.phase != ReviewPhase.finished) {
+      await session.submit('kucing', 500);
+      await session.next();
+      if (session.phase == ReviewPhase.recap) {
+        if (session.recap!.last) break;
+        await session.startNextRound();
+      }
+    }
+    expect((session.correctCards, session.dueTotal), (3, 3));
+  });
+
+  test('undo takes back the progress point', () async {
+    final study = FakeStudy(2);
+    final session = sessionFor(study, FakeReviews(study));
+
+    await session.start();
+    await session.submit('kucing', 500);
+    expect(session.correctCards, 1);
+    await session.undo();
+    expect((session.correctCards, session.dueTotal), (0, 2));
+  });
+
+  test('a new session restarts at zero over what is still due', () async {
+    final study = FakeStudy(3);
+    final reviews = FakeReviews(study);
+    final first = sessionFor(study, reviews);
+    await first.start();
+    await first.submit('kucing', 500);
+    await first.finish();
+
+    final second = sessionFor(study, reviews);
+    await second.start();
+    expect((second.correctCards, second.dueTotal), (0, 2));
+  });
+
+  test('the due total respects both daily limits', () async {
+    final reviewCapped = FakeStudy(5);
+    final capped = sessionFor(
+      reviewCapped,
+      FakeReviews(reviewCapped),
+      dailyReviews: 3,
+    );
+    await capped.start();
+    expect(capped.dueTotal, 3);
+
+    final newCapped = FakeStudy(5);
+    final limited = sessionFor(
+      newCapped,
+      FakeReviews(newCapped),
+      dailyNewEntries: 2,
+    );
+    await limited.start();
+    expect(limited.dueTotal, 2);
+    await limited.submit('kucing', 500);
+    await limited.next();
+    await limited.submit('kucing', 500);
+    expect((limited.correctCards, limited.dueTotal), (2, 2));
+  });
+
+  test('a Card coming due mid-session raises the total', () async {
+    final study = FakeStudy(2);
+    final held = study.cards.removeLast();
+    final session = sessionFor(study, FakeReviews(study));
+
+    await session.start();
+    expect(session.dueTotal, 1);
+    await session.submit('kucing', 500);
+    study.cards.add(held);
+    await session.next();
+    expect((session.correctCards, session.dueTotal), (1, 2));
   });
 
   test('the study day starts at the configured boundary', () {

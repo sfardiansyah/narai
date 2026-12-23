@@ -208,13 +208,13 @@
   "doneReview": "Selesai",
   "sessionFinished": "Sesi selesai.",
   "reviewDailyLimit": "Batas ulasan harian tercapai.",
-  "reviewPosition": "Ronde {round} · Kartu {card}",
-  "@reviewPosition": {
+  "sessionProgress": "{correct} / {total} benar",
+  "@sessionProgress": {
     "placeholders": {
-      "round": {
+      "correct": {
         "type": "int"
       },
-      "card": {
+      "total": {
         "type": "int"
       }
     }

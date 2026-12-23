@@ -803,11 +803,11 @@ abstract class AppLocalizations {
   /// **'Batas ulasan harian tercapai.'**
   String get reviewDailyLimit;
 
-  /// No description provided for @reviewPosition.
+  /// No description provided for @sessionProgress.
   ///
   /// In id, this message translates to:
-  /// **'Ronde {round} · Kartu {card}'**
-  String reviewPosition(int round, int card);
+  /// **'{correct} / {total} benar'**
+  String sessionProgress(int correct, int total);
 
   /// No description provided for @gradeAgain.
   ///

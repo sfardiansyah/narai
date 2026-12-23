@@ -141,7 +141,8 @@ void main() {
       await pumpApp(tester);
       await tester.tap(find.byKey(const Key('deck.startReview')));
       await tester.pumpAndSettle();
-      expect(find.text('Round 1 · Card 1'), findsOneWidget);
+      expect(find.text('Round 1'), findsOneWidget);
+      expect(find.text('0 / 1 correct'), findsOneWidget);
 
       await tester.tap(find.text('anjing'));
       await tester.pumpAndSettle();
@@ -151,15 +152,16 @@ void main() {
               find.byKey(const Key('review.progress')),
             )
             .value,
-        closeTo(1 / 2, 0.001),
+        0,
       );
 
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
-      expect(find.text('Round 1 · Card 2'), findsOneWidget);
+      expect(find.text('0 / 1 correct'), findsOneWidget);
 
       await tester.tap(find.text('kucing'));
       await tester.pumpAndSettle();
+      expect(find.text('1 / 1 correct'), findsOneWidget);
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
 
@@ -169,7 +171,7 @@ void main() {
 
       await tester.tap(find.text('Next round'));
       await tester.pumpAndSettle();
-      expect(find.text('Round 2 · Card 1'), findsOneWidget);
+      expect(find.text('Round 2'), findsOneWidget);
 
       await tester.tap(find.text('kucing'));
       await tester.pumpAndSettle();
@@ -401,7 +403,7 @@ void main() {
     await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Round 1 · Card 1'), findsOneWidget);
+    expect(find.text('0 / 1 correct'), findsOneWidget);
     await tester.tap(find.text('kucing'));
     await tester.pumpAndSettle();
 
@@ -410,7 +412,7 @@ void main() {
     final progress = tester.widget<LinearProgressIndicator>(
       find.byKey(const Key('review.progress')),
     );
-    expect(progress.value, closeTo(1 / 7, 0.001));
+    expect(progress.value, 1);
     expect(tester.takeException(), isNull);
   });
 
@@ -423,7 +425,7 @@ void main() {
     await pumpApp(tester);
     await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
-    expect(find.text('Ronde 1 · Kartu 1'), findsOneWidget);
+    expect(find.text('0 / 1 benar'), findsOneWidget);
 
     await tester.tap(find.text('kucing'));
     await tester.pumpAndSettle();

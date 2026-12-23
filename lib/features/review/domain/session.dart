@@ -101,7 +101,8 @@ class ReviewSession {
   int _reviewsToday = 0;
   int _newToday = 0;
   int _normalInRound = 0;
-  int _retryPlanned = 0;
+  int _dueTotal = 0;
+  bool _dueTotalStale = true;
   SessionCard? _current;
   Review? _lastReview;
   RoundRecap? _recap;
@@ -111,11 +112,16 @@ class ReviewSession {
 
   ReviewPhase get phase => _phase;
   ReviewEndReason get endReason => _endReason;
-  int get answeredInRound => _roundAnswers.length;
 
-  /// Cards planned for the current Round: its configured size plus retries
-  /// promoted or queued into it.
-  int get roundTotal => settings.roundSize + _retryPlanned;
+  /// Distinct Cards answered correctly this session, on any attempt.
+  int get correctCards => {
+    for (final answer in _allAnswers)
+      if (answer.review.correct) answer.card.card.id,
+  }.length;
+
+  /// Cards due today in this session's Deck, within the daily limits. Cards
+  /// that come due mid-session raise it once they are presented.
+  int get dueTotal => max(_dueTotal, _answeredCardIds.length);
 
   SessionCard? get current => _current;
   Review? get lastReview => _lastReview;
@@ -189,7 +195,10 @@ class ReviewSession {
       );
 
       _reviewsToday++;
-      if (isNewEntry) _newEntryIds.add(card.card.entryId);
+      if (isNewEntry) {
+        _newEntryIds.add(card.card.entryId);
+        _dueTotalStale = true;
+      }
       _lastReview = review;
       final answer = SessionAnswer(
         card: card,
@@ -207,7 +216,6 @@ class ReviewSession {
           _retry.add(
             card.reshuffled(retry: SessionRetry.sameRound, random: _random),
           );
-          _retryPlanned++;
           if (!review.correct && card.retry == SessionRetry.none) {
             _later.add(
               card.reshuffled(retry: SessionRetry.laterRound, random: _random),
@@ -249,7 +257,6 @@ class ReviewSession {
     _normalInRound = 0;
     _retry.addAll(_later);
     _later.clear();
-    _retryPlanned = _retry.length;
     await _advance(now);
   }
 
@@ -320,7 +327,6 @@ class ReviewSession {
           _retry.isNotEmpty &&
           _retry.last.card.id == card.card.id) {
         _retry.removeLast();
-        _retryPlanned--;
       }
       if (requeued &&
           card.retry == SessionRetry.none &&
@@ -355,6 +361,7 @@ class ReviewSession {
 
   Future<void> _advance(DateTime now) async {
     await _syncDay(now);
+    if (_dueTotalStale) await _refreshDueTotal(now);
     final next = await _nextPresentable(now);
     if (next == null) {
       await _enterRecap();
@@ -362,6 +369,24 @@ class ReviewSession {
     }
     _current = next;
     _phase = ReviewPhase.card;
+  }
+
+  /// Which new Entries fill the daily allowance is only known once they are
+  /// presented, so the total is recounted after each one is introduced.
+  Future<void> _refreshDueTotal(DateTime now) async {
+    final unseen = await build.count(
+      now,
+      deckId: deckId,
+      settings: settings,
+      skip: _answeredCardIds,
+      newEntryLimit: max(
+        0,
+        settings.dailyNewEntries - _newToday - _newEntryIds.length,
+      ),
+    );
+    final reviewsLeft = max(0, settings.dailyReviews - _reviewsToday);
+    _dueTotal = _answeredCardIds.length + min(unseen, reviewsLeft);
+    _dueTotalStale = false;
   }
 
   Future<SessionCard?> _nextPresentable(DateTime now) async {
@@ -379,7 +404,6 @@ class ReviewSession {
       if (card != null) {
         _answeredCardIds.add(card.card.id);
         if (card.card.revisitPending) {
-          _retryPlanned++;
           return card.reshuffled(
             retry: SessionRetry.laterRound,
             random: _random,

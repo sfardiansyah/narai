@@ -273,8 +273,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
         submitting: false,
         questionFamily: questionFamily,
         roundNo: session.roundNo,
-        answeredInRound: session.answeredInRound,
-        roundSize: session.roundTotal,
+        correctCards: session.correctCards,
+        dueTotal: session.dueTotal,
         onSelect: (option) => _select(session.current!, option),
         onReport: (option) => _report(session.current!, option),
         onNext: _next,
@@ -303,8 +303,8 @@ class _CardView extends StatelessWidget {
     required this.submitting,
     required this.questionFamily,
     required this.roundNo,
-    required this.answeredInRound,
-    required this.roundSize,
+    required this.correctCards,
+    required this.dueTotal,
     required this.onSelect,
     required this.onReport,
     required this.onNext,
@@ -316,8 +316,8 @@ class _CardView extends StatelessWidget {
   final bool submitting;
   final String? questionFamily;
   final int roundNo;
-  final int answeredInRound;
-  final int roundSize;
+  final int correctCards;
+  final int dueTotal;
   final ValueChanged<String> onSelect;
   final ValueChanged<String> onReport;
   final VoidCallback onNext;
@@ -329,11 +329,10 @@ class _CardView extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final answered = review != null;
-    final cardNumber = (answeredInRound + (answered ? 0 : 1)).clamp(
-      1,
-      roundSize,
+    final progress = dueTotal == 0 ? 0.0 : correctCards / dueTotal;
+    final positionStyle = theme.textTheme.labelLarge?.copyWith(
+      color: scheme.onSurfaceVariant,
     );
-    final progress = (answeredInRound / roundSize).clamp(0.0, 1.0);
     final promptIsJapanese = sessionCard.card.promptFace != Face.gloss;
     final answerIsJapanese = sessionCard.card.answerFace != Face.gloss;
     final promptStyle = theme.textTheme.displayLarge;
@@ -361,12 +360,17 @@ class _CardView extends StatelessWidget {
       builder: (context, constraints) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            l10n.reviewPosition(roundNo, cardNumber),
+          Wrap(
             key: const Key('review.position'),
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 12,
+            children: [
+              Text(l10n.roundRecap(roundNo), style: positionStyle),
+              Text(
+                l10n.sessionProgress(correctCards, dueTotal),
+                style: positionStyle,
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           ClipRRect(

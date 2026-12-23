@@ -399,8 +399,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get reviewDailyLimit => 'Batas ulasan harian tercapai.';
 
   @override
-  String reviewPosition(int round, int card) {
-    return 'Ronde $round · Kartu $card';
+  String sessionProgress(int correct, int total) {
+    return '$correct / $total benar';
   }
 
   @override

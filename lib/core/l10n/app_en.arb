@@ -180,13 +180,13 @@
   "doneReview": "Done",
   "sessionFinished": "Session finished.",
   "reviewDailyLimit": "Daily review limit reached.",
-  "reviewPosition": "Round {round} · Card {card}",
-  "@reviewPosition": {
+  "sessionProgress": "{correct} / {total} correct",
+  "@sessionProgress": {
     "placeholders": {
-      "round": {
+      "correct": {
         "type": "int"
       },
-      "card": {
+      "total": {
         "type": "int"
       }
     }
