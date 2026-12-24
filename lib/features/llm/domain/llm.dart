@@ -297,7 +297,12 @@ enum LlmFailureKind {
 }
 
 class LlmFailure implements Exception {
-  const LlmFailure(this.kind, this.message, {this.providerId});
+  const LlmFailure(
+    this.kind,
+    this.message, {
+    this.providerId,
+    this.usage = LlmTokenUsage.zero,
+  });
 
   final LlmFailureKind kind;
   final String message;
@@ -305,6 +310,9 @@ class LlmFailure implements Exception {
   /// The provider that needs the user's consent, when [kind] is
   /// [LlmFailureKind.consentRequired].
   final int? providerId;
+
+  /// Tokens the provider billed before the call failed.
+  final LlmTokenUsage usage;
 
   @override
   String toString() => 'LlmFailure(${kind.name}): $message';

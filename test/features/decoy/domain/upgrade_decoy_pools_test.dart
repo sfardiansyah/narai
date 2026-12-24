@@ -971,4 +971,37 @@ void main() {
       expect(restoredStored.gloss, 'anjing');
     },
   );
+
+  test('drops a reply for a Gloss edited while the LLM was working', () async {
+    final entry = await addEntry('冷たい', 'つめたい', 'panas');
+    await savePool(entry, Face.gloss);
+    final client = _PendingLlmClient();
+    final running = UpgradeDecoyPools(
+      decoys: decoys,
+      llm: client,
+      readings: const _NoReadings(),
+    ).run(now);
+    await client.started.future;
+
+    final edited = Entry(
+      id: entry.id,
+      kanji: entry.kanji,
+      reading: entry.reading,
+      gloss: 'dingin',
+      glossLanguage: entry.glossLanguage,
+      partOfSpeech: entry.partOfSpeech,
+    );
+    await entries.update(deckId, edited, materialiseCards(edited), now);
+    client.finish(
+      jsonEncode({
+        '${entry.id}': const ['dingin', 'merah', 'biru', 'hijau', 'putih'],
+      }),
+    );
+    await running;
+
+    // The same run asks again for the new Gloss, so the pool still upgrades.
+    final pool = (await decoys.poolFor(entry.id, Face.gloss))!;
+    expect(pool.source, DecoySources.llm);
+    expect(pool.decoys, ['merah', 'biru', 'hijau']);
+  });
 }

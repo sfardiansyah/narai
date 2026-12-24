@@ -12,7 +12,8 @@ abstract interface class DecoyRepository {
 
   /// Replaces the pool for [entryId] and [answerFace], creating it if needed.
   /// With [replaceSource], only an existing pool with that source is replaced.
-  /// A write with a stale [expectedGeneration] is refused.
+  /// A write with a stale [expectedGeneration] is refused, as is one whose
+  /// [expectedEntry] no longer has the stored spelling, Reading and Gloss.
   Future<bool> savePool({
     required int entryId,
     required Face answerFace,
@@ -24,6 +25,7 @@ abstract interface class DecoyRepository {
     required DateTime now,
     String? replaceSource,
     int? expectedGeneration,
+    Entry? expectedEntry,
   });
 
   Future<void> report(int poolId, String item, DateTime now);

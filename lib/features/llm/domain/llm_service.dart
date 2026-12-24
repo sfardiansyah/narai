@@ -136,6 +136,14 @@ class LlmService implements LlmClient, LlmConnectionTester {
             return response;
           } on LlmFailure catch (failure) {
             roundFailure = failure;
+            if (failure.usage.total > 0) {
+              await repository.recordUsage(
+                providerId: id,
+                task: request.task,
+                usage: failure.usage,
+                at: _clock(),
+              );
+            }
             if (_retriesSameProvider(failure.kind) &&
                 attempt < _retryDelays.length) {
               await _delay(_retryDelays[attempt]);

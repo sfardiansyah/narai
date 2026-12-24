@@ -793,4 +793,34 @@ void main() {
       expect(repo.recorded, isEmpty);
     },
   );
+
+  test(
+    'usage of a failed call counts towards the cap before a retry',
+    () async {
+      final repo = repository(providers: [_provider(1, tokenCap: 1000)]);
+      final adapter = _FakeAdapter(
+        (_) async => throw const LlmFailure(
+          LlmFailureKind.invalidResponse,
+          'empty',
+          usage: LlmTokenUsage(input: 500, output: 100),
+        ),
+      );
+      var capReached = 0;
+
+      await expectLater(
+        service(
+          repo,
+          {1: adapter},
+          keys: const {1: 'key-1'},
+          retryDelays: const [Duration.zero, Duration.zero, Duration.zero],
+          onCapReached: () async => capReached++,
+        ).complete(const LlmRequest(task: LlmTask.decoys, prompt: 'x')),
+        throwsA(isA<LlmFailure>()),
+      );
+
+      expect(adapter.requests, hasLength(2));
+      expect(repo.recorded.map((row) => row.usage.total), [600, 600]);
+      expect(capReached, 1);
+    },
+  );
 }

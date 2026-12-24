@@ -127,9 +127,10 @@ abstract class _Adapter {
     );
   }
 
-  LlmFailure emptyResponse() => LlmFailure(
+  LlmFailure emptyResponse(LlmTokenUsage usage) => LlmFailure(
     LlmFailureKind.invalidResponse,
     '${provider.label} returned an empty response.',
+    usage: usage,
   );
 
   Uri endpoint(String suffix) {
@@ -186,21 +187,28 @@ class OpenAiCompatibleAdapter extends _Adapter implements LlmClient {
     final url = endpoint('/chat/completions');
     final headers = {HttpHeaders.authorizationHeader: 'Bearer $apiKey'};
 
+    var usage = LlmTokenUsage.zero;
     for (var attempt = 0; ; attempt++) {
-      final json = await post(url, headers, body);
+      final Map<String, dynamic> json;
+      try {
+        json = await post(url, headers, body);
+      } on LlmFailure catch (failure) {
+        throw LlmFailure(failure.kind, failure.message, usage: usage);
+      }
+      usage += _usage(json);
       final text = _content(json);
       if (text.isNotEmpty) {
         return LlmResponse(
           text: text,
           model: _string(json['model']) ?? request.model ?? provider.model,
-          usage: _usage(json),
+          usage: usage,
         );
       }
       // DeepSeek intermittently answers with empty content, including the
       // minimal connection test, so give it one extra try.
       final retryEmpty = provider.type == LlmProviderType.deepseek;
       if (!retryEmpty || attempt > 0) {
-        throw emptyResponse();
+        throw emptyResponse(usage);
       }
     }
   }
@@ -272,21 +280,22 @@ class AnthropicAdapter extends _Adapter implements LlmClient {
       },
     );
 
+    final raw = json['usage'];
+    final input = raw is Map ? _int(raw['input_tokens']) : 0;
+    final cached = raw is Map ? _int(raw['cache_read_input_tokens']) : 0;
+    final usage = LlmTokenUsage(
+      input: input + cached,
+      cached: cached,
+      output: raw is Map ? _int(raw['output_tokens']) : 0,
+    );
     final text = _content(json);
     if (text.isEmpty) {
-      throw emptyResponse();
+      throw emptyResponse(usage);
     }
-    final usage = json['usage'];
-    final input = usage is Map ? _int(usage['input_tokens']) : 0;
-    final cached = usage is Map ? _int(usage['cache_read_input_tokens']) : 0;
     return LlmResponse(
       text: text,
       model: _string(json['model']) ?? request.model ?? provider.model,
-      usage: LlmTokenUsage(
-        input: input + cached,
-        cached: cached,
-        output: usage is Map ? _int(usage['output_tokens']) : 0,
-      ),
+      usage: usage,
     );
   }
 
@@ -337,24 +346,21 @@ class GeminiAdapter extends _Adapter implements LlmClient {
       },
     );
 
+    final raw = json['usageMetadata'];
+    final usage = raw is Map
+        ? LlmTokenUsage(
+            input: _int(raw['promptTokenCount']),
+            cached: _int(raw['cachedContentTokenCount']),
+            output:
+                _int(raw['candidatesTokenCount']) +
+                _int(raw['thoughtsTokenCount']),
+          )
+        : LlmTokenUsage.zero;
     final text = _content(json);
     if (text.isEmpty) {
-      throw emptyResponse();
+      throw emptyResponse(usage);
     }
-    final usage = json['usageMetadata'];
-    return LlmResponse(
-      text: text,
-      model: model,
-      usage: usage is Map
-          ? LlmTokenUsage(
-              input: _int(usage['promptTokenCount']),
-              cached: _int(usage['cachedContentTokenCount']),
-              output:
-                  _int(usage['candidatesTokenCount']) +
-                  _int(usage['thoughtsTokenCount']),
-            )
-          : LlmTokenUsage.zero,
-    );
+    return LlmResponse(text: text, model: model, usage: usage);
   }
 
   static String _content(Map<String, dynamic> json) {

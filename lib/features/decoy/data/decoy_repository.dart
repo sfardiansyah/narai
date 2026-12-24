@@ -45,9 +45,21 @@ class DriftDecoyRepository implements DecoyRepository {
     required DateTime now,
     String? replaceSource,
     int? expectedGeneration,
+    Entry? expectedEntry,
   }) => db.transaction(() async {
     if (expectedGeneration != null && db.dataGeneration != expectedGeneration) {
       return false;
+    }
+    if (expectedEntry != null) {
+      final stored = await (db.select(
+        db.entries,
+      )..where((entry) => entry.id.equals(entryId))).getSingleOrNull();
+      if (stored == null ||
+          stored.kanji != expectedEntry.kanji ||
+          stored.reading != expectedEntry.reading ||
+          stored.gloss != expectedEntry.gloss) {
+        return false;
+      }
     }
     final existing = await poolFor(entryId, answerFace);
     final values = DecoyPoolsCompanion(

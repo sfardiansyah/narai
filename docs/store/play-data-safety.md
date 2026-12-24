@@ -8,8 +8,9 @@ Use these answers in Play Console → App content → Data safety. They match
 - Does your app collect or share any of the required user data types? **Yes.**
 - Is all of the user data collected by your app encrypted in transit? **Yes.**
 - Do you provide a way for users to request that their data is deleted? **Yes**
-  (all data is local; uninstalling the app deletes it, and the user can delete
-  providers and revoke AI consent in the app).
+  (the developer holds no user content; uninstalling the app deletes the local
+  data, the user can delete an Android backup copy from their own Google account,
+  and can delete providers and revoke AI consent in the app).
 - Is any collected data used for tracking or advertising? **No.**
 - Does the app use an account? **No.**
 

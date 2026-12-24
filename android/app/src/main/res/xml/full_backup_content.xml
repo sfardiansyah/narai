@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11. Keep in step with data_extraction_rules.xml.
+     app_flutter holds the database. An include leaves out everything else: the
+     Dictionary Pack would pass the 25 MB limit and stop the whole backup, and
+     API keys must never leave the device. -->
+<full-backup-content>
+    <include domain="root" path="app_flutter/" />
+</full-backup-content>

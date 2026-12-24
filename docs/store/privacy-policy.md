@@ -1,8 +1,8 @@
 # Narai privacy policy
 
 Narai is a Japanese vocabulary flashcard app. It has no account, no ads, no
-analytics and no app backend. This policy explains the two cases where data
-leaves the device.
+analytics and no app backend. This policy explains when data leaves the
+device.
 
 _Last updated: 2026-12-24._
 
@@ -13,6 +13,16 @@ Pack are stored in a local SQLite database. API keys are stored only in the
 system Keychain (iOS) or Keystore (Android). The developer cannot read any of
 this data. Uninstalling the app removes it; exported database files are under
 the user's control.
+
+## Device backup
+
+If the user has device backup turned on, the phone's own backup service
+(Android backup or iCloud Backup) can store a copy of the database: Decks,
+Entries, Cards, review history and settings. On Android the same data can move
+to a new phone during device setup. The copy belongs to the user's Google or
+Apple account and the developer cannot read it. On Android it never contains
+API keys. Uninstalling the app does not remove it; the user can turn backup off
+or delete the copy in the system settings.
 
 ## AI providers
 

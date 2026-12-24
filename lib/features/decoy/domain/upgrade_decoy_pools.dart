@@ -260,10 +260,11 @@ class UpgradeDecoyPools {
           now: now,
           replaceSource: target.pool.source,
           expectedGeneration: generation,
+          expectedEntry: target.entry,
         );
         if (!replaced) {
           if (decoys.dataGeneration != generation) return false;
-          // Another writer changed the pool; it is no longer our target.
+          // The Entry or pool changed meanwhile; the next drain re-reads both.
           progressed = true;
           continue;
         }

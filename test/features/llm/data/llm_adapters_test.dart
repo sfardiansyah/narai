@@ -360,4 +360,69 @@ void main() {
       );
     },
   );
+
+  const emptyReplies = {
+    LlmProviderType.openai:
+        '{"choices":[{"message":{"content":""}}],'
+        '"usage":{"prompt_tokens":10,"completion_tokens":4}}',
+    LlmProviderType.anthropic:
+        '{"content":[],"usage":{"input_tokens":10,"output_tokens":4}}',
+    LlmProviderType.gemini:
+        '{"candidates":[],"usageMetadata":'
+        '{"promptTokenCount":10,"thoughtsTokenCount":4}}',
+  };
+  for (final MapEntry(key: type, value: body) in emptyReplies.entries) {
+    test('${type.name} reports the usage of an empty reply', () async {
+      await expectLater(
+        adapterFor(
+          _provider(type),
+          'key',
+          transport: _FakeTransport([LlmHttpResponse(200, body)]),
+        ).complete(_request),
+        throwsA(
+          isA<LlmFailure>()
+              .having((f) => f.kind, 'kind', LlmFailureKind.invalidResponse)
+              .having((f) => f.usage.total, 'usage', 14),
+        ),
+      );
+    });
+  }
+
+  group('DeepSeek counts its empty first try', () {
+    final empty = LlmHttpResponse(200, emptyReplies[LlmProviderType.openai]!);
+    Future<LlmResponse> complete(LlmHttpResponse second) => adapterFor(
+      _provider(LlmProviderType.deepseek),
+      'key',
+      transport: _FakeTransport([empty, second]),
+    ).complete(_request);
+
+    test('when the retry succeeds', () async {
+      final response = await complete(
+        const LlmHttpResponse(
+          200,
+          '{"choices":[{"message":{"content":"{}"}}],'
+          '"usage":{"prompt_tokens":10,"completion_tokens":6}}',
+        ),
+      );
+      expect(response.usage.total, 30);
+    });
+
+    test('when the retry is empty too', () async {
+      await expectLater(
+        complete(empty),
+        throwsA(isA<LlmFailure>().having((f) => f.usage.total, 'usage', 28)),
+      );
+    });
+
+    test('when the retry fails', () async {
+      await expectLater(
+        complete(const LlmHttpResponse(503, '')),
+        throwsA(
+          isA<LlmFailure>()
+              .having((f) => f.kind, 'kind', LlmFailureKind.server)
+              .having((f) => f.usage.total, 'usage', 14),
+        ),
+      );
+    });
+  });
 }
