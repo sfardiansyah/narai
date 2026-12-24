@@ -161,13 +161,6 @@ class DictionaryBuilder {
         )
       ''');
       db.execute('CREATE INDEX forms_reading ON forms (reading)');
-      // The pack is read-only after it is built, so the FTS index can be
-      // populated once; no triggers are needed.
-      db.execute('''
-        CREATE VIRTUAL TABLE words_fts USING fts5(
-          headword, reading, definition, content='words', content_rowid='id'
-        )
-      ''');
 
       final insert = db.prepare(
         'INSERT INTO words '
@@ -199,7 +192,6 @@ class DictionaryBuilder {
         insertForm.execute([headword, reading]);
       }
       insertForm.close();
-      db.execute('INSERT INTO words_fts(words_fts) VALUES (\'rebuild\')');
 
       db.execute('COMMIT');
       db.execute('VACUUM');

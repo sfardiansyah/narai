@@ -182,7 +182,10 @@ void main() {
     expect(find.text('anjing'), findsOneWidget);
   });
 
-  Future<_CandidateLlmClient> pumpUpgradeEditor(WidgetTester tester) async {
+  Future<_CandidateLlmClient> pumpUpgradeEditor(
+    WidgetTester tester, {
+    bool withLlm = true,
+  }) async {
     await tester.binding.setSurfaceSize(const Size(800, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final deck = await seedDeck(db);
@@ -215,7 +218,7 @@ void main() {
           studyRepositoryProvider.overrideWithValue(DriftStudyRepository(db)),
           reviewRepositoryProvider.overrideWithValue(DriftReviewRepository(db)),
           readingSourceProvider.overrideWithValue(const _NoReadings()),
-          llmClientProvider.overrideWithValue(llm),
+          if (withLlm) llmClientProvider.overrideWithValue(llm),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -281,6 +284,32 @@ void main() {
     final gloss = pools.singleWhere((pool) => pool.face == Face.gloss.name);
     expect(jsonDecode(gloss.items), ['meja', 'kursi', 'pintu']);
     expect(gloss.source, DecoySources.manual);
+  });
+
+  testWidgets('a rejected Decoy still refreshes the pools the edit rewrote', (
+    tester,
+  ) async {
+    await pumpUpgradeEditor(tester, withLlm: false);
+
+    await tester.enterText(find.byKey(const Key('entry.reading')), 'いぬ');
+    await tester.enterText(
+      find.byKey(poolDecoyField(Face.gloss, 0)),
+      'kucingan',
+    );
+    await tester.tap(find.byKey(const Key('entry.save')));
+    await tester.pumpAndSettle();
+
+    String field(Face face, int index) => tester
+        .widget<TextField>(find.byKey(poolDecoyField(face, index)))
+        .controller!
+        .text;
+    final pools = await db.select(db.decoyPools).get();
+    final reading = pools.singleWhere((pool) => pool.face == Face.reading.name);
+    expect(jsonDecode(reading.items), hasLength(3));
+    expect([
+      for (var i = 0; i < 3; i++) field(Face.reading, i),
+    ], jsonDecode(reading.items));
+    expect(field(Face.gloss, 0), 'kucingan');
   });
 
   testWidgets('regenerating a pool keeps unsaved text in the other pools', (

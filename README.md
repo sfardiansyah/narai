@@ -12,9 +12,11 @@ resume, and manual entry works while that download runs. The deck lists what has
 been added; reviews are graded from correctness and response time and scheduled
 with FSRS.
 
-Decoy generation is the next product slice, so newly inserted Cards stay out
-of the review queue until they have a Decoy Set; three manual meaning decoys
-make the meaning pool ready immediately.
+Decoys are generated when an Entry is saved: Readings by small sound changes,
+kanji from a look-alike table, and meanings from other Entries in the Deck. With
+the user's own LLM key, an LLM improves them in the background. A Card stays out
+of the review queue until its Decoy Pool has three Decoys; three manual meaning
+decoys make the meaning pool ready immediately.
 
 The v1 direction is settled in the ADRs: Decoys come from local rules and the
 user's own LLM key, with a local Fallback pool so review works offline

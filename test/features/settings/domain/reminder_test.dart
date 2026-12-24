@@ -276,9 +276,6 @@ class FakeStudy implements StudyRepository {
       cards.where((card) => !card.due!.isAfter(at));
 
   @override
-  Future<int> dueCount(DateTime now, {int? deckId}) async => _due(now).length;
-
-  @override
   Future<List<Card>> dueCards(
     DateTime now, {
     int? deckId,

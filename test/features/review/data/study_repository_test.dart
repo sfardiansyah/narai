@@ -81,14 +81,12 @@ void main() {
         CardsCompanion(buriedUntil: Value(at.add(const Duration(hours: 2)))),
       );
       expect((await study.dueCards(at)).firstOrNull, isNotNull);
-      expect(await study.dueCount(at), 1);
       expect(await study.dueCards(at), hasLength(1));
 
       await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
         const CardsCompanion(suspended: Value(true)),
       );
       expect((await study.dueCards(at)).firstOrNull, isNull);
-      expect(await study.dueCount(at), 0);
       expect(await study.dueCards(at), isEmpty);
     },
   );
@@ -153,7 +151,7 @@ void main() {
 
     final due = await study.dueCards(now);
     final stored = await study.cardsForEntry(saved.id);
-    expect(await study.dueCount(now), 2);
+    expect(due, hasLength(2));
     expect(
       due
           .map((card) => CardDirection(card.promptFace, card.answerFace))

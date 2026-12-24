@@ -107,8 +107,7 @@ class ReviewSession {
   Review? _lastReview;
   RoundRecap? _recap;
   bool _started = false;
-  bool _submitting = false;
-  bool _undoing = false;
+  bool _busy = false;
 
   ReviewPhase get phase => _phase;
   ReviewEndReason get endReason => _endReason;
@@ -127,6 +126,9 @@ class ReviewSession {
   Review? get lastReview => _lastReview;
   RoundRecap? get recap => _recap;
   int get roundNo => _roundNo;
+
+  /// Whether an answer, an undo or the move to the next Card is still running.
+  bool get busy => _busy;
   bool get canUndo => _lastReview != null && _current != null;
 
   SessionTotals get totals {
@@ -173,8 +175,8 @@ class ReviewSession {
     if (_phase != ReviewPhase.card || card == null || _lastReview != null) {
       throw StateError('No unanswered Card is showing');
     }
-    if (_submitting) throw StateError('An answer is already being saved');
-    _submitting = true;
+    if (_busy) throw StateError('The previous action is still running');
+    _busy = true;
 
     try {
       final now = _clock();
@@ -225,7 +227,7 @@ class ReviewSession {
       }
       return review;
     } finally {
-      _submitting = false;
+      _busy = false;
     }
   }
 
@@ -237,12 +239,18 @@ class ReviewSession {
   /// Leaves the answered Card for the next due Card or this Round's retry; when
   /// neither remains, the Round recap is shown.
   Future<void> next() async {
-    if (_lastReview == null) return;
-    _lastReview = null;
+    if (_lastReview == null || _busy) return;
 
-    final now = _clock();
-    await _syncDay(now);
-    await _advance(now);
+    _busy = true;
+    try {
+      final now = _clock();
+      await _syncDay(now);
+      await _advance(now);
+      // Cleared last, so the answered Card never looks unanswered meanwhile.
+      _lastReview = null;
+    } finally {
+      _busy = false;
+    }
   }
 
   /// Starts the next Round from the recap; a no-op outside a recap.
@@ -309,12 +317,12 @@ class ReviewSession {
   /// Restores the Card's previous SRS state and removes the answer from the
   /// current Round. Only the answer just given can be undone.
   Future<void> undo() async {
-    if (_undoing) return;
+    if (_busy) return;
     final card = _current;
     final review = _lastReview;
     if (card == null || review == null) return;
 
-    _undoing = true;
+    _busy = true;
     try {
       await reviews.undo(card.card);
       _roundAnswers.removeLast();
@@ -355,7 +363,7 @@ class ReviewSession {
         );
       }
     } finally {
-      _undoing = false;
+      _busy = false;
     }
   }
 
@@ -449,9 +457,9 @@ class ReviewSession {
       return;
     }
 
+    final remaining = await _remaining();
     _current = null;
     _lastReview = null;
-    final remaining = await _remaining();
     _recap = RoundRecap(
       roundNo: _roundNo,
       answers: List.unmodifiable(_roundAnswers),
@@ -517,9 +525,4 @@ DateTime studyDayStart(DateTime now, int boundaryHour) {
     start = DateTime(local.year, local.month, local.day - 1, boundaryHour);
   }
   return start;
-}
-
-DateTime studyDayEnd(DateTime now, int boundaryHour) {
-  final start = studyDayStart(now, boundaryHour);
-  return DateTime(start.year, start.month, start.day + 1, boundaryHour);
 }

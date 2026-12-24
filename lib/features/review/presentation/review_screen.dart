@@ -34,7 +34,6 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
   Object? _error;
   bool _loading = true;
   bool _reporting = false;
-  bool _submitting = false;
 
   @override
   void initState() {
@@ -138,9 +137,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
 
   Future<void> _select(SessionCard sessionCard, String option) async {
     final session = _session;
-    if (session == null || session.lastReview != null || _submitting) return;
+    if (session == null || session.lastReview != null || session.busy) return;
 
-    _submitting = true;
     _responseTime.stop();
     unawaited(HapticFeedback.lightImpact());
 
@@ -155,8 +153,6 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context).loadError)),
       );
-    } finally {
-      _submitting = false;
     }
   }
 

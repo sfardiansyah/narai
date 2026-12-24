@@ -212,7 +212,7 @@ void main() {
       everyElement(matches(RegExp(r'^[\u30a0-\u30ffー]+$'))),
     );
     expect(await decoys.poolFor(saved.id, Face.kanji), isNull);
-    expect(await DriftStudyRepository(db).dueCount(now), 2);
+    expect(await DriftStudyRepository(db).dueCards(now), hasLength(2));
   });
 
   test('meaning Decoys exclude an Entry read the same way', () async {

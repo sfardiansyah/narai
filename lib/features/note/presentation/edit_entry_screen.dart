@@ -119,6 +119,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
       final pool = decoys == null
           ? null
           : await decoys.poolFor(_entry.id, face);
+      if (!mounted) return;
       final items = pool?.decoys ?? const <String>[];
       _originalPools[face] = items;
       final controllers = _poolControllers[face]!;
@@ -141,15 +142,16 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
         _exampleTr.text != entry.exampleTr ||
         _writingType != entry.writingType ||
         _kanjiEnabled != entry.kanjiEnabled ||
-        Face.values.any((face) {
-          final original = _originalPools[face] ?? const <String>[];
-          final fields = _poolControllers[face]!;
-          return [
-            for (var index = 0; index < fields.length; index++)
-              fields[index].text !=
-                  (index < original.length ? original[index] : ''),
-          ].contains(true);
-        });
+        Face.values.any(_poolEdited);
+  }
+
+  bool _poolEdited(Face face) {
+    final original = _originalPools[face] ?? const <String>[];
+    final fields = _poolControllers[face]!;
+    return [
+      for (var index = 0; index < fields.length; index++)
+        fields[index].text != (index < original.length ? original[index] : ''),
+    ].contains(true);
   }
 
   /// The Decoy fields in screen order, so Next skips the regenerate buttons.
@@ -206,6 +208,12 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
           _entry = entry;
           final rejected = <String>[];
           final editPool = ref.read(editDecoyPoolProvider);
+          // The edit may have rewritten pools. Show the new Decoys in case the
+          // form stays open, or a later save could write the old ones back.
+          await _loadPools([
+            for (final face in Face.values)
+              if (!_poolEdited(face)) face,
+          ]);
           if (editPool != null) {
             for (final face in Face.values) {
               final items = [

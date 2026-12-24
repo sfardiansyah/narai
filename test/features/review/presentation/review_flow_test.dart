@@ -45,6 +45,11 @@ void main() {
         );
   }
 
+  void useLocale(WidgetTester tester, Locale locale) {
+    tester.binding.platformDispatcher.localesTestValue = [locale];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+  }
+
   Future<void> pumpApp(WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -68,8 +73,7 @@ void main() {
   testWidgets('reviews a due Card and keeps the Review after restart', (
     tester,
   ) async {
-    tester.binding.platformDispatcher.localesTestValue = const [Locale('id')];
-    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    useLocale(tester, const Locale('id'));
 
     await pumpApp(tester);
 
@@ -111,8 +115,7 @@ void main() {
   testWidgets('a double tap on an option saves one Review without an error', (
     tester,
   ) async {
-    tester.binding.platformDispatcher.localesTestValue = const [Locale('id')];
-    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    useLocale(tester, const Locale('id'));
 
     await pumpApp(tester);
     await tester.tap(find.byKey(const Key('deck.startReview')));
@@ -129,8 +132,7 @@ void main() {
   testWidgets('undo restores the unanswered Card and removes the Review', (
     tester,
   ) async {
-    tester.binding.platformDispatcher.localesTestValue = const [Locale('id')];
-    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    useLocale(tester, const Locale('id'));
 
     await pumpApp(tester);
     await tester.tap(find.byKey(const Key('deck.startReview')));
@@ -153,8 +155,7 @@ void main() {
   testWidgets(
     'a wrong Card extends its Round and revisits once in a later Round',
     (tester) async {
-      tester.binding.platformDispatcher.localesTestValue = const [Locale('en')];
-      addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+      useLocale(tester, const Locale('en'));
       await DriftSettingsRepository(db).save(const AppSettings(roundSize: 1));
 
       await pumpApp(tester);
@@ -217,8 +218,7 @@ void main() {
   testWidgets('finishing early keeps a wrong Card due for the next session', (
     tester,
   ) async {
-    tester.binding.platformDispatcher.localesTestValue = const [Locale('en')];
-    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    useLocale(tester, const Locale('en'));
     await DriftSettingsRepository(db).save(const AppSettings(roundSize: 1));
 
     await pumpApp(tester);
@@ -263,8 +263,7 @@ void main() {
   });
 
   testWidgets('a Round recap ends the session with its totals', (tester) async {
-    tester.binding.platformDispatcher.localesTestValue = const [Locale('id')];
-    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    useLocale(tester, const Locale('id'));
     await DriftSettingsRepository(db).save(const AppSettings(roundSize: 1));
 
     await pumpApp(tester);
@@ -289,8 +288,7 @@ void main() {
   testWidgets('reopening review does not replay an answered Card', (
     tester,
   ) async {
-    tester.binding.platformDispatcher.localesTestValue = const [Locale('id')];
-    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    useLocale(tester, const Locale('id'));
 
     await pumpApp(tester);
 
@@ -313,8 +311,7 @@ void main() {
   testWidgets('background time is excluded from the response time', (
     tester,
   ) async {
-    tester.binding.platformDispatcher.localesTestValue = const [Locale('id')];
-    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    useLocale(tester, const Locale('id'));
 
     await pumpApp(tester);
     await tester.tap(find.byKey(const Key('deck.startReview')));
@@ -339,8 +336,7 @@ void main() {
   testWidgets('two due directions of one Entry are reviewed independently', (
     tester,
   ) async {
-    tester.binding.platformDispatcher.localesTestValue = const [Locale('id')];
-    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    useLocale(tester, const Locale('id'));
     await addReadingDirection(
       buriedUntil: DateTime.now().add(const Duration(days: 1)),
     );
@@ -371,8 +367,7 @@ void main() {
   testWidgets('an unanswered direction remains after restarting review', (
     tester,
   ) async {
-    tester.binding.platformDispatcher.localesTestValue = const [Locale('id')];
-    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    useLocale(tester, const Locale('id'));
     await addReadingDirection(
       buriedUntil: DateTime.now().add(const Duration(days: 1)),
     );
@@ -410,8 +405,7 @@ void main() {
   testWidgets('shows round position and keeps answered actions on screen', (
     tester,
   ) async {
-    tester.binding.platformDispatcher.localesTestValue = const [Locale('en')];
-    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    useLocale(tester, const Locale('en'));
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -442,8 +436,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    tester.binding.platformDispatcher.localesTestValue = const [Locale('en')];
-    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    useLocale(tester, const Locale('en'));
     await pumpApp(tester);
     await tester.tap(find.byKey(const Key('deck.startReview')));
     await tester.pumpAndSettle();
@@ -476,8 +469,7 @@ void main() {
   });
 
   testWidgets('a round can end before its configured size', (tester) async {
-    tester.binding.platformDispatcher.localesTestValue = const [Locale('id')];
-    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    useLocale(tester, const Locale('id'));
     await DriftSettingsRepository(db)
         .save(const AppSettings(roundSize: 7, dailyReviews: 1));
 
@@ -500,8 +492,7 @@ void main() {
   testWidgets('finishing early shows a summary before returning', (
     tester,
   ) async {
-    tester.binding.platformDispatcher.localesTestValue = const [Locale('en')];
-    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    useLocale(tester, const Locale('en'));
     await addReadingDirection(
       buriedUntil: DateTime.now().add(const Duration(days: 1)),
     );
@@ -529,8 +520,7 @@ void main() {
   testWidgets('falls back to English when the device is in English', (
     tester,
   ) async {
-    tester.binding.platformDispatcher.localesTestValue = const [Locale('en')];
-    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    useLocale(tester, const Locale('en'));
 
     await pumpApp(tester);
 
@@ -572,8 +562,7 @@ void main() {
   testWidgets('falls back to English for an unsupported device language', (
     tester,
   ) async {
-    tester.binding.platformDispatcher.localesTestValue = const [Locale('ja')];
-    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    useLocale(tester, const Locale('ja'));
 
     await pumpApp(tester);
 
@@ -610,8 +599,7 @@ void main() {
           );
       await seedGlossDirection(Face.reading, const ['ねご', 'ねか', 'ねけ']);
 
-      tester.binding.platformDispatcher.localesTestValue = [locale];
-      addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+      useLocale(tester, locale);
       await tester.pumpWidget(const SizedBox.shrink());
       await pumpApp(tester);
       await tester.tap(find.byKey(const Key('deck.startReview')));
@@ -624,8 +612,7 @@ void main() {
   });
 
   testWidgets('a kanji answer uses the kanji prompt', (tester) async {
-    tester.binding.platformDispatcher.localesTestValue = const [Locale('en')];
-    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    useLocale(tester, const Locale('en'));
     await seedGlossDirection(Face.kanji, const ['犬', '鳥', '魚']);
 
     await pumpApp(tester);

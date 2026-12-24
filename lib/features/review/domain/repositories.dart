@@ -22,9 +22,6 @@ abstract interface class StudyRepository {
   /// The Card's current state, used to refresh an in-session requeue.
   Future<Card?> cardById(int id);
 
-  /// How many ready Cards are due at or before [now], ignoring [skip].
-  Future<int> dueCount(DateTime now, {int? deckId});
-
   /// Whether any Card of [entryId] has ever been reviewed.
   Future<bool> hasReviews(int entryId);
 

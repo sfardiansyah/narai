@@ -52,19 +52,6 @@ void main() {
     },
   );
 
-  test(
-    'the pack carries an FTS5 index over headword, reading and definition',
-    () {
-      final db = sqlite3.open(pack.path, mode: OpenMode.readOnly);
-      addTearDown(db.close);
-
-      final rows = db.select(
-        "SELECT headword FROM words_fts WHERE words_fts MATCH 'cat'",
-      );
-      expect(rows.map((row) => row['headword']), contains('猫'));
-    },
-  );
-
   test('homophones returns the words sharing a reading', () async {
     final source = SqliteDictionarySource.open(pack);
     addTearDown(source.close);

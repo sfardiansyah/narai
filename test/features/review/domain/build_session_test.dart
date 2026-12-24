@@ -200,9 +200,6 @@ class FakeStudy implements StudyRepository {
       cards.where((card) => card.id == id).firstOrNull;
 
   @override
-  Future<int> dueCount(DateTime now, {int? deckId}) async => cards.length;
-
-  @override
   Future<bool> hasReviews(int entryId) async => false;
 
   @override

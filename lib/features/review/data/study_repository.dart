@@ -57,33 +57,6 @@ class DriftStudyRepository implements StudyRepository {
   }
 
   @override
-  Future<int> dueCount(DateTime now, {int? deckId}) async {
-    final count = db.cards.id.count();
-    final query =
-        db.selectOnly(db.cards).join([
-            innerJoin(
-              db.decoyPools,
-              db.decoyPools.entryId.equalsExp(db.cards.entryId) &
-                  db.decoyPools.face.equalsExp(db.cards.answerFace) &
-                  db.decoyPools.status.equals('ready'),
-            ),
-            innerJoin(db.entries, db.entries.id.equalsExp(db.cards.entryId)),
-            innerJoin(db.decks, db.decks.id.equalsExp(db.entries.deckId)),
-          ])
-          ..addColumns([count])
-          ..where(
-            db.cards.due.isSmallerOrEqualValue(now) &
-                db.cards.suspended.equals(false) &
-                _enabledDirection(),
-          );
-    if (deckId != null) {
-      query.where(db.entries.deckId.equals(deckId));
-    }
-    final row = await query.getSingle();
-    return row.read(count) ?? 0;
-  }
-
-  @override
   Future<bool> hasReviews(int entryId) async {
     final row =
         await (db.select(db.reviewLogs).join([

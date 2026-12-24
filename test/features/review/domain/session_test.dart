@@ -360,6 +360,30 @@ void main() {
     expect(session.totals.answers, 1);
   });
 
+  test(
+    'the answered Card stays answered until the next one is ready',
+    () async {
+      final study = FakeStudy(2);
+      final session = sessionFor(study, FakeReviews(study));
+      await session.start();
+      final answered = session.current;
+      await session.submit('kucing', 500);
+
+      final advancing = session.next();
+      expect(session.current, same(answered));
+      expect(session.lastReview, isNotNull);
+      expect(session.busy, isTrue);
+      await session.next();
+      await session.undo();
+      await advancing;
+
+      expect(session.busy, isFalse);
+      expect(session.lastReview, isNull);
+      expect(session.current!.card.id, isNot(answered!.card.id));
+      expect(session.totals.answers, 1);
+    },
+  );
+
   test('two undo calls remove only one answer', () async {
     final study = FakeStudy(2);
     final reviews = FakeReviews(study);
@@ -494,9 +518,7 @@ void main() {
     final after = DateTime(2026, 12, 8, 5);
 
     expect(studyDayStart(before, 4), DateTime(2026, 12, 7, 4));
-    expect(studyDayEnd(before, 4), DateTime(2026, 12, 8, 4));
     expect(studyDayStart(after, 4), DateTime(2026, 12, 8, 4));
-    expect(studyDayEnd(after, 4), DateTime(2026, 12, 9, 4));
   });
 }
 
@@ -581,11 +603,6 @@ class FakeStudy implements StudyRepository {
   @override
   Future<Card?> cardById(int id) async =>
       cards.where((card) => card.id == id).firstOrNull;
-
-  @override
-  Future<int> dueCount(DateTime now, {int? deckId}) async => cards
-      .where((card) => !answered.contains(card.id) && !card.due!.isAfter(now))
-      .length;
 
   @override
   Future<bool> hasReviews(int entryId) async =>
