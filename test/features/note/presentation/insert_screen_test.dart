@@ -330,6 +330,52 @@ void main() {
     expect(source.calls, 1);
   });
 
+  testWidgets('confirming kana unchanged looks it up once', (tester) async {
+    final source = CountingReadingSource();
+    await tester.pumpWidget(app(source: source));
+    await tester.pumpAndSettle();
+    await tester.showKeyboard(find.byKey(_kanjiField));
+    const typed = TextEditingValue(
+      text: 'ねこ',
+      selection: TextSelection.collapsed(offset: 2),
+      composing: TextRange(start: 0, end: 2),
+    );
+    tester.testTextInput.updateEditingValue(typed);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(source.calls, 0);
+
+    // The IME commits the same text: only the composing range changes.
+    tester.testTextInput.updateEditingValue(
+      typed.copyWith(composing: TextRange.empty),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(source.calls, 1);
+  });
+
+  testWidgets('tapping a suggestion while composing keeps the selection', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(_kanjiField), '猫');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '猫た',
+        selection: TextSelection.collapsed(offset: 2),
+        composing: TextRange(start: 1, end: 2),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.text('猫'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(textOf(tester, _kanjiField), '猫');
+    expect(textOf(tester, _readingField), 'ねこ');
+  });
+
   testWidgets(
     'picking a candidate fills POS, writing type and the gloss hint',
     (tester) async {

@@ -59,6 +59,7 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
   List<DictionaryWord>? _matches;
   bool _failed = false;
   bool _notReady = false;
+  bool _composing = false;
   bool _readingEdited = false;
   bool _saving = false;
   bool _suggesting = false;
@@ -70,6 +71,20 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
   String? _hint;
   String _exampleJa = '';
   String _exampleTr = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _kanji.addListener(_onKanjiCommitted);
+  }
+
+  /// Confirming IME text unchanged, as with plain kana, alters only the
+  /// composing range, which `TextField.onChanged` does not report.
+  void _onKanjiCommitted() {
+    if (_composing && !_kanji.value.composing.isValid) {
+      _onKanjiChanged(_kanji.text);
+    }
+  }
 
   @override
   void dispose() {
@@ -91,7 +106,8 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
 
   void _onKanjiChanged(String text) {
     _debounce?.cancel();
-    if (_kanji.value.composing.isValid) {
+    _composing = _kanji.value.composing.isValid;
+    if (_composing) {
       _request++;
       return;
     }
@@ -144,6 +160,7 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
 
   /// Empties the form for the next word after a save.
   void _reset() {
+    _composing = false;
     _debounce?.cancel();
     _request++;
     _suggestRequest++;
@@ -227,6 +244,7 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
       word.uk ? WritingType.kana : writingTypeFor(word.headword);
 
   void _select(DictionaryWord word) {
+    _composing = false;
     _debounce?.cancel();
     _request++;
     setState(() {
