@@ -145,6 +145,11 @@ class AppLocalizationsId extends AppLocalizations {
   String get regenerateError => 'Pengecoh gagal dibuat ulang.';
 
   @override
+  String decoysRejected(String items) {
+    return 'Tidak disimpan: $items. Pengecoh harus berbeda dari jawaban dan pengecoh lain, dengan panjang dan aksara yang mirip.';
+  }
+
+  @override
   String reviewCount(int count) {
     return 'Ulasan tersimpan: $count';
   }
@@ -494,6 +499,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get providerDailyCostCap => 'Batas biaya harian (USD)';
 
   @override
+  String get providerCostCapHint => 'Perkiraan dari harga model bawaan.';
+
+  @override
   String get providerPriority => 'Prioritas (kecil lebih dulu)';
 
   @override
@@ -539,6 +547,10 @@ class AppLocalizationsId extends AppLocalizations {
       'Isi label, model, dan URL dasar. Batas harus lebih dari nol.';
 
   @override
+  String get insecureBaseUrl =>
+      'Gunakan alamat https://. http:// hanya boleh untuk localhost dan jaringan pribadi.';
+
+  @override
   String get noApiKey => 'Tambahkan kunci API dulu.';
 
   @override
@@ -555,8 +567,13 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String usageTokensToday(String tokens) {
+    return 'Hari ini: $tokens token';
+  }
+
+  @override
   String usageToday(String tokens, String cost) {
-    return 'Hari ini: $tokens token · ~$cost';
+    return 'Hari ini: $tokens token · ~$cost (perkiraan, model bawaan)';
   }
 
   @override

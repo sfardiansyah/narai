@@ -190,6 +190,51 @@ void main() {
     );
   });
 
+  test('all counts only the new Entries still allowed today', () async {
+    final deck = await decks.create(
+      name: 'Indonesian',
+      language: GlossLanguage.id,
+      now: now,
+    );
+    for (final (kanji, reading) in const [
+      ('猫', 'ねこ'),
+      ('犬', 'いぬ'),
+      ('鳥', 'とり'),
+    ]) {
+      final entry = Entry(
+        id: 0,
+        kanji: kanji,
+        reading: reading,
+        gloss: reading,
+        glossLanguage: GlossLanguage.id,
+      );
+      final saved = await DriftEntryRepository(db)
+          .add(deck.id, entry, materialiseCards(entry), now);
+      for (final face in Face.values) {
+        await db
+            .into(db.decoyPools)
+            .insert(
+              DecoyPoolsCompanion.insert(
+                entryId: saved.id,
+                face: face.name,
+                items: jsonEncode(['a', 'b', 'c']),
+                status: const Value('ready'),
+                updatedAt: now,
+              ),
+            );
+      }
+    }
+
+    // Each new Entry has four unlocked Cards.
+    expect(
+      (await decks.all(
+        now.add(const Duration(minutes: 1)),
+        settings: const AppSettings(dailyNewEntries: 2),
+      )).single.dueCount,
+      8,
+    );
+  });
+
   test('byId returns the stored Deck or null', () async {
     final deck = await decks.create(
       name: 'Test',

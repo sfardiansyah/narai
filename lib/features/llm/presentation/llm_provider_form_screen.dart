@@ -14,6 +14,8 @@ const _keyField = Key('llm.key');
 const _modelField = Key('llm.model');
 const _baseUrlField = Key('llm.baseUrl');
 const _typeField = Key('llm.type');
+const _tokenCapField = Key('llm.tokenCap');
+const _costCapField = Key('llm.costCap');
 
 /// Adds or edits one provider. The API key goes to secure storage only after
 /// the provider row exists, so it never appears in the database.
@@ -93,6 +95,12 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
     super.dispose();
   }
 
+  /// A custom provider's price is unknown, so a dollar cap would never trigger.
+  bool get _hasCostCap => _type != LlmProviderType.custom;
+
+  bool get _insecureBaseUrl =>
+      _type == LlmProviderType.custom && !isSafeEndpoint(_baseUrl.text);
+
   LlmProvider _formProvider() => LlmProvider(
     id: _editing?.id,
     type: _type,
@@ -102,7 +110,7 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
     priority: int.tryParse(_priority.text.trim()) ?? 0,
     enabled: _enabled,
     dailyTokenCap: _positiveInt(_tokenCap.text),
-    dailyCostCap: _positiveDouble(_costCap.text),
+    dailyCostCap: _hasCostCap ? _positiveDouble(_costCap.text) : null,
     aiConsented: _consented,
   );
 
@@ -136,6 +144,10 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
       return;
     }
     if (!mounted) return;
+    if (_insecureBaseUrl) {
+      _show(l10n.insecureBaseUrl);
+      return;
+    }
     if (!_consentCoversDraft()) {
       final provider = _label.text.trim().isEmpty
           ? _type.label
@@ -183,9 +195,14 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
         _model.text.trim().isEmpty ||
         ((_tokenCap.text.trim().isNotEmpty) &&
             _positiveInt(_tokenCap.text) == null) ||
-        ((_costCap.text.trim().isNotEmpty) &&
+        (_hasCostCap &&
+            _costCap.text.trim().isNotEmpty &&
             _positiveDouble(_costCap.text) == null)) {
       _show(l10n.invalidProvider);
+      return;
+    }
+    if (_insecureBaseUrl) {
+      _show(l10n.insecureBaseUrl);
       return;
     }
     if (!_consentCoversDraft() && (_key.text.trim().isNotEmpty || _hasKey)) {
@@ -313,9 +330,11 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
             ),
             const SizedBox(height: 16),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: TextField(
+                    key: _tokenCapField,
                     controller: _tokenCap,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
@@ -323,18 +342,23 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: _costCap,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: InputDecoration(
-                      labelText: l10n.providerDailyCostCap,
+                if (_hasCostCap) ...[
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      key: _costCapField,
+                      controller: _costCap,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: l10n.providerDailyCostCap,
+                        helperText: l10n.providerCostCapHint,
+                        helperMaxLines: 3,
+                      ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
             const SizedBox(height: 16),

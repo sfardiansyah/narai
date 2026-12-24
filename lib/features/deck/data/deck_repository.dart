@@ -6,7 +6,6 @@ import '../../note/data/entry_repository.dart';
 import '../../note/domain/card.dart';
 import '../../review/data/review_repository.dart';
 import '../../review/data/study_repository.dart';
-import '../../review/domain/build_session.dart';
 import '../../review/domain/session.dart';
 import '../../settings/domain/settings.dart';
 import '../domain/deck.dart';
@@ -62,25 +61,20 @@ class DriftDeckRepository implements DeckRepository {
     }
 
     final reviews = DriftReviewRepository(db);
-    final dayStart = studyDayStart(now, settings.dayBoundaryHour);
-    final reviewsToday = await reviews.countSince(dayStart);
-    final newEntriesToday = await reviews.countNewEntriesSince(dayStart);
-    final allowNew = newEntriesToday < settings.dailyNewEntries;
-    final build = BuildSession(DriftStudyRepository(db));
+    final study = DriftStudyRepository(db);
 
     return [
       for (final row in deckRows)
         DeckWithCounts(
           deck: _toDeck(row),
           entryCount: entriesPerDeck[row.id] ?? 0,
-          dueCount: reviewsToday >= settings.dailyReviews
-              ? 0
-              : await build.count(
-                  now,
-                  deckId: row.id,
-                  settings: settings,
-                  allowNew: allowNew,
-                ),
+          dueCount: await eligibleDueCount(
+            study: study,
+            reviews: reviews,
+            now: now,
+            settings: settings,
+            deckId: row.id,
+          ),
         ),
     ];
   }

@@ -145,6 +145,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get regenerateError => 'Could not regenerate decoys.';
 
   @override
+  String decoysRejected(String items) {
+    return 'Not saved: $items. A decoy must differ from the answer and the other decoys, with a similar length and script.';
+  }
+
+  @override
   String reviewCount(int count) {
     return 'Reviews saved: $count';
   }
@@ -495,6 +500,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providerDailyCostCap => 'Daily cost cap (USD)';
 
   @override
+  String get providerCostCapHint =>
+      'Estimated from the default model\'s price.';
+
+  @override
   String get providerPriority => 'Priority (lower first)';
 
   @override
@@ -540,6 +549,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Fill in the label, model and base URL. Caps must be greater than zero.';
 
   @override
+  String get insecureBaseUrl =>
+      'Use an https:// address. http:// is only allowed for localhost and private networks.';
+
+  @override
   String get noApiKey => 'Add an API key first.';
 
   @override
@@ -556,8 +569,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String usageTokensToday(String tokens) {
+    return 'Today: $tokens tokens';
+  }
+
+  @override
   String usageToday(String tokens, String cost) {
-    return 'Today: $tokens tokens · ~$cost';
+    return 'Today: $tokens tokens · ~$cost (estimate, default model)';
   }
 
   @override

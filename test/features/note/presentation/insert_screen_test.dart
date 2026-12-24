@@ -396,6 +396,35 @@ void main() {
     ]);
   });
 
+  testWidgets('a rejected decoy keeps the form open and names it', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final entries = FakeEntryRepository();
+    await tester.pumpWidget(app(entries: entries));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(_kanjiField), '猫');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(_glossField), 'kucing');
+    await tester.tap(find.byKey(const Key('entry.decoys')));
+    await tester.pump();
+    await tester.enterText(find.byKey(decoyField(0)), 'kucingan');
+    await tester.tap(find.byKey(_saveButton));
+    await tester.pumpAndSettle();
+
+    expect(entries.entries, isEmpty);
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.textContaining('kucingan'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('at most ten candidates are shown and exact matches come first', (
     tester,
   ) async {
@@ -606,7 +635,7 @@ void main() {
     await tester.enterText(find.byKey(_glossField), 'kucing manual');
     await tester.tap(find.byKey(const Key('entry.decoys')));
     await tester.pump();
-    await tester.enterText(find.byKey(decoyField(0)), 'pengecoh manual');
+    await tester.enterText(find.byKey(decoyField(0)), 'burung');
 
     await tester.ensureVisible(find.byKey(_suggestButton));
     await tester.tap(find.byKey(_suggestButton));
@@ -617,7 +646,7 @@ void main() {
       findsOneWidget,
     );
     expect(textOf(tester, _glossField), 'kucing manual');
-    expect(textOf(tester, decoyField(0)), 'pengecoh manual');
+    expect(textOf(tester, decoyField(0)), 'burung');
     expect(find.byKey(_suggestionCard), findsNothing);
 
     await tester.tap(find.byKey(_saveButton));

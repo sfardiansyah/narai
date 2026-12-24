@@ -245,6 +245,44 @@ void main() {
     );
   });
 
+  testWidgets('a rejected Decoy keeps the editor open and names it', (
+    tester,
+  ) async {
+    await pumpUpgradeEditor(tester);
+
+    for (final (index, value) in const [
+      (0, 'meja'),
+      (1, 'kucingan'),
+      (2, 'pintu'),
+    ]) {
+      await tester.enterText(
+        find.byKey(poolDecoyField(Face.gloss, index)),
+        value,
+      );
+    }
+    await tester.tap(find.byKey(const Key('entry.save')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('entry.save')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.textContaining('kucingan'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byKey(poolDecoyField(Face.gloss, 1)), 'kursi');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('entry.save')));
+    await tester.pumpAndSettle();
+
+    final pools = await db.select(db.decoyPools).get();
+    final gloss = pools.singleWhere((pool) => pool.face == Face.gloss.name);
+    expect(jsonDecode(gloss.items), ['meja', 'kursi', 'pintu']);
+    expect(gloss.source, DecoySources.manual);
+  });
+
   testWidgets('regenerating a pool schedules the LLM decoy upgrade', (
     tester,
   ) async {

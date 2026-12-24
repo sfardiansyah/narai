@@ -7,7 +7,8 @@ import 'decoy_validator.dart';
 import 'repositories.dart';
 
 /// Saves a user-edited Decoy Pool. Saving always marks it `manual`, so the
-/// LLM upgrade never overwrites it.
+/// LLM upgrade never overwrites it. Returns the Decoys that were rejected; when
+/// there are any, nothing is saved and the stored pool stays reviewable.
 class EditDecoyPool {
   const EditDecoyPool(
     this.decoys, {
@@ -19,7 +20,7 @@ class EditDecoyPool {
   final ReadingSource readings;
   final DecoyValidator validator;
 
-  Future<void> call({
+  Future<List<String>> call({
     required Entry entry,
     required Face answerFace,
     required List<String> decoys,
@@ -35,6 +36,8 @@ class EditDecoyPool {
       forbidden: forbidden,
       requireKanjiShape: false,
     );
+    final rejected = DecoyValidator.rejected(decoys, items);
+    if (rejected.isNotEmpty) return rejected;
     await this.decoys.savePool(
       entryId: entry.id,
       answerFace: answerFace,
@@ -47,5 +50,6 @@ class EditDecoyPool {
       promptVersion: '',
       now: now,
     );
+    return const [];
   }
 }

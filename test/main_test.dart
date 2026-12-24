@@ -1,9 +1,15 @@
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:narai/features/dictionary/domain/dictionary.dart';
 import 'package:narai/core/database/database.dart';
+import 'package:narai/core/di/providers.dart';
+import 'package:narai/features/decoy/data/decoy_repository.dart';
+import 'package:narai/features/decoy/domain/upgrade_decoy_pools.dart';
 import 'package:narai/main.dart';
+
+import 'support/fake_llm_client.dart';
 
 void main() {
   testWidgets('a failed startup shows retry and recovers', (tester) async {
@@ -13,6 +19,11 @@ void main() {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
     var attempts = 0;
+    final upgrade = UpgradeDecoyPools(
+      decoys: DriftDecoyRepository(db),
+      llm: FakeLlmClient('{}'),
+      readings: const _EmptyReadingSource(),
+    );
 
     await tester.pumpWidget(
       StartupApp(
@@ -24,6 +35,7 @@ void main() {
             reading: const _EmptyReadingSource(),
             dictionary: null,
             reminders: null,
+            upgrade: upgrade,
           );
         },
       ),
@@ -37,6 +49,11 @@ void main() {
 
     expect(attempts, 2);
     expect(find.text('Decks'), findsOneWidget);
+    // Startup and the screens share one job, so no batch is sent twice.
+    final container = ProviderScope.containerOf(
+      tester.element(find.text('Decks')),
+    );
+    expect(container.read(upgradeDecoyPoolsProvider), same(upgrade));
   });
 }
 

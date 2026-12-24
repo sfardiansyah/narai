@@ -37,7 +37,9 @@ The app sends them directly to the AI provider the user chose, only after the
 user adds that provider's API key and accepts the in-app consent notice. The
 data is shared with that third-party provider for app functionality; the
 developer never receives it. The user can revoke consent per provider at any
-time, and AI features are optional. Data is encrypted in transit (HTTPS).
+time, and AI features are optional. Data is encrypted in transit (HTTPS),
+except to a custom provider address the user enters on the device or a private
+network, which may use plain HTTP.
 
 ## Data types that are not collected
 

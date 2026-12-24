@@ -196,6 +196,20 @@ void main() {
     expect(entries.decoys[saved.id], ['anjing', 'burung', 'ikan']);
   });
 
+  test('a rejected manual decoy stops the save', () async {
+    final result = await insertEntry(
+      deck: deck,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      now: now,
+      manualDecoys: const ['anjing', 'kucingan', 'ikan'],
+    );
+
+    expect((result as RejectedDecoys).decoys, ['kucingan']);
+    expect(entries.entries, isEmpty);
+  });
+
   test('example sentence and translation reach the Entry trimmed', () async {
     final result = await insertEntry(
       deck: deck,

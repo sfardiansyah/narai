@@ -88,7 +88,11 @@ void main() {
 
     await tester.enterText(find.byKey(const Key('llm.label')), 'My DeepSeek');
     await tester.enterText(find.byKey(const Key('llm.key')), 'sk-secret');
-    await tester.ensureVisible(find.byKey(const Key('llm.test')));
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('llm.test')),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byKey(const Key('llm.test')));
     await tester.pumpAndSettle();
 
@@ -240,6 +244,63 @@ void main() {
     expect(keys.values[saved.id], 'sk-stored');
   });
 
+  testWidgets('a custom provider needs HTTPS outside private networks', (
+    tester,
+  ) async {
+    await pumpScreen(tester);
+    await tester.tap(find.byKey(const Key('llm.add')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('llm.costCap')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('llm.type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Custom (OpenAI-compatible)').last);
+    await tester.pumpAndSettle();
+
+    // The price is unknown, so a dollar cap could never trigger.
+    expect(find.byKey(const Key('llm.costCap')), findsNothing);
+    expect(find.byKey(const Key('llm.tokenCap')), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('llm.model')), 'model');
+    await tester.enterText(
+      find.byKey(const Key('llm.baseUrl')),
+      'http://llm.example/v1',
+    );
+    await tester.enterText(find.byKey(const Key('llm.key')), 'sk-secret');
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('llm.test')),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const Key('llm.test')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Use an https:// address'), findsOneWidget);
+    expect(connection.tested, isEmpty);
+
+    await tester.tap(find.byKey(const Key('llm.save')));
+    await tester.pumpAndSettle();
+    expect(await repository.providers(), isEmpty);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('llm.baseUrl')),
+      -100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(
+      find.byKey(const Key('llm.baseUrl')),
+      'http://192.168.1.5:11434/v1',
+    );
+    await tester.tap(find.byKey(const Key('llm.save')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agree'));
+    await tester.pumpAndSettle();
+    expect(
+      (await repository.providers()).single.baseUrl,
+      'http://192.168.1.5:11434/v1',
+    );
+    expect(find.textContaining('Today: 0 tokens'), findsOneWidget);
+    expect(find.textContaining(r'$'), findsNothing);
+  });
+
   testWidgets('testing a provider after an endpoint change asks again', (
     tester,
   ) async {
@@ -262,7 +323,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('OpenAI').last);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('llm.test')));
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('llm.test')),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byKey(const Key('llm.test')));
     await tester.pumpAndSettle();
 
@@ -331,7 +396,10 @@ void main() {
     await pumpScreen(tester);
 
     expect(find.textContaining('Today: 130 tokens'), findsOneWidget);
-    expect(find.textContaining('<\$0.01'), findsOneWidget);
+    expect(
+      find.textContaining('<\$0.01 (estimate, default model)'),
+      findsOneWidget,
+    );
     expect(find.textContaining('Decoy generation'), findsOneWidget);
     expect(
       find.text('Daily cap reached. Jobs are paused until tomorrow.'),

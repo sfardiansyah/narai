@@ -347,6 +347,12 @@ abstract class AppLocalizations {
   /// **'Pengecoh gagal dibuat ulang.'**
   String get regenerateError;
 
+  /// No description provided for @decoysRejected.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak disimpan: {items}. Pengecoh harus berbeda dari jawaban dan pengecoh lain, dengan panjang dan aksara yang mirip.'**
+  String decoysRejected(String items);
+
   /// No description provided for @reviewCount.
   ///
   /// In id, this message translates to:
@@ -977,6 +983,12 @@ abstract class AppLocalizations {
   /// **'Batas biaya harian (USD)'**
   String get providerDailyCostCap;
 
+  /// No description provided for @providerCostCapHint.
+  ///
+  /// In id, this message translates to:
+  /// **'Perkiraan dari harga model bawaan.'**
+  String get providerCostCapHint;
+
   /// No description provided for @providerPriority.
   ///
   /// In id, this message translates to:
@@ -1061,6 +1073,12 @@ abstract class AppLocalizations {
   /// **'Isi label, model, dan URL dasar. Batas harus lebih dari nol.'**
   String get invalidProvider;
 
+  /// No description provided for @insecureBaseUrl.
+  ///
+  /// In id, this message translates to:
+  /// **'Gunakan alamat https://. http:// hanya boleh untuk localhost dan jaringan pribadi.'**
+  String get insecureBaseUrl;
+
   /// No description provided for @noApiKey.
   ///
   /// In id, this message translates to:
@@ -1085,10 +1103,16 @@ abstract class AppLocalizations {
   /// **'Koneksi gagal: {error}'**
   String connectionFailed(String error);
 
+  /// No description provided for @usageTokensToday.
+  ///
+  /// In id, this message translates to:
+  /// **'Hari ini: {tokens} token'**
+  String usageTokensToday(String tokens);
+
   /// No description provided for @usageToday.
   ///
   /// In id, this message translates to:
-  /// **'Hari ini: {tokens} token · ~{cost}'**
+  /// **'Hari ini: {tokens} token · ~{cost} (perkiraan, model bawaan)'**
   String usageToday(String tokens, String cost);
 
   /// No description provided for @usageTask.

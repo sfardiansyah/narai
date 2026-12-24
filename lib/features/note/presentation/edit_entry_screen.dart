@@ -64,6 +64,9 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
   final _exampleJaFocus = FocusNode();
   final _exampleTrFocus = FocusNode();
   final _originalPools = <Face, List<String>>{};
+
+  /// The Entry as last saved; a rejected Decoy keeps the editor open after it.
+  late Entry _entry = widget.entry;
   late WritingType _writingType;
   late bool _kanjiEnabled;
   bool _loaded = false;
@@ -72,7 +75,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
   @override
   void initState() {
     super.initState();
-    final entry = widget.entry;
+    final entry = _entry;
     _kanji.text = entry.kanji;
     _reading.text = entry.reading;
     _gloss.text = entry.gloss;
@@ -115,7 +118,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
     for (final face in Face.values) {
       final pool = decoys == null
           ? null
-          : await decoys.poolFor(widget.entry.id, face);
+          : await decoys.poolFor(_entry.id, face);
       final items = pool?.decoys ?? const <String>[];
       _originalPools[face] = items;
       final controllers = _poolControllers[face]!;
@@ -129,7 +132,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
 
   bool get _isDirty {
     if (!_loaded) return false;
-    final entry = widget.entry;
+    final entry = _entry;
     return _kanji.text != entry.kanji ||
         _reading.text != entry.reading ||
         _gloss.text != entry.gloss ||
@@ -160,7 +163,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
   ];
 
   List<Face> get _answerFaces {
-    final faces = {for (final d in materialiseCards(widget.entry)) d.answer};
+    final faces = {for (final d in materialiseCards(_entry)) d.answer};
     return [
       for (final face in Face.values)
         if (faces.contains(face)) face,
@@ -182,7 +185,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
     try {
       final result = await ref.read(editEntryProvider)(
         deck: widget.deck,
-        original: widget.entry,
+        original: _entry,
         kanji: kanji,
         reading: _reading.text,
         gloss: gloss,
@@ -200,6 +203,8 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
           _show(l10n.duplicateEntry);
           return;
         case EntryEdited(:final entry):
+          _entry = entry;
+          final rejected = <String>[];
           final editPool = ref.read(editDecoyPoolProvider);
           if (editPool != null) {
             for (final face in Face.values) {
@@ -208,16 +213,24 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
                   if (controller.text.trim().isNotEmpty) controller.text.trim(),
               ];
               if (!listEquals(items, _originalPools[face] ?? const [])) {
-                await editPool(
+                final refused = await editPool(
                   entry: entry,
                   answerFace: face,
                   decoys: items,
                   now: now,
                 );
+                // A field this edit just hid cannot be corrected here.
+                if (_answerFaces.contains(face)) rejected.addAll(refused);
+                if (refused.isEmpty) _originalPools[face] = items;
               }
             }
           }
           if (!mounted) return;
+          if (rejected.isNotEmpty) {
+            setState(() => _saving = false);
+            _show(l10n.decoysRejected(rejected.join(', ')));
+            return;
+          }
           // The form is saved, so leave without the unsaved-changes check.
           final navigator = Navigator.of(context);
           if (navigator.canPop()) navigator.pop();
@@ -236,7 +249,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
     final now = DateTime.now();
     try {
       await fill.forEntry(
-        widget.entry,
+        _entry,
         deckId: widget.deck.id,
         answerFaces: {face},
         now: now,

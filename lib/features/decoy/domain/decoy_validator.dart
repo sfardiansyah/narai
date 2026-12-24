@@ -43,6 +43,18 @@ class DecoyValidator {
     return result;
   }
 
+  /// The typed [candidates] missing from [accepted], the result of [valid].
+  static List<String> rejected(
+    Iterable<String> candidates,
+    List<String> accepted,
+  ) {
+    final left = [...accepted];
+    return [
+      for (final candidate in candidates)
+        if (!left.remove(_clean(candidate))) candidate,
+    ];
+  }
+
   static String _clean(String value) =>
       value.trim().replaceAll(RegExp(r'\s+'), ' ');
 

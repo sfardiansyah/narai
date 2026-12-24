@@ -38,6 +38,57 @@ const _request = LlmRequest(
 );
 
 void main() {
+  test('only private addresses may be reached without HTTPS', () {
+    for (final url in const [
+      'https://api.example/v1',
+      'http://localhost:8080/v1',
+      'http://127.0.0.1/v1',
+      'http://10.0.0.2/v1',
+      'http://172.16.0.1/v1',
+      'http://172.31.255.1/v1',
+      'http://192.168.1.5:11434/v1',
+      'http://ollama.local/v1',
+      'http://[::1]:8080/v1',
+      'http://[fd12::1]/v1',
+    ]) {
+      expect(isSafeEndpoint(url), isTrue, reason: url);
+    }
+    for (final url in const [
+      'http://api.example/v1',
+      'http://10.evil.example/v1',
+      'http://localhost.evil.example/v1',
+      'http://172.32.0.1/v1',
+      'http://8.8.8.8/v1',
+      'http://localhost@evil.example/v1',
+      'http://[2001:db8::1]/v1',
+      'api.example/v1',
+      'https://',
+      'ftp://localhost/v1',
+      '',
+    ]) {
+      expect(isSafeEndpoint(url), isFalse, reason: url);
+    }
+  });
+
+  test('a stored public http address never receives the key', () async {
+    final transport = _FakeTransport([]);
+    await expectLater(
+      adapterFor(
+        _provider(LlmProviderType.custom, baseUrl: 'http://llm.example/v1'),
+        'sk-test',
+        transport: transport,
+      ).complete(_request),
+      throwsA(
+        isA<LlmFailure>().having(
+          (failure) => failure.kind,
+          'kind',
+          LlmFailureKind.invalidRequest,
+        ),
+      ),
+    );
+    expect(transport.calls, 0);
+  });
+
   test(
     'OpenAI-compatible sends a compact JSON request and reads usage',
     () async {

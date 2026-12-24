@@ -4,47 +4,64 @@ import 'settings.dart';
 
 /// The platform's local-notification boundary.
 abstract interface class ReminderScheduler {
-  /// Cancels any reminder the app has already scheduled.
+  /// Cancels every reminder the app has already scheduled.
   Future<void> cancel();
 
   /// Whether notifications can be shown; [request] asks the user when needed.
   Future<bool> ensurePermission({bool request = false});
 
-  /// Schedules one reminder at [at]; the body may mention [dueCount].
-  Future<void> schedule(DateTime at, {required int dueCount});
+  /// Schedules one reminder at [at]; the body may mention [dueCount]. A [daily]
+  /// one repeats from the next time of day it matches, ignoring [at]'s date.
+  Future<void> schedule(
+    DateTime at, {
+    required int dueCount,
+    required bool daily,
+  });
 }
+
+/// How many reminder times ahead to plan. iOS keeps at most 64 pending.
+const _daysAhead = 30;
 
 /// Schedules the daily reminder only when Cards are actually due by then.
 class ReminderService {
-  const ReminderService({
-    required this.study,
-    required this.scheduler,
-    this.reviews,
-  });
+  ReminderService({required this.study, required this.scheduler, this.reviews});
 
   final StudyRepository study;
   final ReminderScheduler scheduler;
   final ReviewRepository? reviews;
+
+  /// The latest [sync]; an older one still counting must not schedule.
+  int _run = 0;
 
   Future<void> sync(
     AppSettings settings, {
     DateTime? now,
     bool requestPermission = false,
   }) async {
+    final run = ++_run;
     await scheduler.cancel();
     if (!settings.reminderEnabled) return;
     if (!await scheduler.ensurePermission(request: requestPermission)) return;
 
     final localNow = now ?? DateTime.now();
-    final at = nextReminder(localNow, settings.reminderTime);
-    final due = await eligibleDueCount(
-      study: study,
-      reviews: reviews,
-      now: at,
-      settings: settings,
-    );
-    if (due <= 0) return;
-    await scheduler.schedule(at, dueCount: due);
+    var at = nextReminder(localNow, settings.reminderTime);
+    // Someone who stops opening the app never triggers another sync, so plan
+    // from the first day with due Cards now.
+    for (var day = 0; day < _daysAhead; day++) {
+      final due = await eligibleDueCount(
+        study: study,
+        reviews: reviews,
+        now: at,
+        settings: settings,
+      );
+      if (run != _run) return;
+      if (due > 0) {
+        final daily = day == 0;
+        await scheduler.schedule(at, dueCount: due, daily: daily);
+        if (daily || run != _run) return;
+      }
+      at = nextReminder(at, settings.reminderTime);
+    }
   }
 }
 

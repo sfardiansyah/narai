@@ -368,6 +368,9 @@ class _InsertScreenState extends ConsumerState<InsertScreen> {
           if (navigator.canPop()) navigator.pop();
         case DuplicateEntry():
           _show(l10n.duplicateEntry);
+        case RejectedDecoys(:final decoys):
+          setState(() => _decoysOpen = true);
+          _show(l10n.decoysRejected(decoys.join(', ')));
       }
     } catch (_) {
       if (!mounted) return;

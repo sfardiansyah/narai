@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/providers.dart';
+import '../../decoy/domain/fill_decoy_pools.dart';
+import '../../decoy/domain/upgrade_decoy_pools.dart';
 import '../../review/domain/repositories.dart';
 import '../application/edit_entry.dart';
 import '../application/insert_entry.dart';
@@ -24,13 +26,27 @@ final insertEntryProvider = Provider<InsertEntry>((ref) {
               },
               now: now,
             );
-            // A pending meaning pool can become ready when this Entry's Gloss
-            // joins the same Deck/POS pool.
-            await fill.retryDue(now);
-            if (upgrade != null) unawaited(upgrade.run(now));
+            // The save does not wait for other Entries' pools.
+            unawaited(_completeOthers(fill, upgrade, deckId, now));
           },
   );
 });
+
+/// A pending meaning pool can become ready when a new Entry's Gloss joins the
+/// same Deck/POS pool. The LLM upgrade runs after, so it sees the result.
+Future<void> _completeOthers(
+  FillDecoyPools fill,
+  UpgradeDecoyPools? upgrade,
+  int deckId,
+  DateTime now,
+) async {
+  try {
+    await fill.retryMeanings(deckId, now);
+    await upgrade?.run(now);
+  } catch (_) {
+    // Best effort: unfinished jobs are retried on the next launch.
+  }
+}
 
 final editEntryProvider = Provider<EditEntry>((ref) {
   final fill = ref.watch(fillDecoyPoolsProvider);

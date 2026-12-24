@@ -1,6 +1,8 @@
 import '../../deck/domain/deck.dart';
+import '../../decoy/domain/decoy_validator.dart';
 import '../domain/card.dart';
 import '../domain/entry.dart';
+import '../domain/face.dart';
 import '../domain/repositories.dart';
 
 sealed class InsertResult {
@@ -15,6 +17,13 @@ final class EntryInserted extends InsertResult {
 
 final class DuplicateEntry extends InsertResult {
   const DuplicateEntry();
+}
+
+/// Nothing was saved: [decoys] cannot be used as wrong options.
+final class RejectedDecoys extends InsertResult {
+  const RejectedDecoys(this.decoys);
+
+  final List<String> decoys;
 }
 
 /// Called after an Entry and its Cards are stored, so Fallback Decoy Pools can
@@ -62,6 +71,15 @@ class InsertEntry {
     if (await entries.findByWord(deck.id, spelling, kana) != null) {
       return const DuplicateEntry();
     }
+    final rejected = DecoyValidator.rejected(
+      manualDecoys,
+      const DecoyValidator().valid(
+        face: Face.gloss,
+        answer: meaning,
+        candidates: manualDecoys,
+      ),
+    );
+    if (rejected.isNotEmpty) return RejectedDecoys(rejected);
     // shortcut: the duplicate check is read-then-write; the app has one local
     // writer, add a unique index when sync or concurrent writers arrive.
 

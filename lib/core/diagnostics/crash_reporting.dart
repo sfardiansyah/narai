@@ -29,5 +29,11 @@ SentryEvent? scrubCrashEvent(SentryEvent event, Hint hint) {
     ..breadcrumbs = null
     // ignore: deprecated_member_use
     ..extra = null;
+  // Flutter's error details can quote the widget text on screen.
+  event.contexts.remove('flutter_error_details');
+  for (final exception in event.exceptions ?? const <SentryException>[]) {
+    // SQLite and format errors quote the values they failed on.
+    exception.value = null;
+  }
   return event;
 }

@@ -331,7 +331,11 @@ class _FakeReminderScheduler implements ReminderScheduler {
   }
 
   @override
-  Future<void> schedule(DateTime at, {required int dueCount}) async {
+  Future<void> schedule(
+    DateTime at, {
+    required int dueCount,
+    required bool daily,
+  }) async {
     scheduledAt = at;
     scheduledDue = dueCount;
   }

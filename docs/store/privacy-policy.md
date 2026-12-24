@@ -4,7 +4,7 @@ Narai is a Japanese vocabulary flashcard app. It has no account, no ads, no
 analytics and no app backend. This policy explains the two cases where data
 leaves the device.
 
-_Last updated: 2026-12-13._
+_Last updated: 2026-12-24._
 
 ## Data kept on the device
 
@@ -22,7 +22,9 @@ in-app consent notice. The user can revoke consent for a provider at any time;
 revoking stops further AI requests to that provider.
 
 When consent is granted, the app sends the following to the chosen provider
-over HTTPS, directly from the device:
+directly from the device. The connection uses HTTPS; the only exception is a
+custom provider address the user enters on the same device or a private
+network, which may use plain HTTP:
 
 - the Japanese word and its Reading;
 - the Gloss and part of speech;
@@ -41,7 +43,8 @@ content.
 
 Release builds can send crash reports to Sentry, which acts as a processor for
 the developer. A report contains the stack trace, app version, operating
-system, device model and the state of the app at the crash. It never contains
+system, device model and the state of the app at the crash. Error messages are
+removed before sending, so only the error type is kept. It never contains
 the user's identity, API keys, request headers or bodies, words, readings,
 Glosses, Answers, screen contents or database contents. Screenshots and view
 hierarchies are disabled, as are session tracking and default personally

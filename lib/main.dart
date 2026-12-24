@@ -47,6 +47,7 @@ typedef AppServices = ({
   ReadingSource reading,
   DictionaryService? dictionary,
   ReminderService? reminders,
+  UpgradeDecoyPools? upgrade,
 });
 
 /// Opens the local database and starts the background Dictionary Pack check.
@@ -103,6 +104,7 @@ Future<AppServices> openAppServices() async {
       reading: dictionary,
       dictionary: dictionary,
       reminders: reminders,
+      upgrade: upgrade,
     );
   } catch (_) {
     await db.close();
@@ -228,6 +230,9 @@ class _StartupAppState extends State<StartupApp> {
               llmKeyStoreProvider.overrideWithValue(llmKeys),
               llmClientProvider.overrideWithValue(llm),
               llmConnectionTesterProvider.overrideWithValue(llm),
+              // One shared job: a second copy could send the same batch twice.
+              if (services.upgrade case final upgrade?)
+                upgradeDecoyPoolsProvider.overrideWithValue(upgrade),
               if (services.dictionary case final dictionary?)
                 dictionaryServiceProvider.overrideWithValue(dictionary),
               if (services.reminders case final reminders?)

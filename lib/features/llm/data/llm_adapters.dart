@@ -139,6 +139,13 @@ abstract class _Adapter {
         '${provider.label} needs a base URL.',
       );
     }
+    if (!isSafeEndpoint(base)) {
+      // Providers saved before this rule may still hold a public http URL.
+      throw LlmFailure(
+        LlmFailureKind.invalidRequest,
+        '${provider.label} needs an https:// base URL.',
+      );
+    }
     if (base.endsWith(suffix)) return Uri.parse(base);
     return Uri.parse('$base$suffix');
   }

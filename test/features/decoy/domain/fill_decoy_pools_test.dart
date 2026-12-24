@@ -380,6 +380,55 @@ void main() {
     },
   );
 
+  test('a new Entry retries only meaning pools in its own Deck', () async {
+    final readings = _CountingReadingSource();
+    final counted = FillDecoyPools(decoys: decoys, readings: readings);
+    // No look-alikes exist for this kanji, so its pool stays pending.
+    const word = Entry(
+      id: 0,
+      kanji: '鬱',
+      reading: 'うつ',
+      gloss: 'sedih',
+      glossLanguage: GlossLanguage.id,
+      partOfSpeech: ['n'],
+    );
+    final first = await add(word);
+    final otherDeck = (await seedDeck(db, name: 'Other')).id;
+    final elsewhere = await entries.add(
+      otherDeck,
+      word,
+      materialiseCards(word),
+      now,
+    );
+    await fill.forEntry(elsewhere, deckId: otherDeck, now: now);
+    for (final (kanji, reading, gloss) in const [
+      ('犬', 'いぬ', 'anjing'),
+      ('鳥', 'とり', 'burung'),
+      ('魚', 'さかな', 'ikan'),
+    ]) {
+      await add(
+        Entry(
+          id: 0,
+          kanji: kanji,
+          reading: reading,
+          gloss: gloss,
+          glossLanguage: GlossLanguage.id,
+          partOfSpeech: const ['n'],
+        ),
+      );
+    }
+
+    await counted.retryMeanings(deckId, now);
+
+    expect(
+      (await decoys.poolFor(first.id, Face.gloss))?.status,
+      DecoyPoolStatus.ready,
+    );
+    expect(readings.lookups, 0);
+    expect((await decoys.jobFor(first.id))?.faces, [Face.kanji]);
+    expect((await decoys.jobFor(elsewhere.id))?.faces, contains(Face.gloss));
+  });
+
   test('a pool failure is stored as failed with a backoff retry', () async {
     const entry = Entry(
       id: 0,
@@ -967,6 +1016,22 @@ void main() {
     );
     expect(await db.select(db.reviewLogs).get(), hasLength(1));
   });
+}
+
+class _CountingReadingSource implements ReadingSource {
+  int lookups = 0;
+
+  @override
+  Future<List<DictionaryWord>> search(String text) async {
+    lookups++;
+    return const [];
+  }
+
+  @override
+  Future<List<DictionaryWord>> homophones(String reading) async {
+    lookups++;
+    return const [];
+  }
 }
 
 class _EmptyReadingSource implements ReadingSource {

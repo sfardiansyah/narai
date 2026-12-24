@@ -56,6 +56,14 @@
   "decoyPoolFailed": "Some decoy pools failed. Tap refresh to retry.",
   "decoysRegenerated": "Decoy pools regenerated.",
   "regenerateError": "Could not regenerate decoys.",
+  "decoysRejected": "Not saved: {items}. A decoy must differ from the answer and the other decoys, with a similar length and script.",
+  "@decoysRejected": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
   "reviewCount": "Reviews saved: {count}",
   "loadError": "Could not load the card.",
   "retry": "Try again",
@@ -233,6 +241,7 @@
   "providerApiKeySet": "A key is saved. Leave blank to keep it.",
   "providerDailyTokenCap": "Daily token cap",
   "providerDailyCostCap": "Daily cost cap (USD)",
+  "providerCostCapHint": "Estimated from the default model's price.",
   "providerPriority": "Priority (lower first)",
   "providerEnabled": "Enabled",
   "providerDisabled": "disabled",
@@ -254,6 +263,7 @@
   "grantAiConsent": "Allow AI",
   "revokeAiConsent": "Revoke AI consent",
   "invalidProvider": "Fill in the label, model and base URL. Caps must be greater than zero.",
+  "insecureBaseUrl": "Use an https:// address. http:// is only allowed for localhost and private networks.",
   "noApiKey": "Add an API key first.",
   "testConnection": "Test connection",
   "connectionOk": "Connection OK: {reply}",
@@ -272,7 +282,15 @@
       }
     }
   },
-  "usageToday": "Today: {tokens} tokens · ~{cost}",
+  "usageTokensToday": "Today: {tokens} tokens",
+  "@usageTokensToday": {
+    "placeholders": {
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "usageToday": "Today: {tokens} tokens · ~{cost} (estimate, default model)",
   "@usageToday": {
     "placeholders": {
       "tokens": {

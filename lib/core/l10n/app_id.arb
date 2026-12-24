@@ -63,6 +63,14 @@
   "decoyPoolFailed": "Sebagian kumpulan pengecoh gagal. Ketuk segarkan untuk mencoba lagi.",
   "decoysRegenerated": "Kumpulan pengecoh dibuat ulang.",
   "regenerateError": "Pengecoh gagal dibuat ulang.",
+  "decoysRejected": "Tidak disimpan: {items}. Pengecoh harus berbeda dari jawaban dan pengecoh lain, dengan panjang dan aksara yang mirip.",
+  "@decoysRejected": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
   "reviewCount": "Ulasan tersimpan: {count}",
   "@reviewCount": {
     "placeholders": {
@@ -261,6 +269,7 @@
   "providerApiKeySet": "Kunci tersimpan. Biarkan kosong untuk mempertahankannya.",
   "providerDailyTokenCap": "Batas token harian",
   "providerDailyCostCap": "Batas biaya harian (USD)",
+  "providerCostCapHint": "Perkiraan dari harga model bawaan.",
   "providerPriority": "Prioritas (kecil lebih dulu)",
   "providerEnabled": "Aktif",
   "providerDisabled": "nonaktif",
@@ -282,6 +291,7 @@
   "grantAiConsent": "Izinkan AI",
   "revokeAiConsent": "Cabut izin AI",
   "invalidProvider": "Isi label, model, dan URL dasar. Batas harus lebih dari nol.",
+  "insecureBaseUrl": "Gunakan alamat https://. http:// hanya boleh untuk localhost dan jaringan pribadi.",
   "noApiKey": "Tambahkan kunci API dulu.",
   "testConnection": "Uji koneksi",
   "connectionOk": "Koneksi berhasil: {reply}",
@@ -300,7 +310,15 @@
       }
     }
   },
-  "usageToday": "Hari ini: {tokens} token · ~{cost}",
+  "usageTokensToday": "Hari ini: {tokens} token",
+  "@usageTokensToday": {
+    "placeholders": {
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "usageToday": "Hari ini: {tokens} token · ~{cost} (perkiraan, model bawaan)",
   "@usageToday": {
     "placeholders": {
       "tokens": {

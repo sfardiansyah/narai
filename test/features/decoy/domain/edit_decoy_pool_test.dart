@@ -71,7 +71,7 @@ void main() {
   );
 
   test(
-    'an incomplete manual pool stays pending until three valid decoys',
+    'a rejected decoy is returned and leaves the stored pool alone',
     () async {
       final deck = await seedDeck(db);
       const word = Entry(
@@ -86,19 +86,37 @@ void main() {
         word,
         materialiseCards(word),
         now,
+        manualDecoys: const ['anjing', 'burung', 'ikan'],
       );
+      final edit = EditDecoyPool(decoys, readings: const _GuardDictionary());
 
-      await EditDecoyPool(decoys, readings: const _GuardDictionary())(
-        entry: saved,
-        answerFace: Face.gloss,
-        decoys: const ['meja', 'kucing'],
-        now: now,
+      expect(
+        await edit(
+          entry: saved,
+          answerFace: Face.gloss,
+          decoys: const ['meja', 'kucingan', 'meja'],
+          now: now,
+        ),
+        ['kucingan', 'meja'],
       );
+      final kept = (await decoys.poolFor(saved.id, Face.gloss))!;
+      expect(kept.status, DecoyPoolStatus.ready);
+      expect(kept.decoys, ['anjing', 'burung', 'ikan']);
 
-      final pool = (await decoys.poolFor(saved.id, Face.gloss))!;
-      expect(pool.status, DecoyPoolStatus.pending);
-      expect(pool.source, DecoySources.manual);
-      expect(pool.decoys, ['meja']);
+      // Leaving a field empty is a choice, not a rejection.
+      expect(
+        await edit(
+          entry: saved,
+          answerFace: Face.gloss,
+          decoys: const ['meja  makan'],
+          now: now,
+        ),
+        isEmpty,
+      );
+      final short = (await decoys.poolFor(saved.id, Face.gloss))!;
+      expect(short.status, DecoyPoolStatus.pending);
+      expect(short.source, DecoySources.manual);
+      expect(short.decoys, ['meja makan']);
     },
   );
 
@@ -113,18 +131,16 @@ void main() {
     );
     final saved = await entries.add(deck.id, word, materialiseCards(word), now);
 
-    await EditDecoyPool(decoys, readings: const _GuardDictionary())(
-      entry: saved,
-      answerFace: Face.kanji,
-      decoys: const ['到る', '致る', '室る'],
-      now: now,
-    );
+    final rejected =
+        await EditDecoyPool(decoys, readings: const _GuardDictionary())(
+          entry: saved,
+          answerFace: Face.kanji,
+          decoys: const ['到る', '致る', '室る'],
+          now: now,
+        );
 
-    final pool = (await decoys.poolFor(saved.id, Face.kanji))!;
-    expect(pool.source, DecoySources.manual);
-    expect(pool.status, DecoyPoolStatus.pending);
-    expect(pool.decoys, ['致る', '室る']);
-    expect(pool.decoys, isNot(contains('到る')));
+    expect(rejected, ['到る']);
+    expect(await decoys.poolFor(saved.id, Face.kanji), isNull);
   });
 
   test(
@@ -145,18 +161,16 @@ void main() {
         now,
       );
 
-      await EditDecoyPool(decoys, readings: const _GuardDictionary())(
-        entry: saved,
-        answerFace: Face.reading,
-        decoys: const ['こんにち', 'きょお', 'きよう'],
-        now: now,
-      );
+      final rejected =
+          await EditDecoyPool(decoys, readings: const _GuardDictionary())(
+            entry: saved,
+            answerFace: Face.reading,
+            decoys: const ['こんにち', 'きょお', 'きよう'],
+            now: now,
+          );
 
-      final pool = (await decoys.poolFor(saved.id, Face.reading))!;
-      expect(pool.source, DecoySources.manual);
-      expect(pool.status, DecoyPoolStatus.pending);
-      expect(pool.decoys, ['きょお', 'きよう']);
-      expect(pool.decoys, isNot(contains('こんにち')));
+      expect(rejected, ['こんにち']);
+      expect(await decoys.poolFor(saved.id, Face.reading), isNull);
     },
   );
 }

@@ -112,17 +112,26 @@ class FillDecoyPools {
 
   /// Re-runs a job that failed or is due after backoff. Best effort: startup
   /// must not fail because a pool retry did.
-  Future<void> retryDue(DateTime now) async {
+  Future<void> retryDue(DateTime now) => _retry(now);
+
+  /// Retries only the unfinished meaning pools in [deckId]: the ones a new
+  /// Entry's Gloss can complete.
+  Future<void> retryMeanings(int deckId, DateTime now) =>
+      _retry(now, meaningsIn: deckId);
+
+  Future<void> _retry(DateTime now, {int? meaningsIn}) async {
     final generation = decoys.dataGeneration;
     for (final job in await decoys.dueJobs(now)) {
       if (decoys.dataGeneration != generation) return;
+      if (meaningsIn != null && !job.faces.contains(Face.gloss)) continue;
       try {
         final context = await decoys.entryContext(job.entryId);
         if (context == null) continue;
+        if (meaningsIn != null && context.deckId != meaningsIn) continue;
         await forEntry(
           context.entry,
           deckId: context.deckId,
-          answerFaces: job.faces,
+          answerFaces: meaningsIn == null ? job.faces : const [Face.gloss],
           now: now,
           expectedGeneration: generation,
         );
@@ -295,6 +304,8 @@ class FillDecoyPools {
     source: attempt.source,
     promptVersion: promptVersion,
     now: now,
+    // A manual edit or LLM upgrade saved meanwhile wins over this attempt.
+    replaceSource: pool?.source,
     expectedGeneration: expectedGeneration,
   );
 

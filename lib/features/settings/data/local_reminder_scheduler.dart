@@ -13,7 +13,6 @@ class LocalReminderScheduler implements ReminderScheduler {
   LocalReminderScheduler({FlutterLocalNotificationsPlugin? plugin})
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
-  static const _id = 1001;
   static const _channelId = 'review_reminder';
 
   final FlutterLocalNotificationsPlugin _plugin;
@@ -40,7 +39,7 @@ class LocalReminderScheduler implements ReminderScheduler {
 
   @override
   Future<void> cancel() async {
-    if (_ready) await _plugin.cancel(id: _id);
+    if (_ready) await _plugin.cancelAll();
   }
 
   @override
@@ -79,7 +78,11 @@ class LocalReminderScheduler implements ReminderScheduler {
   }
 
   @override
-  Future<void> schedule(DateTime at, {required int dueCount}) async {
+  Future<void> schedule(
+    DateTime at, {
+    required int dueCount,
+    required bool daily,
+  }) async {
     if (!_ready) return;
 
     final indonesian = PlatformDispatcher.instance.locale.languageCode == 'id';
@@ -94,7 +97,8 @@ class LocalReminderScheduler implements ReminderScheduler {
       iOS: DarwinNotificationDetails(),
     );
     await _plugin.zonedSchedule(
-      id: _id,
+      // Unique per day, so reminders on different days do not replace each other.
+      id: at.month * 100 + at.day,
       title: indonesian ? 'Waktunya ulasan' : 'Time to review',
       body: indonesian
           ? '$dueCount kartu jatuh tempo.'
@@ -102,8 +106,8 @@ class LocalReminderScheduler implements ReminderScheduler {
       scheduledDate: tz.TZDateTime.from(at, tz.local),
       notificationDetails: details,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      // One reminder per day until the app syncs and cancels or reschedules it.
-      matchDateTimeComponents: DateTimeComponents.time,
+      // The plugin ignores the date of a repeating reminder.
+      matchDateTimeComponents: daily ? DateTimeComponents.time : null,
     );
   }
 }

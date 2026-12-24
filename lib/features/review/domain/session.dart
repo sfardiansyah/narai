@@ -492,11 +492,18 @@ Future<int> eligibleDueCount({
 }) async {
   if (reviews != null) {
     final dayStart = studyDayStart(now, settings.dayBoundaryHour);
-    if (await reviews.countSince(dayStart) >= settings.dailyReviews) return 0;
-    final allowNew =
-        await reviews.countNewEntriesSince(dayStart) < settings.dailyNewEntries;
-    return BuildSession(study)
-        .count(now, deckId: deckId, settings: settings, allowNew: allowNew);
+    final reviewsLeft =
+        settings.dailyReviews - await reviews.countSince(dayStart);
+    if (reviewsLeft <= 0) return 0;
+    final newLeft =
+        settings.dailyNewEntries - await reviews.countNewEntriesSince(dayStart);
+    final due = await BuildSession(study).count(
+      now,
+      deckId: deckId,
+      settings: settings,
+      newEntryLimit: max(0, newLeft),
+    );
+    return min(due, reviewsLeft);
   }
   return BuildSession(study).count(now, deckId: deckId, settings: settings);
 }

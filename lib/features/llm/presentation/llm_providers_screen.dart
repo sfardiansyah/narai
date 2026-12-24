@@ -323,12 +323,14 @@ class _Usage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          l10n.usageToday(
-            _number(tokens.total),
-            cost < 0.01 && cost > 0
-                ? '<\$0.01'
-                : '\$${cost.toStringAsFixed(2)}',
-          ),
+          provider.type == LlmProviderType.custom
+              ? l10n.usageTokensToday(_number(tokens.total))
+              : l10n.usageToday(
+                  _number(tokens.total),
+                  cost < 0.01 && cost > 0
+                      ? '<\$0.01'
+                      : '\$${cost.toStringAsFixed(2)}',
+                ),
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         for (final row in usage)

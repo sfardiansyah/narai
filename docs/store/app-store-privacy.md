@@ -30,7 +30,8 @@ The word, Reading, Gloss, part of speech, locally generated kanji candidates
 and a few answers from the same Deck. A Suggest request sends the word, Reading
 and part of speech plus an optional dictionary hint; decoy generation also
 uses the Gloss, locally generated kanji candidates and same-Deck answers.
-The app sends them directly to the AI provider the user chose, over HTTPS, only
+The app sends them directly to the AI provider the user chose, over HTTPS (a
+custom address on the device or a private network may use plain HTTP), only
 after the user adds that provider's API key and accepts the in-app consent
 notice. The developer never receives this data, and it is not used for tracking.
 The user can revoke consent per provider at any time.

@@ -7,9 +7,10 @@ enum LlmProviderType {
     label: 'DeepSeek',
     baseUrl: 'https://api.deepseek.com',
     defaultModel: 'deepseek-flash',
-    inputPerMillion: 0.28,
-    cachedPerMillion: 0.028,
-    outputPerMillion: 0.42,
+    // Peak rates; off-peak is half, so a cost cap never under-counts.
+    inputPerMillion: 0.30,
+    cachedPerMillion: 0.006,
+    outputPerMillion: 1.20,
   ),
   openai(
     label: 'OpenAI',
@@ -60,7 +61,8 @@ enum LlmProviderType {
 
   final String defaultModel;
 
-  /// Estimated US dollars per million tokens. Custom endpoints are unknown.
+  /// Estimated US dollars per million tokens for [defaultModel]. Custom
+  /// endpoints are unknown.
   final double inputPerMillion;
   final double cachedPerMillion;
   final double outputPerMillion;
@@ -303,7 +305,35 @@ abstract interface class LlmConnectionTester {
   Future<LlmResponse> test(LlmProvider provider, String apiKey);
 }
 
-/// Estimated spend in US dollars for [usage] on [provider].
+/// Whether [url] keeps the API key private in transit: HTTPS anywhere, plain
+/// HTTP only to this device or a private network.
+bool isSafeEndpoint(String url) {
+  final uri = Uri.tryParse(url.trim());
+  if (uri == null || uri.host.isEmpty) return false;
+  if (uri.isScheme('https')) return true;
+  return uri.isScheme('http') && _isPrivateHost(uri.host);
+}
+
+bool _isPrivateHost(String host) {
+  if (host == 'localhost' || host.endsWith('.local')) return true;
+  try {
+    if (host.contains(':')) {
+      final bytes = Uri.parseIPv6Address(host);
+      final loopback = bytes.last == 1 && bytes.take(15).every((b) => b == 0);
+      return loopback || (bytes.first & 0xfe) == 0xfc;
+    }
+    return switch (Uri.parseIPv4Address(host)) {
+      [127 || 10, ...] || [192, 168, ...] => true,
+      [172, >= 16 && <= 31, ...] => true,
+      _ => false,
+    };
+  } on FormatException {
+    return false;
+  }
+}
+
+/// Estimated spend in US dollars for [usage] on [provider], priced as its
+/// type's default model.
 double estimateCost(LlmProvider provider, LlmTokenUsage usage) {
   final type = provider.type;
   final cached = usage.cached.clamp(0, usage.input);

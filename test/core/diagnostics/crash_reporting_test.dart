@@ -25,4 +25,25 @@ void main() {
     // ignore: deprecated_member_use
     expect(scrubbed.extra, isNull);
   });
+
+  test('crash events keep the exception type but never its text', () {
+    final stackTrace = SentryStackTrace(frames: [SentryStackFrame()]);
+    final event = SentryEvent(
+      exceptions: [
+        SentryException(
+          type: 'SqliteException',
+          value: 'disk full, parameters: ["kucing"]',
+          stackTrace: stackTrace,
+        ),
+      ],
+      contexts: Contexts()
+        ..['flutter_error_details'] = {'information': 'Text("kucing")'},
+    );
+
+    final scrubbed = scrubCrashEvent(event, Hint())!;
+
+    expect(scrubbed.exceptions!.single.type, 'SqliteException');
+    expect(scrubbed.exceptions!.single.stackTrace, same(stackTrace));
+    expect('${scrubbed.toJson()}', isNot(contains('kucing')));
+  });
 }
