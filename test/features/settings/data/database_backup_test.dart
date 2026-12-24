@@ -225,8 +225,11 @@ void main() {
     final expected = await _dump(source);
     final actual = await _dump(copied);
     for (final table in _includedTables) {
+      // The installed pack belongs to the phone, not to the backup.
+      if (table == 'dictionary_meta') continue;
       expect(actual[table], expected[table], reason: table);
     }
+    expect(actual['dictionary_meta'], isEmpty);
     expect(actual['generation_jobs'], isNotEmpty);
 
     // Fresh ids after import keep auto-incrementing past restored ids.

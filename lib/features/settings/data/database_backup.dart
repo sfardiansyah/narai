@@ -44,6 +44,10 @@ class DatabaseBackup implements BackupRepository {
     'settings',
   ];
 
+  /// Describes the pack file on this phone, which a backup does not carry, so
+  /// a restore validates it but keeps the local row.
+  static const _deviceTable = 'dictionary_meta';
+
   static const _deleteOrder = [
     'review_logs',
     'review_sessions',
@@ -57,7 +61,6 @@ class DatabaseBackup implements BackupRepository {
     'entries',
     'decks',
     'decoy_cache',
-    'dictionary_meta',
     'settings',
   ];
 
@@ -133,6 +136,7 @@ class DatabaseBackup implements BackupRepository {
         await db.customStatement('DELETE FROM $table');
       }
       for (final table in _tables) {
+        if (table == _deviceTable) continue;
         final tableColumns = columns[table]!;
         final placeholders = List.filled(tableColumns.length, '?').join(', ');
         final sql =
