@@ -277,7 +277,7 @@ void main() {
       await pumpReview(tester);
 
       final size = tester.widget<Text>(find.text(gloss)).style!.fontSize!;
-      expect(size, inInclusiveRange(24, 57));
+      expect(size, inInclusiveRange(24, 35));
       if (scale == 1) {
         for (final option in ['猫', '犬', '鳥', '魚']) {
           expect(find.text(option).hitTestable(), findsOneWidget);
@@ -293,13 +293,15 @@ void main() {
     });
   }
 
-  testWidgets('a short Gloss prompt keeps the full size', (tester) async {
+  testWidgets('a short Gloss prompt uses the largest Gloss size', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await seedGlossPrompt('air');
     await pumpReview(tester);
-    expect(tester.widget<Text>(find.text('air')).style!.fontSize, 58);
+    expect(tester.widget<Text>(find.text('air')).style!.fontSize, 36);
   });
 }

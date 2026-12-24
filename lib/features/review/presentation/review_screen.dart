@@ -896,11 +896,12 @@ double _japaneseFontSize(String text, double baseSize) {
   return baseSize * comfortableChars / length;
 }
 
+const _maxGlossFontSize = 36.0;
 const _minGlossFontSize = 24.0;
 
-/// The largest size at which a Gloss prompt fits above the options without
-/// splitting a word. [constraints] is the whole Card area, so the size is the
-/// same before and after the answer footer appears.
+/// The largest size, up to [_maxGlossFontSize], at which a Gloss prompt fits
+/// above the options without splitting a word. [constraints] is the whole Card
+/// area, so the size is the same before and after the answer footer appears.
 double _glossFontSize(
   BuildContext context,
   String text,
@@ -923,7 +924,7 @@ double _glossFontSize(
     textScaler: scaler,
   );
   try {
-    for (var size = style.fontSize ?? 58; size > _minGlossFontSize; size -= 2) {
+    for (var size = _maxGlossFontSize; size > _minGlossFontSize; size -= 2) {
       painter
         ..text = TextSpan(
           text: text,
