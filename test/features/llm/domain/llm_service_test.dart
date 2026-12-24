@@ -184,6 +184,23 @@ void main() {
     cacheKey: cacheKey,
   );
 
+  test('the output cap never exceeds what the provider allows', () async {
+    for (final type in LlmProviderType.values) {
+      final adapter = _FakeAdapter((_) async => _response);
+      final provider = LlmProvider(
+        id: 1,
+        type: type,
+        label: type.name,
+        defaultModel: 'model',
+        aiConsented: true,
+      );
+      await service(repository(providers: [provider]), {1: adapter}).complete(
+        const LlmRequest(task: LlmTask.decoys, prompt: 'x', maxTokens: 1000000),
+      );
+      expect(adapter.requests.single.maxTokens, type.maxOutputTokens);
+    }
+  });
+
   for (final kind in [
     LlmFailureKind.auth,
     LlmFailureKind.rateLimit,

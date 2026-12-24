@@ -191,7 +191,7 @@ void main() {
       (request) => request.task == LlmTask.decoys,
     );
     expect(generation, hasLength(1));
-    expect(generation.single.maxTokens, 4096);
+    expect(generation.single.maxTokens, 32000);
     final payload =
         jsonDecode(generation.single.prompt) as Map<String, dynamic>;
     expect(payload.keys, hasLength(10));
@@ -385,8 +385,17 @@ void main() {
 
     expect(
       client.requests.where((request) => request.task == LlmTask.decoys),
-      hasLength(2),
+      hasLength(3),
     );
+    for (final task in [LlmTask.decoys, LlmTask.verify]) {
+      expect(
+        [
+          for (final request in client.requests)
+            if (request.task == task) request.maxTokens,
+        ],
+        [32000, 32000, 16000],
+      );
+    }
     for (final entry in saved) {
       expect(
         (await decoys.poolFor(entry.id, Face.gloss))?.source,
@@ -423,6 +432,7 @@ void main() {
 
     await upgrade.run(now);
     expect(client.requests, hasLength(1));
+    expect(client.requests.single.maxTokens, 8000);
 
     await upgrade.run(now.add(const Duration(minutes: 1)));
     expect((await decoys.jobFor(entry.id))!.attempts, 2);
@@ -582,7 +592,7 @@ void main() {
     final generation = client.requests.singleWhere(
       (request) => request.task == LlmTask.decoys,
     );
-    expect(generation.maxTokens, 4096);
+    expect(generation.maxTokens, 8000);
     final payload = jsonDecode(generation.prompt) as Map<String, dynamic>;
     expect(payload['${entry.id}']['alternatives_per_position'], 3);
   });

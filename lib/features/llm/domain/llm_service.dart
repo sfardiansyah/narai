@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'enrich.dart';
 import 'llm.dart';
@@ -112,7 +113,10 @@ class LlmService implements LlmClient, LlmConnectionTester {
               (route != null && route.providerId == id ? route.model : null) ??
               current.model;
           final adapter = adapterFor(current, apiKey);
-          final effective = request.copyWith(model: model);
+          final effective = request.copyWith(
+            model: model,
+            maxTokens: min(request.maxTokens, current.type.maxOutputTokens),
+          );
 
           try {
             final response = await adapter.complete(effective);

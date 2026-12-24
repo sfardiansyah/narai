@@ -258,9 +258,9 @@ The pipeline sends the LLM only what local data can't handle, because output tok
 1. **Local first.** Readings come from rules; kanji decoys start from the look-alike table, checked against JMdict. The LLM handles enrichment, meaning decoys, kanji decoys and verification, using local kanji candidates as optional hints and merging local look-alike alternatives after the model's position-based response.
 2. **One call per note.** Enrich runs only when the user taps Suggest with AI, and returns the meaning and meaning decoys together. Otherwise, meaning decoys are generated in background batches. Search-as-you-type uses local JMdict and costs no tokens.
 3. **Tiny verifier replies.** The verifier returns indices only, for example `[2]`.
-4. **Batching.** The background queue sends up to 20 notes per request with a 4096-token output ceiling and gets back a JSON object keyed by note id.
+4. **Batching.** The background queue sends up to 10 notes per request, with an output ceiling of 3,200 tokens per note (at least 8,000, less where the provider allows less), and gets back a JSON object keyed by note id.
 5. **Stable prompt prefix.** The static system prompt and examples come first, and per-note data comes last, so providers' prompt caching (automatic on DeepSeek) applies.
-6. **Compact output.** Short keys, arrays instead of objects, no explanations, reasoning or thinking mode off, a bounded `max_tokens`, meanings of 1 to 3 words capped at 2 senses and 48 characters, and per-position kanji alternatives instead of full spellings.
+6. **Compact output.** Short keys, arrays instead of objects, no explanations, a bounded `max_tokens`, meanings of 1 to 3 words capped at 2 senses and 48 characters, and per-position kanji alternatives instead of full spellings. Thinking stays at the provider default to keep decoy quality, and its tokens count toward the ceiling.
 7. **Result cache.** Results are cached by `(word, reading, lang)`, so the same word in another deck costs nothing.
 
 ## Architecture

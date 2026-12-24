@@ -25,8 +25,9 @@ class HttpLlmTransport implements LlmTransport {
   const HttpLlmTransport({
     this.connectionTimeout = const Duration(seconds: 20),
     this.requestTimeout = const Duration(seconds: 20),
-    this.responseTimeout = const Duration(seconds: 60),
-    this.streamTimeout = const Duration(seconds: 60),
+    // Thinking models can stay silent for minutes.
+    this.responseTimeout = const Duration(minutes: 3),
+    this.streamTimeout = const Duration(minutes: 3),
   });
 
   final Duration connectionTimeout;

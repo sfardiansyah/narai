@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import '../../dictionary/domain/dictionary.dart';
 import '../../llm/domain/llm.dart';
@@ -22,7 +23,7 @@ class UpgradeDecoyPools {
     required this.llm,
     required this.readings,
     this.validator = const DecoyValidator(),
-    this.batchSize = 20,
+    this.batchSize = 10,
   });
 
   final DecoyRepository decoys;
@@ -34,6 +35,10 @@ class UpgradeDecoyPools {
   static const promptVersion = 'decoys-v5';
 
   static const _candidateCount = 5;
+
+  /// Thinking tokens share the output budget with the JSON reply, so the cap
+  /// grows with the batch.
+  static int _maxTokens(int entries) => max(8000, 3200 * entries);
 
   bool _running = false;
   Timer? _retryTimer;
@@ -307,7 +312,7 @@ class UpgradeDecoyPools {
               },
           }),
           json: true,
-          maxTokens: 4096,
+          maxTokens: _maxTokens(targets.length),
         ),
       );
 
@@ -340,7 +345,7 @@ class UpgradeDecoyPools {
               },
           }),
           json: true,
-          maxTokens: 4096,
+          maxTokens: _maxTokens(withOptions.length),
         ),
       );
       return _parseFlags(response.text, options);

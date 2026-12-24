@@ -11,6 +11,7 @@ enum LlmProviderType {
     inputPerMillion: 0.30,
     cachedPerMillion: 0.006,
     outputPerMillion: 1.20,
+    maxOutputTokens: 32000,
   ),
   openai(
     label: 'OpenAI',
@@ -19,6 +20,7 @@ enum LlmProviderType {
     inputPerMillion: 0.15,
     cachedPerMillion: 0.075,
     outputPerMillion: 0.60,
+    maxOutputTokens: 16384,
   ),
   anthropic(
     label: 'Anthropic',
@@ -27,6 +29,7 @@ enum LlmProviderType {
     inputPerMillion: 0.10,
     cachedPerMillion: 0.01,
     outputPerMillion: 0.50,
+    maxOutputTokens: 32000,
   ),
   gemini(
     label: 'Google Gemini',
@@ -35,6 +38,7 @@ enum LlmProviderType {
     inputPerMillion: 0.30,
     cachedPerMillion: 0.03,
     outputPerMillion: 2.50,
+    maxOutputTokens: 32000,
   ),
   custom(
     label: 'Custom (OpenAI-compatible)',
@@ -43,6 +47,7 @@ enum LlmProviderType {
     inputPerMillion: 0,
     cachedPerMillion: 0,
     outputPerMillion: 0,
+    maxOutputTokens: 4096,
   );
 
   const LlmProviderType({
@@ -52,6 +57,7 @@ enum LlmProviderType {
     required this.inputPerMillion,
     required this.cachedPerMillion,
     required this.outputPerMillion,
+    required this.maxOutputTokens,
   });
 
   final String label;
@@ -66,6 +72,10 @@ enum LlmProviderType {
   final double inputPerMillion;
   final double cachedPerMillion;
   final double outputPerMillion;
+
+  /// The largest output cap to request; a model may reject a higher one.
+  /// Custom models are unknown, so theirs stays low.
+  final int maxOutputTokens;
 }
 
 /// A configured provider. The API key lives in secure storage, never here.
@@ -195,12 +205,12 @@ class LlmRequest {
   /// Ignores a cached response; the new one still replaces it.
   final bool refresh;
 
-  LlmRequest copyWith({String? model}) => LlmRequest(
+  LlmRequest copyWith({String? model, int? maxTokens}) => LlmRequest(
     task: task,
     prompt: prompt,
     system: system,
     model: model ?? this.model,
-    maxTokens: maxTokens,
+    maxTokens: maxTokens ?? this.maxTokens,
     json: json,
     cacheKey: cacheKey,
     refresh: refresh,
