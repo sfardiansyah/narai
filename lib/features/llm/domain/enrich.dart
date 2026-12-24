@@ -44,8 +44,8 @@ class EnrichEntry {
       'only.\n'
       'Return these keys:\n'
       '- "gloss": the word\'s meaning in the target language. If the word has '
-      'several distinct meanings, separate them with ";", but give at most '
-      'two meanings and keep the whole gloss to at most 48 characters. Each '
+      'several distinct meanings, separate them with ";", most common '
+      'first, and keep the whole gloss to at most 48 characters. Each '
       'meaning is 1 to 3 words and may add a short parenthetical context, '
       'for example "tenggelam (karena berat)".\n'
       '- "example": one natural Japanese sentence using the word, split into '
@@ -56,8 +56,8 @@ class EnrichEntry {
       'language.\n'
       '- "decoys": exactly five plausible wrong meanings in the target '
       'language. Match the word\'s part of speech and word form. Keep every '
-      'decoy to at most 48 characters and at most two ";"-separated '
-      'meanings, never more meanings than the gloss. Each meaning may add '
+      'decoy to at most 48 characters and never use more '
+      '";"-separated meanings than the gloss. Each meaning may add '
       'optional parenthetical context. A decoy may reuse the gloss\'s base '
       'word only with a different parenthetical context that makes it '
       'incorrect. Never use a synonym or another correct translation.\n'
@@ -117,7 +117,9 @@ class EnrichEntry {
     final gloss = decoded['gloss'];
     if (gloss is! String) throw _invalid();
     final cleanGloss = gloss.trim();
-    if (cleanGloss.isEmpty || !glossWithinLimits(cleanGloss)) throw _invalid();
+    if (cleanGloss.isEmpty || cleanGloss.length > maxGlossLength) {
+      throw _invalid();
+    }
 
     final translation = decoded['translation'];
     var decoys = const <String>[];

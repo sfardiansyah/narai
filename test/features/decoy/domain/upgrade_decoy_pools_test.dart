@@ -200,7 +200,7 @@ void main() {
     for (final entry in saved) {
       final pool = (await decoys.poolFor(entry.id, Face.gloss))!;
       expect(pool.source, DecoySources.llm);
-      expect(pool.promptVersion, 'decoys-v5');
+      expect(pool.promptVersion, 'decoys-v6');
       expect(pool.status, DecoyPoolStatus.ready);
       expect(pool.decoys, ['merah', 'biru', 'hijau']);
     }
@@ -246,7 +246,7 @@ void main() {
       );
       expect(
         generation.system,
-        allOf(contains('at most two'), contains('48 characters')),
+        allOf(contains('never use more'), contains('48 characters')),
       );
       expect(generation.system, contains('parenthetical context'));
       expect(

@@ -162,15 +162,16 @@ void main() {
     final system = client.requests.single.system;
     expect(system, contains('separate them with ";"'));
     expect(system, contains('parenthetical context'));
-    expect(system, allOf(contains('at most two'), contains('48 characters')));
+    expect(system, contains('48 characters'));
+    expect(system, isNot(contains('at most two')));
     expect(system, isNot(contains('same number of ";"-separated meanings')));
     expect(result.gloss, 'tenggelam (karena tidak bisa berenang); hanyut');
     expect(result.decoys.first, 'tenggelam (karena berat); terbang');
     expect(result.decoys, hasLength(5));
   });
 
-  test('rejects a suggested Gloss over two senses or 48 characters', () async {
-    for (final gloss in ['satu; dua; tiga', 'a' * 49]) {
+  test('rejects a suggested Gloss over 48 characters', () async {
+    for (final gloss in ['${'a' * 20}; ${'b' * 20}; ccccc', 'a' * 49]) {
       final client = FakeLlmClient(jsonEncode({'gloss': gloss}));
       await expectLater(
         EnrichEntry(client)
@@ -186,9 +187,9 @@ void main() {
     }
 
     final result = await EnrichEntry(
-      FakeLlmClient(jsonEncode({'gloss': 'satu; dua'})),
+      FakeLlmClient(jsonEncode({'gloss': 'satu; dua; tiga'})),
     ).call(word: '経験', reading: 'けいけん', language: GlossLanguage.id);
-    expect(result.gloss, 'satu; dua');
+    expect(result.gloss, 'satu; dua; tiga');
   });
 
   test('drops invalid suggested decoys individually', () async {

@@ -146,9 +146,7 @@ class DecoyValidator {
   static bool _glossOk(String answer, String candidate) {
     final answers = glossSenses(answer);
     final candidates = glossSenses(candidate);
-    if (candidates.isEmpty ||
-        candidates.length > maxGlossSenses ||
-        candidates.length > answers.length) {
+    if (candidates.isEmpty || candidates.length > answers.length) {
       return false;
     }
     for (final option in candidates) {

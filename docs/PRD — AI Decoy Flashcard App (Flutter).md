@@ -114,7 +114,7 @@ Each pool stores exactly 3 decoys, so every question shows 4 options. The genera
 | --- | --- | --- | --- |
 | Reading | Local `ReadingMutator`, no AI | Voicing (けいけん / けいげん), long vs short vowel (こうこう / ここう), small っ, ゃゅょ, wrong on'yomi; for katakana words: ー, ッ, look-alikes シ/ツ and ソ/ン | The answer, or anything not in the word's own script (hiragana or katakana) |
 | Kanji | Local look-alike kanji table, then LLM upgrade with alternatives per kanji position using local candidates as optional hints or generating its own; local look-alikes supplement LLM alternatives | Similar parts (経 / 軽 / 径), a same-reading kanji swapped in, made-up compounds like 表記 questions; final 3 decoys cover every kanji position and balance changes as evenly as practical | A real word with the same reading as the answer; kana changed; a final pool with an uncoverable kanji position |
-| Meaning | LLM, written in the deck's language | Same part of speech, word form and length; same topic area; at most 2 `;`-separated senses and 48 characters, with optional short parenthetical context; decoys may have fewer senses than the answer | A synonym or another correct translation; more than 2 senses, more senses than the answer, or more than 48 characters |
+| Meaning | LLM, written in the deck's language | Same part of speech, word form and length; same topic area; one or more `;`-separated senses within 48 characters, with optional short parenthetical context; decoys may have fewer senses than the answer | A synonym or another correct translation; more senses than the answer, or more than 48 characters |
 
 **Validation (local).** Remove duplicates after normalizing, check the script, check length against the answer, and reject meaning decoys over 2 `;`-separated senses, more senses than the answer, or 48 characters. Never apply the meaning caps to a user-typed correct meaning. Use the full JMdict normal-form index to reject real same-Reading words and alternate spellings in the kanji pool. Search-only `sK` forms are not valid answers.
 
@@ -132,7 +132,7 @@ Each pool stores exactly 3 decoys, so every question shows 4 options. The genera
 
 A new Indonesian deck with few notes has little for source 3 to draw on, so its first cards may have weaker decoys until the user types some or adds a key.
 
-**Precedence and status.** Sources rank manual first, then LLM, then fallback. Each pool is `pending`, `ready` or `failed`, and until it is ready its cards use the fallback sources. Each pool records the prompt version that produced it, so pools can be regenerated selectively after prompts improve; the current background decoy prompt version is `decoys-v5`. Any pool can be edited in the note editor, which makes it `manual`. When a key or consent is added later, the LLM upgrade regenerates `fallback` meaning pools and `fallback` or `dictionary` kanji pools; it never overwrites `manual` pools. Existing pools are not automatically backfilled or rewritten until that normal edit/regeneration flow.
+**Precedence and status.** Sources rank manual first, then LLM, then fallback. Each pool is `pending`, `ready` or `failed`, and until it is ready its cards use the fallback sources. Each pool records the prompt version that produced it, so pools can be regenerated selectively after prompts improve; the current background decoy prompt version is `decoys-v6`. Any pool can be edited in the note editor, which makes it `manual`. When a key or consent is added later, the LLM upgrade regenerates `fallback` meaning pools and `fallback` or `dictionary` kanji pools; it never overwrites `manual` pools. Existing pools are not automatically backfilled or rewritten until that normal edit/regeneration flow.
 
 **Bad decoy.** During review, the user can mark an option as a bad decoy. It is removed from the pool, and that pool is refilled back to 3.
 
@@ -142,7 +142,7 @@ Meanings and meaning decoys are generated directly in the deck's language. They 
 
 - Each deck has a `meaningLang` that is separate from the app's UI language. Indonesian and English come first.
 - JMdict's English gloss is used only inside the prompt, to pin down which sense of the word is meant.
-- Meanings are 1 to 3 words, at most 2 `;`-separated senses and 48 characters, with optional short parenthetical context. All 4 options share the answer's form; for example, Indonesian verbs keep the same affix style (*menyerah*, *memutuskan*, *melanjutkan*). Decoys may use fewer senses than the answer, never more.
+- Meanings are 1 to 3 words, with any number of `;`-separated senses within 48 characters, and optional short parenthetical context. All 4 options share the answer's form; for example, Indonesian verbs keep the same affix style (*menyerah*, *memutuskan*, *melanjutkan*). Decoys may use fewer senses than the answer, never more.
 - The example sentence comes with a translation into `meaningLang`.
 - Changing a deck's language regenerates only its meaning pools. Kanji and reading pools stay as they are.
 
@@ -260,7 +260,7 @@ The pipeline sends the LLM only what local data can't handle, because output tok
 3. **Tiny verifier replies.** The verifier returns indices only, for example `[2]`.
 4. **Batching.** The background queue sends up to 10 notes per request, with an output ceiling of 3,200 tokens per note (at least 8,000, less where the provider allows less), and gets back a JSON object keyed by note id.
 5. **Stable prompt prefix.** The static system prompt and examples come first, and per-note data comes last, so providers' prompt caching (automatic on DeepSeek) applies.
-6. **Compact output.** Short keys, arrays instead of objects, no explanations, a bounded `max_tokens`, meanings of 1 to 3 words capped at 2 senses and 48 characters, and per-position kanji alternatives instead of full spellings. Thinking stays at the provider default to keep decoy quality, and its tokens count toward the ceiling.
+6. **Compact output.** Short keys, arrays instead of objects, no explanations, a bounded `max_tokens`, meanings of 1 to 3 words capped at 48 characters in total, and per-position kanji alternatives instead of full spellings. Thinking stays at the provider default to keep decoy quality, and its tokens count toward the ceiling.
 7. **Result cache.** Results are cached by `(word, reading, lang)`, so the same word in another deck costs nothing.
 
 ## Architecture

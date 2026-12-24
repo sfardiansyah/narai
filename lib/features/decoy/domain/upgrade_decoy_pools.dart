@@ -32,7 +32,7 @@ class UpgradeDecoyPools {
   final DecoyValidator validator;
   final int batchSize;
 
-  static const promptVersion = 'decoys-v5';
+  static const promptVersion = 'decoys-v6';
 
   static const _candidateCount = 5;
 
@@ -53,8 +53,8 @@ class UpgradeDecoyPools {
       'for example "tenggelam (karena berat)". Return an object with the '
       'same ids as keys and, for each, exactly five short plausible but '
       'incorrect meanings in the target language. Keep every decoy to at '
-      'most 48 characters and at most two ";"-separated meanings, never more '
-      'meanings than the gloss. Match the word\'s part of speech and word '
+      'most 48 characters and never use more ";"-separated meanings than '
+      'the gloss. Match the word\'s part of speech and word '
       'form. Each meaning may add optional parenthetical context. A decoy '
       'may reuse the gloss\'s base word only with a different parenthetical '
       'context that makes it incorrect. Never use a correct translation, a '

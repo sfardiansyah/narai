@@ -131,7 +131,7 @@ void main() {
     expect(valid, ['anjing']);
   });
 
-  test('a Gloss Decoy may have fewer senses but never more than two', () {
+  test('a Gloss Decoy may have as many senses as the answer', () {
     final valid = validator.valid(
       face: Face.gloss,
       answer: 'mengambil; membawa; menahan',
@@ -145,7 +145,7 @@ void main() {
       limit: 5,
     );
 
-    expect(valid, ['memakan; meminum', 'memakan']);
+    expect(valid, ['memakan; meminum', 'memakan', 'memakan; meminum; memasak']);
   });
 
   test('a Gloss Decoy cannot add senses beyond the answer', () {
