@@ -62,14 +62,20 @@ class EnrichEntry {
       'word only with a different parenthetical context that makes it '
       'incorrect. Never use a synonym or another correct translation.\n'
       'Write the gloss, translation and decoys in the target language. Use '
-      'the optional English sense only as a hint. No markdown or explanation.';
+      'the optional English sense only as a hint. If "current_gloss" is '
+      'present, the user wants an alternative to it: give a different '
+      'accurate gloss, or repeat it if no other gloss is correct. No markdown '
+      'or explanation.';
 
+  /// [currentGloss] asks for an alternative to the Entry's existing Gloss, so
+  /// a cached suggestion is not reused.
   Future<Enrichment> call({
     required String word,
     required String reading,
     required GlossLanguage language,
     List<String> partOfSpeech = const [],
     String? senseHint,
+    String? currentGloss,
   }) async {
     final response = await client.complete(
       LlmRequest(
@@ -82,6 +88,8 @@ class EnrichEntry {
           if (partOfSpeech.isNotEmpty) 'part_of_speech': partOfSpeech.join(','),
           if (senseHint != null && senseHint.trim().isNotEmpty)
             'sense_hint': senseHint.trim(),
+          if (currentGloss != null && currentGloss.trim().isNotEmpty)
+            'current_gloss': currentGloss.trim(),
         }),
         json: true,
         // Thinking tokens share the output budget with the JSON reply.
@@ -91,6 +99,7 @@ class EnrichEntry {
           reading: reading,
           lang: language.name,
         ),
+        refresh: currentGloss != null,
       ),
     );
     return parse(response.text);

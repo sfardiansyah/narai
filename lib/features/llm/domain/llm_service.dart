@@ -44,7 +44,7 @@ class LlmService implements LlmClient, LlmConnectionTester {
   @override
   Future<LlmResponse> complete(LlmRequest request) async {
     final cacheKey = request.cacheKey;
-    if (cacheKey != null) {
+    if (cacheKey != null && !request.refresh) {
       final hit = await repository.cached(cacheKey);
       final text = hit == null ? null : _cachedText(hit, request.task);
       if (text != null && _usable(request.task, text)) {

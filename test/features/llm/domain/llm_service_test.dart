@@ -444,6 +444,27 @@ void main() {
     },
   );
 
+  test('a refresh ignores the cached reply and replaces it', () async {
+    final repo = repository()
+      ..cacheMap[cacheKey] = jsonEncode({
+        'task': LlmTask.enrich.name,
+        'text': '{"gloss":"lama"}',
+      });
+    final adapter = _FakeAdapter((_) async => _enrichResponse);
+
+    final result = await EnrichEntry(service(repo, {1: adapter})).call(
+      word: '猫',
+      reading: 'ねこ',
+      language: GlossLanguage.id,
+      currentGloss: 'lama',
+    );
+
+    expect(result.gloss, 'kucing');
+    expect(adapter.requests, hasLength(1));
+    final stored = jsonDecode(repo.cacheMap[cacheKey]!) as Map;
+    expect(stored['text'], _enrichResponse.text);
+  });
+
   test('a malformed enrichment cache entry is ignored and replaced', () async {
     final repo = repository()
       ..cacheMap[cacheKey] = jsonEncode({

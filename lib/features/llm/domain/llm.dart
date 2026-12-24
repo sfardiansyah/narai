@@ -175,6 +175,7 @@ class LlmRequest {
     this.maxTokens = 256,
     this.json = false,
     this.cacheKey,
+    this.refresh = false,
   });
 
   final LlmTask task;
@@ -191,6 +192,9 @@ class LlmRequest {
   /// When set, a successful response is reused for the same word.
   final LlmCacheKey? cacheKey;
 
+  /// Ignores a cached response; the new one still replaces it.
+  final bool refresh;
+
   LlmRequest copyWith({String? model}) => LlmRequest(
     task: task,
     prompt: prompt,
@@ -199,6 +203,7 @@ class LlmRequest {
     maxTokens: maxTokens,
     json: json,
     cacheKey: cacheKey,
+    refresh: refresh,
   );
 }
 

@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -341,16 +343,107 @@ void main() {
       isNotEmpty,
     );
   });
+
+  testWidgets('an accepted suggestion keeps every schedule and Review', (
+    tester,
+  ) async {
+    final llm = await pumpUpgradeEditor(tester);
+    final due = DateTime(2027, 3, 1);
+    await db
+        .update(db.cards)
+        .write(
+          CardsCompanion(
+            due: Value(due),
+            stability: const Value(12.5),
+            difficulty: const Value(4.5),
+            reps: const Value(3),
+            state: const Value('review'),
+            lastReview: Value(DateTime(2026, 12, 1)),
+          ),
+        );
+    final cards = await db.select(db.cards).get();
+    await db
+        .into(db.reviewLogs)
+        .insert(
+          ReviewLogsCompanion.insert(
+            cardId: cards.first.id,
+            grade: 'good',
+            correct: true,
+            chosenOption: 'kucing',
+            responseMs: 900,
+            reviewedAt: DateTime(2026, 12, 1),
+          ),
+        );
+    final logs = await db.select(db.reviewLogs).get();
+
+    await tester.tap(find.byKey(const Key('entry.suggest')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('entry.suggestion')), findsOneWidget);
+    expect(fieldText(tester, const Key('entry.gloss')), 'kucing');
+    expect(
+      (jsonDecode(llm.requests.last.prompt) as Map)['current_gloss'],
+      'kucing',
+    );
+
+    await tester.tap(find.byKey(const Key('entry.acceptSuggestion')));
+    await tester.pump();
+    expect((await db.select(db.entries).getSingle()).gloss, 'kucing');
+    await tester.tap(find.byKey(const Key('entry.save')));
+    await tester.pumpAndSettle();
+
+    final entry = await db.select(db.entries).getSingle();
+    expect(entry.gloss, 'meong');
+    expect(entry.exampleJa, '猫と遊ぶ。');
+    expect(entry.exampleTr, 'bermain dengan kucing');
+    final pools = await db.select(db.decoyPools).get();
+    final gloss = pools.singleWhere((pool) => pool.face == Face.gloss.name);
+    expect(jsonDecode(gloss.items), ['anjing', 'burung', 'ikan']);
+    expect(gloss.source, DecoySources.manual);
+    expect(await db.select(db.cards).get(), cards);
+    expect(await db.select(db.reviewLogs).get(), logs);
+  });
+
+  testWidgets('a suggestion for a changed Reading is discarded', (
+    tester,
+  ) async {
+    final llm = await pumpUpgradeEditor(tester);
+    final pending = llm.enrichGate = Completer<void>();
+
+    await tester.tap(find.byKey(const Key('entry.suggest')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('entry.reading')), 'びょう');
+    pending.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('entry.suggestion')), findsNothing);
+    expect(fieldText(tester, const Key('entry.gloss')), 'kucing');
+  });
 }
+
+String fieldText(WidgetTester tester, Key key) =>
+    tester.widget<TextField>(find.byKey(key)).controller!.text;
 
 class _CandidateLlmClient implements LlmClient {
   final List<LlmRequest> requests = [];
+
+  /// Holds the Enrich reply back until completed.
+  Completer<void>? enrichGate;
 
   @override
   Future<LlmResponse> complete(LlmRequest request) async {
     requests.add(request);
     if (request.task == LlmTask.verify) {
       return const LlmResponse(text: '{}', model: 'fake');
+    }
+    if (request.task == LlmTask.enrich) {
+      await enrichGate?.future;
+      return const LlmResponse(
+        text:
+            '{"gloss":"meong","example":[["猫","ねこ"],["と遊ぶ。",""]],'
+            '"translation":"bermain dengan kucing",'
+            '"decoys":["anjing","burung","ikan","kuda"]}',
+        model: 'fake',
+      );
     }
     final payload = jsonDecode(request.prompt) as Map<String, dynamic>;
     return LlmResponse(

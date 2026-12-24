@@ -13,6 +13,7 @@ import '../application/edit_entry.dart';
 import '../domain/card.dart' hide Card;
 import '../domain/entry.dart';
 import '../domain/face.dart';
+import 'ai_suggestion.dart';
 import 'providers.dart';
 
 typedef EditEntryArguments = ({Deck deck, Entry entry});
@@ -44,7 +45,8 @@ class EditEntryScreen extends ConsumerStatefulWidget {
   ConsumerState<EditEntryScreen> createState() => _EditEntryScreenState();
 }
 
-class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
+class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
+    with AiSuggestion {
   final _kanji = TextEditingController();
   final _reading = TextEditingController();
   final _gloss = TextEditingController();
@@ -170,6 +172,38 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
       for (final face in Face.values)
         if (faces.contains(face)) face,
     ];
+  }
+
+  Future<void> _suggest() => requestSuggestion(
+    () => ref
+        .read(enrichEntryProvider)
+        .call(
+          word: _kanji.text.trim(),
+          reading: _reading.text.trim(),
+          language: widget.deck.language,
+          partOfSpeech: _partOfSpeech(),
+          currentGloss: _gloss.text,
+        ),
+  );
+
+  /// Replaces the meaning and what was written for it. Too few Decoys leave
+  /// the pool untouched, so saving a new Gloss refills it.
+  void _acceptSuggestion() {
+    final suggestion = this.suggestion;
+    if (suggestion == null) return;
+    setState(() {
+      _gloss.text = suggestion.gloss;
+      _exampleJa.text = suggestion.example
+          .map((segment) => segment.text)
+          .join();
+      _exampleTr.text = suggestion.translation;
+      final fields = _poolControllers[Face.gloss]!;
+      if (suggestion.decoys.length >= fields.length) {
+        for (var index = 0; index < fields.length; index++) {
+          fields[index].text = suggestion.decoys[index];
+        }
+      }
+    });
   }
 
   Future<void> _save() async {
@@ -328,7 +362,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
                 textInputAction: TextInputAction.next,
                 onEditingComplete: _readingFocus.requestFocus,
                 style: const TextStyle(locale: Locale('ja')),
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) => setState(clearSuggestion),
                 decoration: InputDecoration(labelText: l10n.japaneseSpelling),
               ),
               const SizedBox(height: 16),
@@ -339,7 +373,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
                 textInputAction: TextInputAction.next,
                 onEditingComplete: _glossFocus.requestFocus,
                 style: const TextStyle(locale: Locale('ja')),
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) => setState(clearSuggestion),
                 decoration: InputDecoration(labelText: l10n.reading),
               ),
               const SizedBox(height: 16),
@@ -351,6 +385,16 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
                 onEditingComplete: _posFocus.requestFocus,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(labelText: l10n.gloss),
+              ),
+              const SizedBox(height: 12),
+              suggestionControls(
+                onSuggest:
+                    _saving ||
+                        _kanji.text.trim().isEmpty ||
+                        _reading.text.trim().isEmpty
+                    ? null
+                    : _suggest,
+                onAccept: _acceptSuggestion,
               ),
               const SizedBox(height: 16),
               InputDecorator(

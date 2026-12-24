@@ -116,6 +116,23 @@ void main() {
     expect(body['language'], 'Indonesian');
     expect(body['part_of_speech'], 'n');
     expect(body['sense_hint'], 'experience');
+    expect(body, isNot(contains('current_gloss')));
+    expect(request.refresh, isFalse);
+  });
+
+  test('a current Gloss is sent and asks for a fresh reply', () async {
+    final client = FakeLlmClient(_payload);
+
+    await EnrichEntry(client).call(
+      word: '経験',
+      reading: 'けいけん',
+      language: GlossLanguage.id,
+      currentGloss: ' pengalaman ',
+    );
+
+    final request = client.requests.single;
+    expect((jsonDecode(request.prompt) as Map)['current_gloss'], 'pengalaman');
+    expect(request.refresh, isTrue);
   });
 
   test('parses the Gloss, example segments, translation and Decoys', () async {

@@ -16,6 +16,7 @@ The on-device bake-off (2026-12-08) found Qwen3 0.6B unusable for combined Entry
 3. Local validation runs before a candidate is stored. Selection of the final three kanji decoys requires deterministic coverage of every kanji position and balances changes as evenly as practical; incomplete coverage fails the upgrade and retries. Meaning pools apply the sense, length, overlap and context checks, and the local validator rejects candidates over two senses, more senses than the answer, or 48 characters. Existing manual meanings are not restricted. Kanji pools check the full-JMdict normal-form index (search-only `sK` forms excluded) so no same-Reading answer slips through. The LLM verifier only rejects more candidates; it is never the sole approval.
 4. A pool is `ready` only with three valid Decoys. Pools record `source` and `prompt_version`; the current decoy prompt version is `decoys-v5`. Existing pools stay unchanged until their normal explicit edit or regeneration flow, without automatic backfill.
 5. Jobs retry with backoff and pause at the provider's daily spending cap. Background decoy batches keep up to 20 entries per request with a 4096-token output ceiling.
+6. Resuggesting a meaning while editing an Entry sends the current Gloss, skips the cached suggestion and replaces it with the new reply. Accepting only fills the form; saving keeps every Card's due date and FSRS state. Accepted Decoys are saved as `manual`.
 
 ## Consequences
 
