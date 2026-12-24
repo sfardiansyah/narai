@@ -41,9 +41,9 @@ void main() {
       validator.valid(
         face: Face.reading,
         answer: 'パン',
-        candidates: const ['ハン', 'バン', 'っパン', 'ッパン', 'パン', 'アパン'],
+        candidates: const ['ハン', 'バン', 'っパン', 'パンー', 'パン', 'アパン'],
       ),
-      ['ハン', 'バン', 'ッパン'],
+      ['ハン', 'バン', 'パンー'],
     );
     expect(
       validator.valid(
@@ -53,6 +53,16 @@ void main() {
       ),
       ['ねご', 'ねか'],
     );
+  });
+
+  test('a Reading Decoy starts with small kana only when the answer does', () {
+    List<String> valid(String answer, List<String> candidates) => validator
+        .valid(face: Face.reading, answer: answer, candidates: candidates);
+
+    expect(valid('やま', const ['ゃま', 'っやま', 'やまあ']), ['やまあ']);
+    expect(valid('パン', const ['ッパン', 'ァン', 'バン']), ['バン']);
+    expect(valid('きって', const ['きつて', 'きっで']), ['きつて', 'きっで']);
+    expect(valid('って', const ['っで', 'った']), ['っで', 'った']);
   });
 
   test('a Gloss Decoy keeps the script and length band', () {

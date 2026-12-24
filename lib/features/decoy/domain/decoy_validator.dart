@@ -66,6 +66,9 @@ class DecoyValidator {
   static final _katakanaChar = RegExp(
     r'[\u30a1-\u30f6\u30fd-\u30fe\u31f0-\u31ff]',
   );
+  static final _leadingSmallKana = RegExp(
+    r'^[ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ\u31f0-\u31ff]',
+  );
   static final _kanjiChar = RegExp(r'[\u3400-\u9fff]');
   static final _japanese = RegExp(r'[\u3040-\u30ff\u3400-\u9fff]');
   static final _latin = RegExp(r'[A-Za-z]');
@@ -86,6 +89,11 @@ class DecoyValidator {
 
   static bool _readingScriptOk(String answer, String value) {
     if (!_kana.hasMatch(value)) return false;
+    // Only a few words, such as the particle って, start with small kana.
+    if (_leadingSmallKana.hasMatch(value) &&
+        !_leadingSmallKana.hasMatch(answer)) {
+      return false;
+    }
     final valueHiragana = _hiraganaChar.hasMatch(value);
     final valueKatakana = _katakanaChar.hasMatch(value);
     if (valueHiragana && valueKatakana) return false;
