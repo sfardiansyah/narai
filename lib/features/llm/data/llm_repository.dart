@@ -167,7 +167,12 @@ class DriftLlmRepository implements LlmRepository {
         LlmProviderType.values.asNameMap()[row.type] ?? LlmProviderType.custom,
     label: row.label,
     baseUrl: row.baseUrl,
-    defaultModel: row.defaultModel,
+    // Anthropic retired this former default; fall back to the current one.
+    defaultModel:
+        row.type == LlmProviderType.anthropic.name &&
+            row.defaultModel == 'claude-3-5-haiku-latest'
+        ? null
+        : row.defaultModel,
     priority: row.priority,
     enabled: row.enabled,
     dailyTokenCap: row.dailyTokenCap,

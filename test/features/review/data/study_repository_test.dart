@@ -46,7 +46,7 @@ void main() {
       now,
     );
 
-    expect(await study.nextDueCard(now), isNull);
+    expect((await study.dueCards(now)).firstOrNull, isNull);
 
     final poolId = await db
         .into(db.decoyPools)
@@ -60,12 +60,12 @@ void main() {
           ),
         );
 
-    expect(await study.nextDueCard(now), isNull);
+    expect((await study.dueCards(now)).firstOrNull, isNull);
 
     await (db.update(db.decoyPools)..where((pool) => pool.id.equals(poolId)))
         .write(const DecoyPoolsCompanion(status: Value('ready')));
 
-    final card = await study.nextDueCard(now);
+    final card = (await study.dueCards(now)).firstOrNull;
     expect(card, isNotNull);
     expect(card!.answerFace, Face.gloss);
   });
@@ -80,55 +80,31 @@ void main() {
       await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
         CardsCompanion(buriedUntil: Value(at.add(const Duration(hours: 2)))),
       );
-      expect(await study.nextDueCard(at), isNotNull);
+      expect((await study.dueCards(at)).firstOrNull, isNotNull);
       expect(await study.dueCount(at), 1);
       expect(await study.dueCards(at), hasLength(1));
 
       await (db.update(db.cards)..where((row) => row.id.equals(card.id))).write(
         const CardsCompanion(suspended: Value(true)),
       );
-      expect(await study.nextDueCard(at), isNull);
+      expect((await study.dueCards(at)).firstOrNull, isNull);
       expect(await study.dueCount(at), 0);
       expect(await study.dueCards(at), isEmpty);
     },
   );
 
-  test('skip excludes Cards already presented in the session', () async {
-    await seedReviewableEntry(db);
-    final card = (await db.select(db.cards).get()).single;
-
-    expect(await study.nextDueCard(DateTime.now(), skip: {card.id}), isNull);
-  });
-
-  test('nextDueCard picks randomly among due Cards', () async {
+  test('shuffled due Cards come in varying order', () async {
     for (var i = 0; i < 4; i++) {
       await seedReviewableEntry(db);
     }
-    final cards = await db.select(db.cards).get();
-    for (var i = 0; i < cards.length; i++) {
-      await (db.update(
-        db.cards,
-      )..where((row) => row.id.equals(cards[i].id))).write(
-        CardsCompanion(
-          due: Value(now.subtract(Duration(days: cards.length - i))),
-        ),
-      );
-    }
 
-    final picked = <int>{};
+    final first = <int>{};
     for (var i = 0; i < 20; i++) {
-      picked.add((await study.nextDueCard(now))!.id);
+      final cards = await study.dueCards(DateTime.now(), shuffled: true);
+      expect(cards, hasLength(4));
+      first.add(cards.first.id);
     }
-    expect(picked.length, greaterThan(1));
-
-    // Skip keeps random picks inside the remaining due Cards.
-    final skipped = <int>{};
-    for (var i = 0; i < cards.length; i++) {
-      final card = await study.nextDueCard(now, skip: skipped);
-      expect(card, isNotNull);
-      expect(skipped.add(card!.id), isTrue);
-    }
-    expect(await study.nextDueCard(now, skip: skipped), isNull);
+    expect(first.length, greaterThan(1));
   });
 
   test('dueCards returns every ready Card due at or before now', () async {
@@ -173,7 +149,7 @@ void main() {
       const CardDirection(Face.kanji, Face.gloss),
       const CardDirection(Face.gloss, Face.kanji),
     };
-    await DriftDeckRepository(db).saveEnabledDirections(deck.id, kept);
+    await DriftDeckRepository(db).saveEnabledDirections(deck.id, kept, now);
 
     final due = await study.dueCards(now);
     final stored = await study.cardsForEntry(saved.id);
@@ -190,7 +166,7 @@ void main() {
           .toSet(),
       kept,
     );
-    final next = await study.nextDueCard(now);
+    final next = (await study.dueCards(now)).firstOrNull;
     expect(kept, contains(CardDirection(next!.promptFace, next.answerFace)));
   });
 
@@ -248,7 +224,7 @@ void main() {
       const CardDirection(Face.gloss, Face.kanji),
       const CardDirection(Face.kanji, Face.gloss),
     };
-    await DriftDeckRepository(db).saveEnabledDirections(deck.id, kept);
+    await DriftDeckRepository(db).saveEnabledDirections(deck.id, kept, now);
 
     final built = await BuildSession(study)(
       now,
@@ -347,7 +323,10 @@ void main() {
     final indonesianCard = await addDueCard(indonesian, '猫');
     await addDueCard(english, '犬');
 
-    final scoped = await study.nextDueCard(now, deckId: indonesian.id);
+    final scoped = (await study.dueCards(
+      now,
+      deckId: indonesian.id,
+    )).firstOrNull;
 
     expect(scoped?.entryId, indonesianCard.entryId);
     expect(

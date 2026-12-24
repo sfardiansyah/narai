@@ -54,6 +54,7 @@ final editEntryProvider = Provider<EditEntry>((ref) {
                 answerFaces: changedFaces,
                 now: now,
                 regenerate: true,
+                entryChanged: true,
               );
             }
             final addedFaces =

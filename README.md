@@ -45,6 +45,31 @@ data. Release builds install as **Narai** and use the production app ID, so
 `flutter run --release` replaces the production app; use `flutter run` or
 `flutter run --profile` for development.
 
+## Sign Android releases
+
+Android release builds need a private signing key and fail without one. Create
+it once, outside the repo:
+
+```sh
+keytool -genkeypair -v -keystore ~/narai-release.jks -storetype PKCS12 \
+  -alias narai -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Then create `android/key.properties`, which git ignores:
+
+```properties
+storeFile=/absolute/path/to/narai-release.jks
+storePassword=...
+keyAlias=narai
+keyPassword=...
+```
+
+PKCS12 keystores use the same password for both. Back up the keystore and its
+password: without them no published install can be updated.
+
+Version 0.1.0 was signed with a debug key, so its users must export a backup,
+uninstall, install the new version and import the backup.
+
 ## Test the dictionary download on a device
 
 Serve a locally built pack and point the app at its manifest:

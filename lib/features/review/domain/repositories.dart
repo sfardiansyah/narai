@@ -7,18 +7,13 @@ import 'review.dart';
 import 'scheduler.dart';
 
 abstract interface class StudyRepository {
-  /// A ready Card due at or before [now], picked at random, optionally in one
-  /// Deck. Cards in [skip] are ignored; [BuildSession] uses it to pass over
-  /// locked directions without re-reading them.
-  Future<Card?> nextDueCard(
+  /// Every ready Card due at or before [now], optionally in one Deck, in due
+  /// order or in random order when [shuffled].
+  Future<List<Card>> dueCards(
     DateTime now, {
     int? deckId,
-    Set<int> skip = const {},
+    bool shuffled = false,
   });
-
-  /// Every ready Card due at or before [now], optionally in one Deck. The
-  /// recap count needs the whole set without one query per Card.
-  Future<List<Card>> dueCards(DateTime now, {int? deckId});
 
   /// Every stored Card of an Entry whose direction its Deck enables, used to
   /// decide whether a production direction has unlocked.
@@ -68,7 +63,8 @@ abstract interface class ReviewRepository {
   /// Removes the Card's latest Review and restores its previous state.
   Future<void> undo(Card previous);
 
-  /// Clears every suspension on an Entry's Cards after the Entry is edited.
+  /// Clears every suspension on an Entry's Cards after the Entry is edited,
+  /// restarting the lapse count of the Cards that were suspended.
   /// Entry editing arrives with #20; this is the seam it calls.
   Future<void> unsuspendForEntry(int entryId);
 }

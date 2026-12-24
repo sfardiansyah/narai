@@ -40,10 +40,9 @@ class DriftReviewRepository implements ReviewRepository {
       final card = await (db.select(
         db.cards,
       )..where((card) => card.id.equals(review.cardId))).getSingle();
-      final lapses = review.grade == Grade.again
-          ? card.lapses + 1
-          : card.lapses;
-      final suspended = card.suspended || lapses >= leechThreshold;
+      final lapsed = review.grade == Grade.again;
+      final lapses = lapsed ? card.lapses + 1 : card.lapses;
+      final suspended = card.suspended || (lapsed && lapses >= leechThreshold);
 
       await db
           .update(db.cards)
@@ -173,6 +172,11 @@ class DriftReviewRepository implements ReviewRepository {
 
   @override
   Future<void> unsuspendForEntry(int entryId) =>
-      (db.update(db.cards)..where((card) => card.entryId.equals(entryId)))
-          .write(const CardsCompanion(suspended: Value(false)));
+      (db.update(db.cards)..where(
+            (card) =>
+                card.entryId.equals(entryId) & card.suspended.equals(true),
+          ))
+          .write(
+            const CardsCompanion(suspended: Value(false), lapses: Value(0)),
+          );
 }

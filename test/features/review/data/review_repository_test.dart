@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:narai/features/note/domain/card.dart';
@@ -172,9 +173,28 @@ void main() {
       expect(second.revisitPending, isFalse);
 
       await reviews.unsuspendForEntry(cardRow.entryId);
-      expect((await storedCard()).suspended, isFalse);
+      final edited = await storedCard();
+      expect(edited.suspended, isFalse);
+      expect(edited.lapses, 0);
     },
   );
+
+  test('a correct answer never suspends a Card with many lapses', () async {
+    await (db.update(db.cards)..where((card) => card.id.equals(cardRow.id)))
+        .write(const CardsCompanion(lapses: Value(8)));
+
+    await reviews.record(review(Grade.good, correct: true), schedule());
+
+    expect((await storedCard()).suspended, isFalse);
+  });
+
+  test('an edit keeps the lapses of Cards that were not suspended', () async {
+    await reviews.record(review(Grade.again, correct: false), schedule());
+
+    await reviews.unsuspendForEntry(cardRow.entryId);
+
+    expect((await storedCard()).lapses, 1);
+  });
 
   test(
     'undo removes the Review and restores the previous Card state',

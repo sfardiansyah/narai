@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/database/database.dart';
+import '../../decoy/data/decoy_repository.dart';
+import '../../note/data/entry_repository.dart';
 import '../../note/domain/card.dart';
 import '../../review/data/review_repository.dart';
 import '../../review/data/study_repository.dart';
@@ -92,15 +94,72 @@ class DriftDeckRepository implements DeckRepository {
   }
 
   @override
-  Future<void> saveEnabledDirections(
+  Future<int> saveEnabledDirections(
     int deckId,
     Set<CardDirection> directions,
+    DateTime now,
   ) {
-    return (db.update(db.decks)..where((deck) => deck.id.equals(deckId))).write(
-      DecksCompanion(
-        enabledDirections: Value(encodeCardDirections(directions)),
-      ),
-    );
+    return db.transaction(() async {
+      await (db.update(
+        db.decks,
+      )..where((deck) => deck.id.equals(deckId))).write(
+        DecksCompanion(
+          enabledDirections: Value(encodeCardDirections(directions)),
+        ),
+      );
+
+      final decoys = DriftDecoyRepository(db);
+      var added = 0;
+      for (final stored in await DriftEntryRepository(db).all(deckId)) {
+        final existing = {
+          for (final card in stored.cards)
+            CardDirection(card.promptFace, card.answerFace),
+        };
+        final missing = [
+          for (final direction in materialiseCards(stored.entry))
+            if ((directions.isEmpty || directions.contains(direction)) &&
+                !existing.contains(direction))
+              direction,
+        ];
+        if (missing.isEmpty) continue;
+        final entryId = stored.entry.id;
+        for (final direction in missing) {
+          await db
+              .into(db.cards)
+              .insert(
+                CardsCompanion.insert(
+                  entryId: entryId,
+                  promptFace: direction.prompt.name,
+                  answerFace: direction.answer.name,
+                  due: now,
+                ),
+              );
+        }
+        added += missing.length;
+
+        final job = await decoys.jobFor(entryId);
+        final faces = {
+          ...?job?.faces,
+          for (final direction in missing) direction.answer,
+        };
+        final pending = [
+          for (final face in faces)
+            if ((await decoys.poolFor(entryId, face))?.isReady != true) face,
+        ];
+        if (pending.isEmpty) continue;
+        if (job == null) {
+          await decoys.enqueueJob(entryId, pending);
+        } else {
+          await decoys.updateJob(
+            id: job.id,
+            faces: pending,
+            status: 'pending',
+            attempts: 0,
+          );
+        }
+      }
+      return added;
+    });
   }
 
   Deck _toDeck(DeckRow row) => Deck(

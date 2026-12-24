@@ -212,8 +212,11 @@ class FakeStudy implements StudyRepository {
   Future<int> dueCount(DateTime now, {int? deckId}) async => _due(now).length;
 
   @override
-  Future<List<Card>> dueCards(DateTime now, {int? deckId}) async =>
-      _due(now).toList();
+  Future<List<Card>> dueCards(
+    DateTime now, {
+    int? deckId,
+    bool shuffled = false,
+  }) async => _due(now).toList();
 
   @override
   Future<List<Card>> cardsForEntry(int entryId) async =>
@@ -221,13 +224,6 @@ class FakeStudy implements StudyRepository {
 
   @override
   Future<bool> hasReviews(int entryId) async => false;
-
-  @override
-  Future<Card?> nextDueCard(
-    DateTime now, {
-    int? deckId,
-    Set<int> skip = const {},
-  }) async => _due(now).where((card) => !skip.contains(card.id)).firstOrNull;
 
   @override
   Future<Card?> cardById(int id) async =>

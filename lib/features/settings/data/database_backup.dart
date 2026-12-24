@@ -21,6 +21,9 @@ class DatabaseBackup implements BackupRepository {
   // Legacy format marker; changing it would break importing older backups.
   static const format = 'seikai-backup';
 
+  /// The schema of the first public release, 0.1.0.
+  static const _oldestSchemaVersion = 6;
+
   /// Every table in insertion order. Generation Jobs restore with their pools
   /// so pending and failed pools keep retrying; API keys live in secure
   /// storage, never in SQLite.
@@ -86,7 +89,7 @@ class DatabaseBackup implements BackupRepository {
     }
     final version = decoded['schemaVersion'];
     if (version is! int) throw const BackupException.invalid();
-    if (version != db.schemaVersion) {
+    if (version < _oldestSchemaVersion || version > db.schemaVersion) {
       throw BackupException.unsupportedVersion(
         foundVersion: version,
         supportedVersion: db.schemaVersion,
@@ -115,6 +118,9 @@ class DatabaseBackup implements BackupRepository {
       if (rawRows is! List) throw const BackupException.invalid();
       final rows = <Map<String, Object?>>[];
       for (final rawRow in rawRows) {
+        if (version < 7 && table == 'cards' && rawRow is Map) {
+          rawRow['revisit_pending'] = 0;
+        }
         final row = _validateRow(table, info, rawRow);
         rows.add(row);
       }

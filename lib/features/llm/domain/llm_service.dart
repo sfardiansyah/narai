@@ -180,7 +180,8 @@ class LlmService implements LlmClient, LlmConnectionTester {
       const LlmRequest(
         task: LlmTask.verify,
         prompt: 'Reply with OK.',
-        maxTokens: 16,
+        // Models that think by default spend part of this before answering.
+        maxTokens: 1024,
       ),
     );
   }

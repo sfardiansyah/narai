@@ -22,17 +22,17 @@ enum LlmProviderType {
   anthropic(
     label: 'Anthropic',
     baseUrl: 'https://api.anthropic.com/v1',
-    defaultModel: 'claude-3-5-haiku-latest',
-    inputPerMillion: 0.80,
-    cachedPerMillion: 0.08,
-    outputPerMillion: 4.00,
+    defaultModel: 'claude-haiku-5-5',
+    inputPerMillion: 0.10,
+    cachedPerMillion: 0.01,
+    outputPerMillion: 0.50,
   ),
   gemini(
     label: 'Google Gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'gemini-3.5-flash-lite',
     inputPerMillion: 0.30,
-    cachedPerMillion: 0.075,
+    cachedPerMillion: 0.03,
     outputPerMillion: 2.50,
   ),
   custom(

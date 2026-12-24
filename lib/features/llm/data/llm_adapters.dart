@@ -165,8 +165,13 @@ class OpenAiCompatibleAdapter extends _Adapter implements LlmClient {
         if (system.isNotEmpty) {'role': 'system', 'content': system},
         {'role': 'user', 'content': request.prompt},
       ],
-      'max_tokens': request.maxTokens,
-      'temperature': 0,
+      // OpenAI's reasoning models reject both max_tokens and a temperature.
+      if (provider.type == LlmProviderType.openai)
+        'max_completion_tokens': request.maxTokens
+      else ...{
+        'max_tokens': request.maxTokens,
+        'temperature': 0,
+      },
       'stream': false,
       if (request.json) 'response_format': {'type': 'json_object'},
     };
@@ -243,7 +248,6 @@ class AnthropicAdapter extends _Adapter implements LlmClient {
       {
         'model': request.model ?? provider.model,
         'max_tokens': request.maxTokens,
-        'temperature': 0,
         if (request.system.isNotEmpty)
           'system': [
             {
@@ -321,7 +325,6 @@ class GeminiAdapter extends _Adapter implements LlmClient {
           'maxOutputTokens': request.maxTokens,
           'temperature': 0,
           if (request.json) 'responseMimeType': 'application/json',
-          'thinkingConfig': {'thinkingBudget': 0},
         },
       },
     );
@@ -338,7 +341,9 @@ class GeminiAdapter extends _Adapter implements LlmClient {
           ? LlmTokenUsage(
               input: _int(usage['promptTokenCount']),
               cached: _int(usage['cachedContentTokenCount']),
-              output: _int(usage['candidatesTokenCount']),
+              output:
+                  _int(usage['candidatesTokenCount']) +
+                  _int(usage['thoughtsTokenCount']),
             )
           : LlmTokenUsage.zero,
     );

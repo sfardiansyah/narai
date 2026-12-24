@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -153,6 +154,42 @@ void main() {
     expect((await DriftSettingsRepository(db).load()).theme, ThemeSetting.dark);
   });
 
+  testWidgets('import refreshes a Deck that was already opened', (
+    tester,
+  ) async {
+    final source = AppDatabase(NativeDatabase.memory());
+    addTearDown(source.close);
+    await seedReviewableEntry(source);
+    await source
+        .update(source.entries)
+        .write(const EntriesCompanion(gloss: Value('pulih')));
+    await source
+        .update(source.decks)
+        .write(const DecksCompanion(name: Value('Restored')));
+    files.readContents = await DatabaseBackup(source).export();
+
+    await seedReviewableEntry(db);
+    await pumpApp(tester);
+    await tester.tap(find.text('Test deck'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('kucing'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await openSettings(tester);
+    await tester.tap(find.byKey(const Key('settings.import')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('settings.importConfirm')));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Restored'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('pulih'), findsOneWidget);
+    expect(find.textContaining('kucing'), findsNothing);
+  });
+
   testWidgets('import shows a clear message for a mismatched schema version', (
     tester,
   ) async {
@@ -180,6 +217,29 @@ void main() {
       findsOneWidget,
     );
     expect(await db.select(db.decks).get(), isEmpty);
+  });
+
+  testWidgets('Back waits until a running import has finished', (tester) async {
+    await pumpApp(tester);
+    await openSettings(tester);
+    final pending = Completer<String?>();
+    files.onRead = () => pending.future;
+    await tester.tap(find.byKey(const Key('settings.import')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('settings.importConfirm')));
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.binding.handlePopRoute();
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.byKey(const Key('settings.import')), findsOneWidget);
+
+    pending.complete(null);
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('settings.import')), findsNothing);
   });
 
   testWidgets('cancelled import leaves the database unchanged', (tester) async {

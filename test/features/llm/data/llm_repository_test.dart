@@ -47,6 +47,18 @@ void main() {
     expect(stored.first.dailyTokenCap, isNull);
   });
 
+  test('a saved retired Anthropic default uses the current model', () async {
+    await repository.saveProvider(
+      const LlmProvider(
+        type: LlmProviderType.anthropic,
+        label: 'Anthropic',
+        defaultModel: 'claude-3-5-haiku-latest',
+      ),
+    );
+
+    expect((await repository.providers()).single.model, 'claude-haiku-5-5');
+  });
+
   test('consent is stored per provider and can be revoked', () async {
     final first = await repository.saveProvider(provider(label: 'First'));
     final second = await repository.saveProvider(provider(label: 'Second'));

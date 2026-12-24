@@ -87,7 +87,7 @@ void main() {
       expect(job?.status, 'pending');
       expect(job?.faces, [Face.gloss]);
 
-      final due = await DriftStudyRepository(db).nextDueCard(now);
+      final due = (await DriftStudyRepository(db).dueCards(now)).firstOrNull;
       expect(due, isNotNull);
       expect(due!.answerFace, isNot(Face.gloss));
     },
@@ -487,7 +487,10 @@ void main() {
         (await decoys.poolFor(saved.id, Face.gloss))?.status,
         DecoyPoolStatus.pending,
       );
-      expect(await DriftStudyRepository(db).nextDueCard(now), isNull);
+      expect(
+        (await DriftStudyRepository(db).dueCards(now)).firstOrNull,
+        isNull,
+      );
     },
   );
 
@@ -662,6 +665,7 @@ void main() {
           answerFaces: changedFaces,
           now: at,
           regenerate: true,
+          entryChanged: true,
         );
       },
     )(
@@ -805,6 +809,7 @@ void main() {
             answerFaces: changedFaces,
             now: at,
             regenerate: true,
+            entryChanged: true,
           );
         }
       },
@@ -852,6 +857,78 @@ void main() {
       expect(kanji.decoys, ['到ろ', '致る', '室る']);
     },
   );
+
+  for (final (name, source) in [
+    ('missing', const _NotReadyReadingSource() as ReadingSource),
+    ('unreadable', const _FailingReadingSource()),
+  ]) {
+    test('regenerating with a $name dictionary keeps ready pools', () async {
+      final saved = await add(
+        const Entry(
+          id: 0,
+          kanji: '猫',
+          reading: 'ねこ',
+          gloss: 'kucing',
+          glossLanguage: GlossLanguage.id,
+        ),
+      );
+      await decoys.savePool(
+        entryId: saved.id,
+        answerFace: Face.gloss,
+        lang: 'id',
+        decoys: const ['anjing', 'burung', 'ikan'],
+        status: DecoyPoolStatus.ready,
+        source: DecoySources.llm,
+        promptVersion: 'test',
+        now: now,
+      );
+
+      await FillDecoyPools(
+        decoys: decoys,
+        readings: source,
+      ).regenerateDeck(deckId, now.add(const Duration(hours: 1)));
+
+      for (final face in Face.values) {
+        final pool = (await decoys.poolFor(saved.id, face))!;
+        expect(pool.status, DecoyPoolStatus.ready, reason: face.name);
+        expect(pool.decoys, hasLength(3), reason: face.name);
+      }
+      expect((await decoys.poolFor(saved.id, Face.gloss))!.decoys, [
+        'anjing',
+        'burung',
+        'ikan',
+      ]);
+    });
+  }
+
+  test('a kept LLM pool stays reviewable and is offered to the LLM', () async {
+    final saved = await add(
+      const Entry(
+        id: 0,
+        kanji: '猫',
+        reading: 'ねこ',
+        gloss: 'kucing',
+        glossLanguage: GlossLanguage.id,
+      ),
+    );
+    await decoys.savePool(
+      entryId: saved.id,
+      answerFace: Face.gloss,
+      lang: 'id',
+      decoys: const ['anjing', 'burung', 'ikan'],
+      status: DecoyPoolStatus.ready,
+      source: DecoySources.llm,
+      promptVersion: 'test',
+      now: now,
+    );
+
+    await fill.regenerateDeck(deckId, now);
+
+    final target = (await decoys.upgradeTargets(now: now))
+        .singleWhere((target) => target.pool.answerFace == Face.gloss);
+    expect(target.pool.status, DecoyPoolStatus.ready);
+    expect(target.pool.decoys, ['anjing', 'burung', 'ikan']);
+  });
 
   test('explicit regeneration keeps Review history', () async {
     const entry = Entry(

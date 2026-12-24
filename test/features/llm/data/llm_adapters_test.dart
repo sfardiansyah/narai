@@ -59,8 +59,9 @@ void main() {
       expect(transport.url!.path, '/v1/chat/completions');
       expect(transport.headers!['authorization'], 'Bearer sk-test');
       expect(transport.body!['model'], 'gpt-4o-mini');
-      expect(transport.body!['max_tokens'], 64);
-      expect(transport.body!['temperature'], 0);
+      expect(transport.body!['max_completion_tokens'], 64);
+      expect(transport.body, isNot(contains('max_tokens')));
+      expect(transport.body, isNot(contains('temperature')));
       expect(transport.body!['response_format'], {'type': 'json_object'});
       expect(transport.body!['messages'], [
         {'role': 'system', 'content': 'Return one JSON object.'},
@@ -140,7 +141,7 @@ void main() {
   test('Anthropic uses the Messages API and counts cached input', () async {
     final transport = _FakeTransport([
       const LlmHttpResponse(200, '''
-        {"model":"claude-3-5-haiku-latest",
+        {"model":"claude-haiku-5-5",
          "content":[{"type":"text","text":"{\\"decoys\\":[]}"}],
          "usage":{"input_tokens":100,"output_tokens":20,
                   "cache_read_input_tokens":40}}
@@ -163,7 +164,9 @@ void main() {
         'cache_control': {'type': 'ephemeral'},
       },
     ]);
+    expect(transport.body!['model'], 'claude-haiku-5-5');
     expect(transport.body!['max_tokens'], 64);
+    expect(transport.body, isNot(contains('temperature')));
     expect(transport.body!['messages'], [
       {'role': 'user', 'content': 'Word: 猫'},
     ]);
@@ -172,13 +175,14 @@ void main() {
     expect(response.usage.output, 20);
   });
 
-  test('Gemini sets JSON mode and disables thinking', () async {
+  test('Gemini sets JSON mode and keeps the default thinking level', () async {
     final transport = _FakeTransport([
       const LlmHttpResponse(200, '''
         {"candidates":[{"content":{"parts":[{"text":"{\\"decoys\\":[]}"}]}}],
          "usageMetadata":{"promptTokenCount":80,
                           "cachedContentTokenCount":10,
-                          "candidatesTokenCount":12}}
+                          "candidatesTokenCount":12,
+                          "thoughtsTokenCount":5}}
       '''),
     ]);
 
@@ -190,7 +194,7 @@ void main() {
 
     expect(
       transport.url!.path,
-      '/v1beta/models/gemini-2.5-flash:generateContent',
+      '/v1beta/models/gemini-3.5-flash-lite:generateContent',
     );
     expect(transport.headers!['x-goog-api-key'], 'gemini-key');
     expect(transport.body!['systemInstruction'], {
@@ -201,10 +205,10 @@ void main() {
     final config = transport.body!['generationConfig'] as Map;
     expect(config['maxOutputTokens'], 64);
     expect(config['responseMimeType'], 'application/json');
-    expect(config['thinkingConfig'], {'thinkingBudget': 0});
+    expect(config, isNot(contains('thinkingConfig')));
     expect(response.usage.input, 80);
     expect(response.usage.cached, 10);
-    expect(response.usage.output, 12);
+    expect(response.usage.output, 17);
   });
 
   test('a custom OpenAI-compatible base URL gets the chat path', () async {
@@ -225,6 +229,8 @@ void main() {
       transport.url.toString(),
       'http://localhost:8080/v1/chat/completions',
     );
+    expect(transport.body!['max_tokens'], 64);
+    expect(transport.body!['temperature'], 0);
   });
 
   for (final (status, kind) in [

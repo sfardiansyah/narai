@@ -16,33 +16,10 @@ class DriftStudyRepository implements StudyRepository {
   final AppDatabase db;
 
   @override
-  Future<Card?> nextDueCard(
+  Future<List<Card>> dueCards(
     DateTime now, {
     int? deckId,
-    Set<int> skip = const {},
-  }) async {
-    final cards = await _due(
-      now,
-      deckId: deckId,
-      skip: skip,
-      limit: 1,
-      randomOrder: true,
-    );
-    return cards.firstOrNull;
-  }
-
-  @override
-  Future<List<Card>> dueCards(DateTime now, {int? deckId}) =>
-      _due(now, deckId: deckId);
-
-  /// The eligible due Cards in due order, or in random order when
-  /// [randomOrder] is set; [limit] applies after ordering.
-  Future<List<Card>> _due(
-    DateTime now, {
-    int? deckId,
-    Set<int> skip = const {},
-    int? limit,
-    bool randomOrder = false,
+    bool shuffled = false,
   }) async {
     final query =
         db.select(db.cards).join([
@@ -61,18 +38,10 @@ class DriftStudyRepository implements StudyRepository {
                 _enabledDirection(),
           )
           ..orderBy([
-            randomOrder
-                ? OrderingTerm.random()
-                : OrderingTerm.asc(db.cards.due),
+            shuffled ? OrderingTerm.random() : OrderingTerm.asc(db.cards.due),
           ]);
     if (deckId != null) {
       query.where(db.entries.deckId.equals(deckId));
-    }
-    if (skip.isNotEmpty) {
-      query.where(db.cards.id.isNotIn(skip));
-    }
-    if (limit != null) {
-      query.limit(limit);
     }
     final rows = await query.get();
     return [for (final row in rows) _toCard(row.readTable(db.cards))];

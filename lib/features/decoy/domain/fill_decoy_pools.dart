@@ -27,12 +27,15 @@ class FillDecoyPools {
 
   static const promptVersion = 'fallback-v1';
 
+  /// [regenerate] replaces ready pools, but keeps one it cannot refill with
+  /// three Decoys unless [entryChanged] made its Decoys outdated.
   Future<void> forEntry(
     Entry entry, {
     required int deckId,
     Iterable<Face>? answerFaces,
     DateTime? now,
     bool regenerate = false,
+    bool entryChanged = false,
     int? expectedGeneration,
   }) async {
     final at = now ?? DateTime.now();
@@ -54,6 +57,24 @@ class FillDecoyPools {
           pool: pool,
           regenerate: regenerate,
         );
+        if (attempt.decoys.length < 3 &&
+            !entryChanged &&
+            pool != null &&
+            pool.isReady) {
+          if (pool.source == DecoySources.llm) {
+            // Only fallback pools are upgraded, so relabel the kept Decoys to
+            // let the LLM replace them.
+            await _save(
+              entry,
+              face,
+              _Attempt(pool.decoys, DecoySources.fallback),
+              pool: pool,
+              now: at,
+              expectedGeneration: generation,
+            );
+          }
+          continue;
+        }
         await _save(
           entry,
           face,
@@ -65,6 +86,7 @@ class FillDecoyPools {
       } catch (_) {
         failed = true;
         final pool = await decoys.poolFor(entry.id, face);
+        if (!entryChanged && pool?.isReady == true) continue;
         await decoys.savePool(
           entryId: entry.id,
           answerFace: face,

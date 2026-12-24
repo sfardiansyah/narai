@@ -106,9 +106,10 @@ class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
     }
     setState(() => _saving = true);
     try {
-      await ref
+      final now = DateTime.now();
+      final addedCards = await ref
           .read(deckRepositoryProvider)
-          .saveEnabledDirections(widget.deck.id, _directions);
+          .saveEnabledDirections(widget.deck.id, _directions, now);
       final settings = AppSettings(
         roundSize: round,
         dayBoundaryHour: _boundaryHour,
@@ -123,6 +124,16 @@ class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
       );
       await ref.read(settingsRepositoryProvider).save(settings);
       ref.invalidate(appSettingsProvider);
+      if (addedCards > 0) {
+        // The new Cards stay out of review until their Decoys are ready. Their
+        // jobs are saved, so a failure here is retried on the next launch.
+        final upgrade = ref.read(upgradeDecoyPoolsProvider);
+        await ref
+            .read(fillDecoyPoolsProvider)
+            ?.retryDue(now)
+            .catchError((_) {});
+        if (upgrade != null) unawaited(upgrade.run(now));
+      }
       final reminders = ref.read(reminderServiceProvider);
       if (reminders != null) {
         unawaited(

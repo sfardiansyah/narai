@@ -565,23 +565,11 @@ class FakeStudy implements StudyRepository {
   final Set<int> reviewedEntries = {};
 
   @override
-  Future<Card?> nextDueCard(
+  Future<List<Card>> dueCards(
     DateTime now, {
     int? deckId,
-    Set<int> skip = const {},
-  }) async {
-    for (final card in cards) {
-      if (!skip.contains(card.id) &&
-          !answered.contains(card.id) &&
-          !card.due!.isAfter(now)) {
-        return card;
-      }
-    }
-    return null;
-  }
-
-  @override
-  Future<List<Card>> dueCards(DateTime now, {int? deckId}) async => [
+    bool shuffled = false,
+  }) async => [
     for (final card in cards)
       if (!answered.contains(card.id) && !card.due!.isAfter(now)) card,
   ];

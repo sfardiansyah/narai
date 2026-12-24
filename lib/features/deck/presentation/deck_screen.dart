@@ -161,6 +161,7 @@ class DeckScreen extends ConsumerWidget {
         await Navigator.of(context)
             .pushNamed(Routes.deckSettings, arguments: current);
         ref.invalidate(deckProvider(deck.id));
+        ref.invalidate(entriesProvider(deck.id));
       case _DeckAction.regenerate:
         await _regenerateDeck(context, ref, current);
       case _DeckAction.about:

@@ -8,6 +8,8 @@ import '../../../core/l10n/app_localizations.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../deck/presentation/providers.dart';
+import '../../llm/presentation/providers.dart';
+import '../../review/presentation/providers.dart';
 import '../domain/backup.dart';
 import '../domain/settings.dart';
 import 'providers.dart';
@@ -135,6 +137,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (!mounted) return;
       ref.invalidate(appSettingsProvider);
       ref.invalidate(decksProvider);
+      ref.invalidate(deckProvider);
+      ref.invalidate(entriesProvider);
+      ref.invalidate(reviewCountProvider);
+      ref.invalidate(llmProvidersProvider);
+      ref.invalidate(llmRoutesProvider);
+      ref.invalidate(providerUsageProvider);
       await _load();
       if (!mounted) return;
       final reminders = ref.read(reminderServiceProvider);
@@ -198,128 +206,132 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.settings),
-        actions: [
-          TextButton(
-            key: _saveButton,
-            onPressed: _save,
-            child: Text(l10n.save),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-          children: [
-            SectionHeader(l10n.appearance),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    DropdownButtonFormField<ThemeSetting>(
-                      isExpanded: true,
-                      key: _themeField,
-                      initialValue: settings.theme,
-                      decoration: InputDecoration(labelText: l10n.theme),
-                      items: [
-                        for (final theme in ThemeSetting.values)
-                          DropdownMenuItem(
-                            value: theme,
-                            child: Text(_themeLabel(theme, l10n)),
-                          ),
-                      ],
-                      onChanged: (theme) {
-                        if (theme != null) {
-                          _change(_settings!.copyWith(theme: theme));
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    DropdownButtonFormField<QuestionFont>(
-                      isExpanded: true,
-                      key: _questionFontField,
-                      initialValue: settings.questionFont,
-                      decoration: InputDecoration(
-                        labelText: l10n.questionFont,
-                        helperText: l10n.questionFontHelp,
-                        helperMaxLines: 3,
-                      ),
-                      items: [
-                        for (final font in QuestionFont.values)
-                          DropdownMenuItem(
-                            value: font,
-                            child: Text(_fontLabel(font, l10n)),
-                          ),
-                      ],
-                      onChanged: (font) {
-                        if (font != null) {
-                          _change(_settings!.copyWith(questionFont: font));
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SectionHeader(l10n.backup),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    OutlinedButton.icon(
-                      key: _exportButton,
-                      onPressed: _backupBusy ? null : _exportBackup,
-                      icon: const Icon(Icons.upload_file),
-                      label: Text(l10n.exportBackup),
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      key: _importButton,
-                      onPressed: _backupBusy ? null : _importBackup,
-                      icon: const Icon(Icons.download),
-                      label: Text(l10n.importBackup),
-                    ),
-                    if (_backupBusy) ...[
-                      const SizedBox(height: 16),
-                      const LinearProgressIndicator(key: _backupProgress),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SectionHeader(l10n.more),
-            Card(
-              child: Column(
-                children: [
-                  ListTile(
-                    key: const Key('settings.llmProviders'),
-                    leading: const Icon(Icons.vpn_key_outlined),
-                    title: Text(l10n.llmProviders),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () =>
-                        Navigator.of(context).pushNamed(Routes.llmProviders),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    key: const Key('settings.about'),
-                    leading: const Icon(Icons.info_outline),
-                    title: Text(l10n.attributionTitle),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () =>
-                        Navigator.of(context).pushNamed(Routes.attribution),
-                  ),
-                ],
-              ),
+    // Leaving mid-import would skip the refresh and leave old data on screen.
+    return PopScope(
+      canPop: !_backupBusy,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(l10n.settings),
+          actions: [
+            TextButton(
+              key: _saveButton,
+              onPressed: _save,
+              child: Text(l10n.save),
             ),
           ],
+        ),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            children: [
+              SectionHeader(l10n.appearance),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      DropdownButtonFormField<ThemeSetting>(
+                        isExpanded: true,
+                        key: _themeField,
+                        initialValue: settings.theme,
+                        decoration: InputDecoration(labelText: l10n.theme),
+                        items: [
+                          for (final theme in ThemeSetting.values)
+                            DropdownMenuItem(
+                              value: theme,
+                              child: Text(_themeLabel(theme, l10n)),
+                            ),
+                        ],
+                        onChanged: (theme) {
+                          if (theme != null) {
+                            _change(_settings!.copyWith(theme: theme));
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      DropdownButtonFormField<QuestionFont>(
+                        isExpanded: true,
+                        key: _questionFontField,
+                        initialValue: settings.questionFont,
+                        decoration: InputDecoration(
+                          labelText: l10n.questionFont,
+                          helperText: l10n.questionFontHelp,
+                          helperMaxLines: 3,
+                        ),
+                        items: [
+                          for (final font in QuestionFont.values)
+                            DropdownMenuItem(
+                              value: font,
+                              child: Text(_fontLabel(font, l10n)),
+                            ),
+                        ],
+                        onChanged: (font) {
+                          if (font != null) {
+                            _change(_settings!.copyWith(questionFont: font));
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SectionHeader(l10n.backup),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      OutlinedButton.icon(
+                        key: _exportButton,
+                        onPressed: _backupBusy ? null : _exportBackup,
+                        icon: const Icon(Icons.upload_file),
+                        label: Text(l10n.exportBackup),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        key: _importButton,
+                        onPressed: _backupBusy ? null : _importBackup,
+                        icon: const Icon(Icons.download),
+                        label: Text(l10n.importBackup),
+                      ),
+                      if (_backupBusy) ...[
+                        const SizedBox(height: 16),
+                        const LinearProgressIndicator(key: _backupProgress),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SectionHeader(l10n.more),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      key: const Key('settings.llmProviders'),
+                      leading: const Icon(Icons.vpn_key_outlined),
+                      title: Text(l10n.llmProviders),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () =>
+                          Navigator.of(context).pushNamed(Routes.llmProviders),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      key: const Key('settings.about'),
+                      leading: const Icon(Icons.info_outline),
+                      title: Text(l10n.attributionTitle),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () =>
+                          Navigator.of(context).pushNamed(Routes.attribution),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

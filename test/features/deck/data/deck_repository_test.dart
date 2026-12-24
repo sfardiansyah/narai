@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:narai/core/database/database.dart';
 import 'package:narai/features/deck/data/deck_repository.dart';
 import 'package:narai/features/deck/domain/deck.dart';
+import 'package:narai/features/decoy/data/decoy_repository.dart';
 import 'package:narai/features/note/data/entry_repository.dart';
 import 'package:narai/features/note/domain/card.dart';
 import 'package:narai/features/note/domain/entry.dart';
@@ -202,6 +203,55 @@ void main() {
     expect(await decks.byId(deck.id + 1), isNull);
   });
 
+  test(
+    'enabling directions adds the missing Cards and queues their Decoys',
+    () async {
+      final deck = await decks.create(
+        name: 'Test',
+        language: GlossLanguage.id,
+        now: now,
+      );
+      const first = CardDirection(Face.kanji, Face.gloss);
+      const entry = Entry(
+        id: 0,
+        kanji: '猫',
+        reading: 'ねこ',
+        gloss: 'kucing',
+        glossLanguage: GlossLanguage.id,
+      );
+      final entries = DriftEntryRepository(db);
+      final saved = await entries.add(deck.id, entry, const [first], now);
+      final original = (await db.select(db.cards).get()).single;
+
+      final added = await decks.saveEnabledDirections(
+        deck.id,
+        allCardDirections.toSet(),
+        now,
+      );
+
+      expect(added, 5);
+      final cards = (await entries.all(deck.id)).single.cards;
+      expect({
+        for (final card in cards)
+          CardDirection(card.promptFace, card.answerFace),
+      }, allCardDirections.toSet());
+      expect(cards.map((card) => card.id), contains(original.id));
+      final jobs = await DriftDecoyRepository(db).dueJobs(now);
+      expect(jobs.single.entryId, saved.id);
+      expect(jobs.single.faces.toSet(), Face.values.toSet());
+
+      expect(
+        await decks.saveEnabledDirections(
+          deck.id,
+          allCardDirections.toSet(),
+          now,
+        ),
+        0,
+      );
+      expect(await db.select(db.cards).get(), hasLength(6));
+    },
+  );
+
   test('saving enabled directions survives a new repository', () async {
     final deck = await decks.create(
       name: 'Test',
@@ -211,7 +261,7 @@ void main() {
 
     await decks.saveEnabledDirections(deck.id, {
       const CardDirection(Face.kanji, Face.gloss),
-    });
+    }, now);
 
     final stored = await DriftDeckRepository(db).all(now);
     expect(stored.single.deck.enabledDirections, {

@@ -269,6 +269,30 @@ void main() {
     },
   );
 
+  test('imports a version 6 backup written by the public 0.1.0', () async {
+    final source = AppDatabase(NativeDatabase.memory());
+    addTearDown(source.close);
+    await _seed(source);
+    final decoded = jsonDecode(
+      await DatabaseBackup(source).export(),
+    ) as Map<String, dynamic>;
+    decoded['schemaVersion'] = 6;
+    final cards = (decoded['tables'] as Map<String, dynamic>)['cards'] as List;
+    for (final card in cards) {
+      (card as Map).remove('revisit_pending');
+    }
+
+    final target = AppDatabase(NativeDatabase.memory());
+    addTearDown(target.close);
+    await DatabaseBackup(target).import(jsonEncode(decoded));
+
+    final restored = await target.select(target.cards).get();
+    expect(restored, hasLength(cards.length));
+    expect(restored.map((card) => card.revisitPending), everyElement(isFalse));
+    expect((await target.select(target.entries).get()).single.gloss, 'kucing');
+    expect(await target.select(target.reviewLogs).get(), isNotEmpty);
+  });
+
   test('refuses a backup with a mismatched schema version', () async {
     final source = AppDatabase(NativeDatabase.memory());
     addTearDown(source.close);

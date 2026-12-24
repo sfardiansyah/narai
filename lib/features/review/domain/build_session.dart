@@ -46,7 +46,7 @@ class BuildSession {
 
   final StudyRepository study;
 
-  /// The next presentable Card, passing over suspended, locked and
+  /// A random presentable Card, passing over suspended, locked and
   /// (when [allowNew] is false) fresh Cards. [skip] holds Cards already
   /// presented in the current session.
   Future<SessionCard?> call(
@@ -56,14 +56,21 @@ class BuildSession {
     Set<int> skip = const {},
     bool allowNew = true,
   }) async {
-    final passed = {...skip};
+    final cardsByEntry = <int, List<Card>>{};
+    final reviewedByEntry = <int, bool>{};
+    final cards = await study.dueCards(now, deckId: deckId, shuffled: true);
 
-    while (true) {
-      final card = await study.nextDueCard(now, deckId: deckId, skip: passed);
-      if (card == null) return null;
-      passed.add(card.id);
-
-      if (!await _presentable(card, settings, allowNew)) continue;
+    for (final card in cards) {
+      if (skip.contains(card.id)) continue;
+      if (!await _presentable(
+        card,
+        settings,
+        allowNew,
+        cardsByEntry: cardsByEntry,
+        reviewedByEntry: reviewedByEntry,
+      )) {
+        continue;
+      }
 
       final entry = await study.entryById(card.entryId);
       final decoySet = await study.decoySetFor(card.entryId, card.answerFace);
@@ -73,6 +80,7 @@ class BuildSession {
 
       return SessionCard(card: card, entry: entry, decoySet: decoySet);
     }
+    return null;
   }
 
   /// How many Cards [call] could still present, without building them.
@@ -118,14 +126,13 @@ class BuildSession {
     Card card,
     AppSettings settings,
     bool allowNew, {
-    Map<int, List<Card>>? cardsByEntry,
-    Map<int, bool>? reviewedByEntry,
+    required Map<int, List<Card>> cardsByEntry,
+    required Map<int, bool> reviewedByEntry,
   }) async {
-    if (!allowNew && card.state == CardState.fresh) {
-      final reviewed = reviewedByEntry == null
-          ? await study.hasReviews(card.entryId)
-          : await _cachedReview(reviewedByEntry, card.entryId);
-      if (!reviewed) return false;
+    if (!allowNew &&
+        card.state == CardState.fresh &&
+        !await _cachedReview(reviewedByEntry, card.entryId)) {
+      return false;
     }
     return _unlocked(
       card,
@@ -134,21 +141,21 @@ class BuildSession {
     );
   }
 
-  /// Gloss→kanji and Gloss→reading stay hidden until every existing
+  /// Unreviewed Gloss→kanji and Gloss→reading Cards stay hidden until every existing
   /// recognition direction (prompt Face → Gloss) has reached the threshold.
   /// A Deck that enables no recognition direction has no prerequisite to wait
   /// for.
   Future<bool> _unlocked(
     Card card,
     double threshold, {
-    Map<int, List<Card>>? cardsByEntry,
+    required Map<int, List<Card>> cardsByEntry,
   }) async {
-    if (card.promptFace != Face.gloss || card.answerFace == Face.gloss) {
+    if (card.promptFace != Face.gloss ||
+        card.answerFace == Face.gloss ||
+        card.state != CardState.fresh) {
       return true;
     }
-    final cards = cardsByEntry == null
-        ? await study.cardsForEntry(card.entryId)
-        : await _cachedCards(cardsByEntry, card.entryId);
+    final cards = await _cachedCards(cardsByEntry, card.entryId);
     final recognition = cards.where(
       (other) =>
           other.promptFace != Face.gloss && other.answerFace == Face.gloss,

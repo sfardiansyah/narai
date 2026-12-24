@@ -121,6 +121,33 @@ void main() {
       expect(result?.card.id, 2);
     },
   );
+
+  test('a reviewed Gloss→kanji Card stays when recognition is added', () async {
+    final later = now.add(const Duration(days: 2));
+    final study = FakeStudy([
+      Card(
+        id: 1,
+        entryId: 1,
+        promptFace: Face.gloss,
+        answerFace: Face.kanji,
+        due: now,
+        state: CardState.review,
+        stability: 30,
+      ),
+      card(Face.kanji, Face.gloss, id: 2, due: later),
+    ]);
+
+    expect((await BuildSession(study)(now))?.card.id, 1);
+  });
+
+  test('passing over many blocked Cards reads the due Cards once', () async {
+    final study = FakeStudy([
+      for (var id = 1; id <= 500; id++) card(Face.kanji, Face.gloss, id: id),
+    ]);
+
+    expect(await BuildSession(study)(now, allowNew: false), isNull);
+    expect(study.dueReads, 1);
+  });
 }
 
 class FakeStudy implements StudyRepository {
@@ -149,24 +176,20 @@ class FakeStudy implements StudyRepository {
   final Map<int, DecoySet> decoys;
   final Entry presentEntry;
   final DecoySet presentDecoys;
+  int dueReads = 0;
 
   @override
-  Future<Card?> nextDueCard(
+  Future<List<Card>> dueCards(
     DateTime now, {
     int? deckId,
-    Set<int> skip = const {},
+    bool shuffled = false,
   }) async {
-    for (final card in cards) {
-      if (!skip.contains(card.id) && !card.due!.isAfter(now)) return card;
-    }
-    return null;
+    dueReads++;
+    return [
+      for (final card in cards)
+        if (!card.due!.isAfter(now)) card,
+    ];
   }
-
-  @override
-  Future<List<Card>> dueCards(DateTime now, {int? deckId}) async => [
-    for (final card in cards)
-      if (!card.due!.isAfter(now)) card,
-  ];
 
   @override
   Future<List<Card>> cardsForEntry(int entryId) async =>

@@ -340,7 +340,7 @@ class UpgradeDecoyPools {
               },
           }),
           json: true,
-          maxTokens: 300,
+          maxTokens: 4096,
         ),
       );
       return _parseFlags(response.text, options);
