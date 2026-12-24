@@ -500,6 +500,23 @@ void main() {
     expect((limited.correctCards, limited.dueTotal), (2, 2));
   });
 
+  test('the recap counts only what both daily limits still allow', () async {
+    for (final (dailyReviews, dailyNewEntries) in [(4, 20), (200, 4)]) {
+      final study = FakeStudy(6);
+      final session = sessionFor(
+        study,
+        FakeReviews(study),
+        roundSize: 1,
+        dailyReviews: dailyReviews,
+        dailyNewEntries: dailyNewEntries,
+      );
+      await session.start();
+      await session.submit('kucing', 500);
+      await session.next();
+      expect(session.recap!.remaining, 3);
+    }
+  });
+
   test('a Card coming due mid-session raises the total', () async {
     final study = FakeStudy(2);
     final held = study.cards.removeLast();

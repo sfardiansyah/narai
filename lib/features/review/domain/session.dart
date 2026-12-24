@@ -37,7 +37,8 @@ class RoundRecap {
   final int roundNo;
   final List<SessionAnswer> answers;
 
-  /// Cards still waiting after this Round: due Cards plus requeues.
+  /// Cards still waiting after this Round: due Cards plus requeues, within the
+  /// daily limits.
   final int remaining;
 
   /// The last Round, so the recap also shows Session totals.
@@ -472,20 +473,23 @@ class ReviewSession {
   /// What the session could still present: the cap and new-note limit apply,
   /// locked directions and suspended Cards are excluded.
   Future<int> _remaining() async {
-    if (_reviewsToday >= settings.dailyReviews) return 0;
-    final allowNew = _newToday + _newEntryIds.length < settings.dailyNewEntries;
+    final reviewsLeft = settings.dailyReviews - _reviewsToday;
+    if (reviewsLeft <= 0) return 0;
     var remaining = await build.count(
       _clock(),
       deckId: deckId,
       settings: settings,
       skip: _answeredCardIds,
-      allowNew: allowNew,
+      newEntryLimit: max(
+        0,
+        settings.dailyNewEntries - _newToday - _newEntryIds.length,
+      ),
     );
     for (final queued in [..._retry, ..._later]) {
       final card = await study.cardById(queued.card.id);
       if (card != null && !card.suspended) remaining++;
     }
-    return remaining;
+    return min(remaining, reviewsLeft);
   }
 }
 
