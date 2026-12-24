@@ -297,7 +297,7 @@ lib/
 | HTTP | dio |
 | API key storage | flutter\_secure\_storage |
 | Scheduling | FSRS (Dart port) |
-| Dictionary | JMdict as SQLite, N5–N1 or full, chosen and downloaded on first launch; question font BIZ UDMincho, downloaded with it |
+| Dictionary | JMdict as SQLite, N5–N1 or full, chosen and downloaded on first launch; question font Zen Old Mincho, downloaded with it |
 
 ## Data model
 
@@ -344,7 +344,7 @@ The round size setting (default 7) is stored in app settings.
 
 Question prompts and answer options use a Mincho (明朝体) typeface, like JLPT question booklets. The rest of the UI uses the system font.
 
-- **Default:** BIZ UDMincho (Morisawa, SIL Open Font License), a Mincho designed for readability that stays clear at small sizes on phones. The exact booklet font is not published and is most likely commercial, so it isn't used.
+- **Default:** Zen Old Mincho (SIL Open Font License), a traditional book-style Mincho. The exact booklet font is not published and is most likely commercial, so it isn't used.
 - **Setting:** question font can be Mincho (JLPT style), Gothic (system font) or a textbook style such as UD Digi Kyokasho. Some kana, such as き and さ, look different in Mincho than in handwriting, so switching helps learners.
 - **Delivery:** one weight (Regular), limited to the JIS X 0208 character set, is downloaded together with JMdict on first launch. The system font is used until the download finishes.
 - Question text also sets `locale: Locale('ja')`.

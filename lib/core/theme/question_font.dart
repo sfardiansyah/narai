@@ -5,11 +5,11 @@ import 'package:flutter/services.dart';
 
 import '../../features/settings/domain/settings.dart';
 
-const minchoFontFamily = 'BizUDMincho';
+const minchoFontFamily = 'ZenOldMincho';
 const textbookFontFamily = 'UDDigiKyokasho';
-const questionFontFileName = 'biz-udmincho.ttf';
+const questionFontFileName = 'zen-old-mincho.ttf';
 
-/// Loads the downloaded BIZ UDMincho font into Flutter's font registry once
+/// Loads the downloaded Zen Old Mincho font into Flutter's font registry once
 /// the Dictionary Pack install has placed it on disk.
 class QuestionFontController extends ChangeNotifier {
   bool _minchoLoaded = false;

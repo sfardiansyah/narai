@@ -79,7 +79,7 @@ void main() {
     await tester.tap(find.byKey(const Key('settings.about')));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('BIZ UDMincho'), findsOneWidget);
+    expect(find.textContaining('Zen Old Mincho'), findsOneWidget);
     expect(find.textContaining('SIL Open Font License'), findsOneWidget);
   });
 

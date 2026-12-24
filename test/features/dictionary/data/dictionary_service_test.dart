@@ -220,6 +220,27 @@ void main() {
     expect(dictionary.directory.path, directory.path);
   });
 
+  test('a new font replaces the old one when the pack is unchanged', () async {
+    server.fontBytes = List.filled(64, 1);
+    final first = await installedService();
+    first.close();
+    final legacy = File('${directory.path}/biz-udmincho.ttf');
+    await legacy.writeAsBytes([1]);
+    server.fontBytes = List.filled(128, 2);
+
+    final second = service();
+    addTearDown(second.close);
+    await second.start();
+    await second.refresh();
+    await second.refresh();
+
+    final file = File('${directory.path}/$questionFontFileName');
+    expect(await file.readAsBytes(), server.fontBytes);
+    expect(await legacy.exists(), isFalse);
+    expect(server.fontRequests, 2);
+    expect(server.packRequests, 1);
+  });
+
   test('an installed pack still works when the manifest is offline', () async {
     final first = await installedService();
     final manifestUrl = server.manifestUrl;

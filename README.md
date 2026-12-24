@@ -82,8 +82,8 @@ dart run tool/build_dictionary.dart \
   --out /tmp/dictionary/pack-v1.sqlite \
   --manifest /tmp/dictionary/dictionary-manifest.json \
   --version local-v1 --url http://127.0.0.1:8000/pack-v1.sqlite \
-  --font BIZUDMincho-Regular.ttf \
-  --font-url http://127.0.0.1:8000/BIZUDMincho-Regular.ttf
+  --font ZenOldMincho-Regular.ttf \
+  --font-url http://127.0.0.1:8000/ZenOldMincho-Regular.ttf
 (cd /tmp/dictionary && python3 -m http.server 8000)
 adb reverse tcp:8000 tcp:8000
 flutter run --profile \
@@ -106,7 +106,7 @@ flutter test
 
 AI features are opt-in per provider: adding a key shows a data-sharing notice,
 and the choice is revocable from the provider menu. The About screen carries
-the JMdict, JLPT and BIZ UDMincho credits. Release crash reporting uses Sentry
+the JMdict, JLPT and Zen Old Mincho credits. Release crash reporting uses Sentry
 and stays off unless a DSN is supplied:
 
 ```sh
@@ -130,8 +130,8 @@ dart run tool/build_dictionary.dart \
   --manifest dictionary-manifest.json \
   --version 2026-12-09 \
   --url https://github.com/sfardiansyah/narai/releases/download/dictionary-2026-12-09/jmdict-n5-n1.sqlite \
-  --font BIZUDMincho-Regular.ttf \
-  --font-url https://github.com/sfardiansyah/narai/releases/download/dictionary-2026-12-09/BIZUDMincho-Regular.ttf
+  --font ZenOldMincho-Regular.ttf \
+  --font-url https://github.com/sfardiansyah/narai/releases/download/dictionary-2026-12-09/ZenOldMincho-Regular.ttf
 ```
 
 The full JMdict pack needs `--full` and a version ending in `-full`. It is
@@ -145,8 +145,8 @@ dart run tool/build_dictionary.dart --full \
   --manifest dictionary-full-manifest.json \
   --version 2026-12-24-full \
   --url https://github.com/sfardiansyah/narai/releases/download/<tag>/jmdict-full.sqlite.gz \
-  --font BIZUDMincho-Regular.ttf \
-  --font-url https://github.com/sfardiansyah/narai/releases/download/<tag>/BIZUDMincho-Regular.ttf
+  --font ZenOldMincho-Regular.ttf \
+  --font-url https://github.com/sfardiansyah/narai/releases/download/<tag>/ZenOldMincho-Regular.ttf
 ```
 
 The app reads both manifests from the **latest** release, so every release must
@@ -157,7 +157,7 @@ app are text in `lib/core/l10n`; update them when a pack changes noticeably.
 `--levels` narrows the pack for a fixture or a smaller build; without it the
 script keeps N5–N1. The manifest holds the version, download URL, byte size and
 SHA-256 the app checks before installing. An optional `font` entry carries the
-same fields for the BIZ UDMincho question font; without it, or until its
+same fields for the Zen Old Mincho question font; without it, or until its
 download finishes, review falls back to the system font. Publish the manifest and pack as
 GitHub Release assets; the app reads
 `releases/latest/download/dictionary-manifest.json` by default, and

@@ -46,7 +46,7 @@ class DictionaryTestServer {
 
   Uri get packUrl => Uri.parse('http://127.0.0.1:$_port/pack.sqlite');
 
-  Uri get fontUrl => Uri.parse('http://127.0.0.1:$_port/biz-udmincho.ttf');
+  Uri get fontUrl => Uri.parse('http://127.0.0.1:$_port/zen-old-mincho.ttf');
 
   Future<void> close() async {
     if (_closed) return;
@@ -94,7 +94,7 @@ class DictionaryTestServer {
       return;
     }
     final isFull = request.uri.path == '/full.sqlite.gz';
-    final isFont = request.uri.path == '/biz-udmincho.ttf';
+    final isFont = request.uri.path == '/zen-old-mincho.ttf';
     if (request.uri.path != '/pack.sqlite' && !isFont && !isFull) {
       response.statusCode = HttpStatus.notFound;
       await response.close();

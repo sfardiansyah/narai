@@ -746,7 +746,7 @@ abstract class AppLocalizations {
   /// No description provided for @attributionFont.
   ///
   /// In id, this message translates to:
-  /// **'BIZ UDMincho © Morisawa Inc., SIL Open Font License 1.1.'**
+  /// **'Zen Old Mincho © 2021 The Zen Old Mincho Project Authors, SIL Open Font License 1.1.'**
   String get attributionFont;
 
   /// No description provided for @attributionChanges.

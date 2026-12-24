@@ -259,7 +259,10 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
     final font = release.font;
     if (font == null) return;
     final target = File('${_directory.path}/$questionFontFileName');
-    if (!force && await target.exists()) return;
+    // A different size means the release changed its font but not its pack.
+    if (!force && await target.exists() && await target.length() == font.size) {
+      return;
+    }
     try {
       await _downloader.downloadFont(font, cancel: cancel);
     } catch (_) {
@@ -337,9 +340,10 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
 
   Future<void> _deleteOldPacks(File current) async {
     await for (final entry in _directory.list()) {
-      if (entry is File &&
-          entry.path != current.path &&
-          entry.uri.pathSegments.last.startsWith('jmdict-')) {
+      if (entry is! File || entry.path == current.path) continue;
+      final name = entry.uri.pathSegments.last;
+      // 0.1.0 stored its question font as biz-udmincho.ttf.
+      if (name.startsWith('jmdict-') || name.startsWith('biz-udmincho.ttf')) {
         await entry.delete();
       }
     }

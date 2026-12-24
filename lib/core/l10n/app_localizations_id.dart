@@ -374,7 +374,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get attributionFont =>
-      'BIZ UDMincho © Morisawa Inc., SIL Open Font License 1.1.';
+      'Zen Old Mincho © 2021 The Zen Old Mincho Project Authors, SIL Open Font License 1.1.';
 
   @override
   String get attributionChanges =>

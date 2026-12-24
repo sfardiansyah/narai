@@ -66,7 +66,7 @@ class DictionaryRelease {
   /// download is the SQLite file itself.
   final int? unpackedSize;
 
-  /// Optional BIZ UDMincho font downloaded alongside the pack.
+  /// Optional Zen Old Mincho font downloaded alongside the pack.
   final QuestionFontRelease? font;
 
   factory DictionaryRelease.fromJson(Object? json) {

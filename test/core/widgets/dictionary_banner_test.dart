@@ -92,7 +92,7 @@ void main() {
     expect(find.textContaining('CC BY-SA 4.0'), findsWidgets);
     expect(find.textContaining('kosakata JLPT'), findsOneWidget);
     expect(find.textContaining('CC BY 4.0'), findsOneWidget);
-    expect(find.textContaining('BIZ UDMincho'), findsOneWidget);
+    expect(find.textContaining('Zen Old Mincho'), findsOneWidget);
     expect(find.textContaining('SIL Open Font License'), findsOneWidget);
   });
 }
