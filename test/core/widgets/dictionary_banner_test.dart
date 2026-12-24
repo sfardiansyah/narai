@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:narai/core/l10n/app_localizations.dart';
 import 'package:narai/features/dictionary/domain/dictionary_status.dart';
 import 'package:narai/features/dictionary/presentation/attribution_screen.dart';
-import 'package:narai/features/deck/presentation/dictionary_banner.dart';
+import 'package:narai/core/widgets/dictionary_banner.dart';
 
 void main() {
   Widget app(Widget child) => MaterialApp(
@@ -90,7 +90,7 @@ void main() {
 
     expect(find.textContaining('JMdict'), findsOneWidget);
     expect(find.textContaining('CC BY-SA 4.0'), findsWidgets);
-    expect(find.textContaining('JLPT'), findsOneWidget);
+    expect(find.textContaining('kosakata JLPT'), findsOneWidget);
     expect(find.textContaining('CC BY 4.0'), findsOneWidget);
     expect(find.textContaining('BIZ UDMincho'), findsOneWidget);
     expect(find.textContaining('SIL Open Font License'), findsOneWidget);

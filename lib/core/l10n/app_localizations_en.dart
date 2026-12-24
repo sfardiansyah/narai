@@ -332,6 +332,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dictionaryFailed => 'Could not download the dictionary.';
 
   @override
+  String get dictionaryPackTitle => 'Dictionary';
+
+  @override
+  String get dictionaryPackIntro =>
+      'Choose the Japanese dictionary to download. You can change it later in Settings.';
+
+  @override
+  String get dictionaryPackSwitchHelp =>
+      'The old dictionary keeps working until the new one is ready. Your decks and review history do not change.';
+
+  @override
+  String dictionaryPackName(String pack) {
+    String _temp0 = intl.Intl.selectLogic(pack, {
+      'full': 'Full JMdict',
+      'other': 'JLPT N5–N1',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String dictionaryPackDetails(String pack) {
+    String _temp0 = intl.Intl.selectLogic(pack, {
+      'full': 'About 295,000 words, most without a JLPT level. Downloads about 26 MB, uses about 65 MB.',
+      'other': 'About 8,800 words for the JLPT exams. Downloads about 25 MB, uses about 25 MB.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get dictionaryPackKeep => 'Keep this dictionary';
+
+  @override
   String get attributionTitle => 'About';
 
   @override
@@ -348,7 +380,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get attributionChanges =>
-      'The dictionary is reduced to N5–N1 words, readings, parts of speech, and short definitions. Changes follow the CC BY-SA 4.0 licence.';
+      'The dictionary is reduced to words, readings, parts of speech, and short definitions. The JLPT dictionary keeps only N5–N1 words. Changes follow the CC BY-SA 4.0 licence.';
 
   @override
   String jlptLevel(int level) {

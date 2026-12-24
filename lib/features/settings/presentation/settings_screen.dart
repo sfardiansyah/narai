@@ -8,6 +8,7 @@ import '../../../core/l10n/app_localizations.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../deck/presentation/providers.dart';
+import '../../dictionary/domain/dictionary_status.dart';
 import '../../llm/presentation/providers.dart';
 import '../../review/presentation/providers.dart';
 import '../domain/backup.dart';
@@ -310,6 +311,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               Card(
                 child: Column(
                   children: [
+                    if (ref.watch(dictionaryServiceProvider)
+                        case final dictionary?) ...[
+                      _DictionaryTile(dictionary),
+                      const Divider(height: 1),
+                    ],
                     ListTile(
                       key: const Key('settings.llmProviders'),
                       leading: const Icon(Icons.vpn_key_outlined),
@@ -334,6 +340,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Names the installed Dictionary Pack, and the one replacing it if a switch
+/// is under way.
+class _DictionaryTile extends StatelessWidget {
+  const _DictionaryTile(this.dictionary);
+
+  final DictionaryDownloads dictionary;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return StreamBuilder<DictionaryStatus>(
+      stream: dictionary.changes,
+      builder: (context, _) {
+        final packs = {?dictionary.installedPack, ?dictionary.pack};
+        return ListTile(
+          key: const Key('settings.dictionaryPack'),
+          leading: const Icon(Icons.menu_book_outlined),
+          title: Text(l10n.dictionaryPackTitle),
+          subtitle: Text(
+            packs.map((pack) => l10n.dictionaryPackName(pack.name)).join(' → '),
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).pushNamed(Routes.dictionaryPack),
+        );
+      },
     );
   }
 }

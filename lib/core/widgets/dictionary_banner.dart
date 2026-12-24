@@ -1,7 +1,29 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/l10n/app_localizations.dart';
-import '../../dictionary/domain/dictionary_status.dart';
+import '../../features/dictionary/domain/dictionary_status.dart';
+import '../di/providers.dart';
+import '../l10n/app_localizations.dart';
+
+/// The [DictionaryDownloadBanner] wired to the running download service.
+class DictionaryBanner extends ConsumerWidget {
+  const DictionaryBanner({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dictionary = ref.watch(dictionaryServiceProvider);
+    if (dictionary == null) return const SizedBox.shrink();
+    return StreamBuilder<DictionaryStatus>(
+      initialData: dictionary.status,
+      stream: dictionary.changes,
+      builder: (context, snapshot) => DictionaryDownloadBanner(
+        status: snapshot.data ?? const DictionaryChecking(),
+        onRetry: dictionary.refresh,
+        onCancel: dictionary.cancel,
+      ),
+    );
+  }
+}
 
 /// Shows the background Dictionary Pack download, its size, and the controls
 /// to cancel or resume it. A ready pack renders nothing.

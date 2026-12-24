@@ -93,7 +93,7 @@ Use cases: `SearchDictionary`, `SuggestMeaning` (Enrich), `AddNote`, `GenerateDe
 
 **Dictionary download**
 
-JMdict is not bundled in the app. It is downloaded on first launch, together with the question font (see Question font), which keeps the store download small and avoids storing the dictionary twice on Android.
+JMdict is not bundled in the app. On first launch the user chooses the N5–N1 or the full pack, and can switch later in Settings. The chosen pack is downloaded in the background, together with the question font (see Question font), which keeps the store download small and avoids storing the dictionary twice on Android.
 
 - **What is downloaded:** a trimmed, read-only SQLite file holding only the fields the app uses: kanji forms, readings, part of speech, short English glosses, frequency tags and the "uk" tag. Other languages' glosses and cross-references are dropped. The FTS5 index is built in, and the file is compressed for download (estimated 12 to 25 MB).
 - **How:** the file is downloaded in the background, straight into app storage. It shows progress, resumes after interruptions and can be retried. A version number and a SHA-256 checksum confirm the file is complete before use.
@@ -297,7 +297,7 @@ lib/
 | HTTP | dio |
 | API key storage | flutter\_secure\_storage |
 | Scheduling | FSRS (Dart port) |
-| Dictionary | JMdict, trimmed SQLite downloaded on first launch; question font BIZ UDMincho, downloaded with it |
+| Dictionary | JMdict as SQLite, N5–N1 or full, chosen and downloaded on first launch; question font BIZ UDMincho, downloaded with it |
 
 ## Data model
 

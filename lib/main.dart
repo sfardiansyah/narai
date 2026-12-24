@@ -61,6 +61,7 @@ Future<AppServices> openAppServices() async {
       db: db,
       directory: Directory('${support.path}/dictionary'),
       manifestUrl: Uri.parse(dictionaryManifestUrl),
+      fullManifestUrl: Uri.parse(dictionaryFullManifestUrl),
     );
     await dictionary.start();
     unawaited(dictionary.refresh());

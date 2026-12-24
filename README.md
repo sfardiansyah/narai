@@ -6,9 +6,9 @@ multiple-choice questions, and the choice itself grades the card.
 This is the insert flow: type a Japanese word, accept or edit the suggested
 Reading, type the Gloss yourself, and the Entry materialises six Cards (two when
 it has no Reading). JMdict supplies the Reading and part of speech; there is no
-shipped Gloss pack. The app ships no dictionary: on first launch it downloads
-the N5–N1 Dictionary Pack in the background with progress, cancel and Range
-resume, and manual entry works while that download runs. The deck lists what has
+shipped Gloss pack. The app ships no dictionary: on first launch the user
+chooses the N5–N1 or full JMdict Dictionary Pack, which downloads in the
+background with progress, cancel and Range resume, and manual entry works while that download runs. The deck lists what has
 been added; reviews are graded from correctness and response time and scheduled
 with FSRS.
 
@@ -90,6 +90,9 @@ flutter run --profile \
   --dart-define=DICTIONARY_MANIFEST_URL=http://127.0.0.1:8000/dictionary-manifest.json
 ```
 
+For the full pack, build with `--full` and also pass
+`--dart-define=DICTIONARY_FULL_MANIFEST_URL=...`.
+
 Debug and profile manifests allow cleartext for this local server; release
 builds require HTTPS.
 
@@ -117,7 +120,7 @@ The policy and store-form answers live in
 
 ## Build the dictionary pack
 
-The downloadable N5–N1 pack is generated, not hand-edited:
+The downloadable packs are generated, not hand-edited. The N5–N1 pack:
 
 ```sh
 dart run tool/build_dictionary.dart \
@@ -130,6 +133,26 @@ dart run tool/build_dictionary.dart \
   --font BIZUDMincho-Regular.ttf \
   --font-url https://github.com/sfardiansyah/narai/releases/download/dictionary-2026-12-09/BIZUDMincho-Regular.ttf
 ```
+
+The full JMdict pack needs `--full` and a version ending in `-full`. It is
+published gzipped, so upload the `.sqlite.gz` file:
+
+```sh
+dart run tool/build_dictionary.dart --full \
+  --jmdict jmdict-eng.json \
+  --jlpt JLPT_vocab_ALL.json \
+  --out jmdict-full.sqlite \
+  --manifest dictionary-full-manifest.json \
+  --version 2026-12-24-full \
+  --url https://github.com/sfardiansyah/narai/releases/download/<tag>/jmdict-full.sqlite.gz \
+  --font BIZUDMincho-Regular.ttf \
+  --font-url https://github.com/sfardiansyah/narai/releases/download/<tag>/BIZUDMincho-Regular.ttf
+```
+
+The app reads both manifests from the **latest** release, so every release must
+carry `dictionary-manifest.json` and `dictionary-full-manifest.json`; without
+one, that choice fails to download. The pack sizes and word counts shown in the
+app are text in `lib/core/l10n`; update them when a pack changes noticeably.
 
 `--levels` narrows the pack for a fixture or a smaller build; without it the
 script keeps N5–N1. The manifest holds the version, download URL, byte size and
@@ -149,7 +172,7 @@ The downloaded Dictionary Pack is a modified, reduced subset of:
   via [jmdict-simplified](https://github.com/scriptin/jmdict-simplified),
   licensed under
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
-  Changes: reduced to the N5–N1 word list, readings and parts of speech
+  Changes: reduced to the N5–N1 word list (N5–N1 pack only), readings and parts of speech
   normalised into the app's pack schema, short English definitions kept as
   insert hints, and JLPT levels joined in, plus a full-JMdict normal-form index
   used to reject same-Reading kanji Decoys (search-only forms excluded).

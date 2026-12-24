@@ -7,6 +7,7 @@ import 'package:narai/core/theme/question_font.dart';
 import 'package:narai/features/dictionary/data/dictionary_service.dart';
 import 'package:narai/features/dictionary/domain/dictionary_release.dart';
 import 'package:narai/features/dictionary/domain/dictionary_status.dart';
+import 'package:narai/features/settings/data/database_backup.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../../../tool/dictionary_builder.dart';
@@ -17,11 +18,13 @@ void main() {
   late Directory packDirectory;
   late List<int> packV1;
   late List<int> packV2;
+  late List<int> fullPack;
 
   setUpAll(() async {
     packDirectory = await Directory.systemTemp.createTemp('seikai_pack');
     packV1 = await _buildPack(packDirectory, 'v1');
     packV2 = await _buildPack(packDirectory, 'v2');
+    fullPack = await _buildPack(packDirectory, 'v1-full', full: true);
   });
 
   tearDownAll(() => packDirectory.delete(recursive: true));
@@ -29,11 +32,16 @@ void main() {
   late Directory directory;
   late AppDatabase db;
   late DictionaryTestServer server;
+  late File choice;
 
   setUp(() async {
     directory = await Directory.systemTemp.createTemp('seikai_service');
     db = AppDatabase(NativeDatabase.memory());
     server = await DictionaryTestServer.start(packV1);
+    server
+      ..fullPackBytes = gzip.encode(fullPack)
+      ..fullUnpackedSize = fullPack.length;
+    choice = File('${directory.path}/chosen-pack')..writeAsStringSync('n5n1');
   });
 
   tearDown(() async {
@@ -46,6 +54,7 @@ void main() {
     db: db,
     directory: directory,
     manifestUrl: manifestUrl ?? server.manifestUrl,
+    fullManifestUrl: server.fullManifestUrl,
     clock: () => DateTime.utc(2026, 12, 9),
   );
 
@@ -226,6 +235,32 @@ void main() {
     expect(await second.search('猫'), hasLength(1));
   });
 
+  test('restoring a backup keeps the installed pack', () async {
+    final first = await installedService();
+    first.close();
+    final other = AppDatabase(NativeDatabase.memory());
+    addTearDown(other.close);
+    await other
+        .into(other.dictionaryMeta)
+        .insert(
+          DictionaryMetaCompanion.insert(
+            version: 'another-phone',
+            checksum: '0' * 64,
+            downloadedAt: DateTime.utc(2026, 12, 20),
+          ),
+        );
+    await DatabaseBackup(db).import(await DatabaseBackup(other).export());
+
+    final second = service();
+    addTearDown(second.close);
+    await second.start();
+    expect(second.status, isA<DictionaryReady>());
+    expect(await second.search('猫'), hasLength(1));
+
+    await second.refresh();
+    expect(server.packRequests, 1);
+  });
+
   test('a stalled manifest times out and leaves refresh retryable', () async {
     final stalled = await StalledHttpServer.start();
     addTearDown(stalled.close);
@@ -233,6 +268,7 @@ void main() {
       db: db,
       directory: directory,
       manifestUrl: stalled.url,
+      fullManifestUrl: stalled.url,
       clock: () => DateTime.utc(2026, 12, 9),
       requestTimeout: const Duration(milliseconds: 100),
       responseTimeout: const Duration(milliseconds: 100),
@@ -255,16 +291,226 @@ void main() {
     await dictionary.refresh();
     expect(stalled.requests, 2);
   });
+
+  group('choosing a pack', () {
+    // Only the full fixture pack has this word: it has no JLPT level.
+    const fullOnlyWord = '反英';
+
+    void slowServer() => server
+      ..chunkSize = 128
+      ..chunkDelay = const Duration(milliseconds: 20);
+
+    Future<void> downloading(DictionaryService dictionary) =>
+        dictionary.changes.firstWhere(
+          (status) => status is DictionaryDownloading && status.received > 0,
+        );
+
+    List<String> files() => [
+      for (final file in directory.listSync()) file.uri.pathSegments.last,
+    ];
+
+    test('nothing is requested before the first choice', () async {
+      choice.deleteSync();
+      final dictionary = service();
+      addTearDown(dictionary.close);
+      await dictionary.start();
+      await dictionary.refresh();
+
+      expect(dictionary.pack, isNull);
+      expect(server.manifestRequests + server.fullManifestRequests, 0);
+    });
+
+    test('the full pack is unpacked, served and remembered', () async {
+      choice.deleteSync();
+      final first = service();
+      await first.start();
+      first.choose(DictionaryPack.full);
+      await first.refresh();
+
+      expect(first.status, isA<DictionaryReady>());
+      expect(first.installedPack, DictionaryPack.full);
+      expect(await first.search(fullOnlyWord), hasLength(1));
+      expect(server.manifestRequests, 0);
+      expect(
+        files(),
+        unorderedEquals(['chosen-pack', 'jmdict-v1-full.sqlite']),
+      );
+      first.close();
+
+      final second = service();
+      addTearDown(second.close);
+      await second.start();
+      await second.refresh();
+      expect(second.pack, DictionaryPack.full);
+      expect(server.fullPackRequests, 1);
+    });
+
+    test('an install from before the choice stays on N5–N1', () async {
+      final dictionary = await installedService();
+      addTearDown(dictionary.close);
+      choice.deleteSync();
+      await dictionary.start();
+
+      expect(dictionary.pack, DictionaryPack.n5n1);
+      expect(dictionary.status, isA<DictionaryReady>());
+    });
+
+    test('switching keeps lookups working and works both ways', () async {
+      final dictionary = await installedService();
+      addTearDown(dictionary.close);
+      await dictionary.start();
+      slowServer();
+
+      final started = downloading(dictionary);
+      dictionary.choose(DictionaryPack.full);
+      await started;
+      expect(dictionary.installedPack, DictionaryPack.n5n1);
+      expect(await dictionary.search('猫'), hasLength(1));
+
+      await dictionary.refresh();
+      expect(dictionary.installedPack, DictionaryPack.full);
+      expect(await dictionary.search(fullOnlyWord), hasLength(1));
+      expect(files(), isNot(contains('jmdict-v1.sqlite')));
+
+      dictionary.choose(DictionaryPack.n5n1);
+      await dictionary.refresh();
+      expect(dictionary.installedPack, DictionaryPack.n5n1);
+      expect(await dictionary.search(fullOnlyWord), isEmpty);
+      expect(files(), isNot(contains('jmdict-v1-full.sqlite')));
+    });
+
+    test('choosing the installed pack again cancels the switch', () async {
+      final dictionary = await installedService();
+      addTearDown(dictionary.close);
+      await dictionary.start();
+      slowServer();
+
+      final started = downloading(dictionary);
+      dictionary.choose(DictionaryPack.full);
+      await started;
+      dictionary.choose(DictionaryPack.n5n1);
+      await dictionary.refresh();
+
+      expect(dictionary.status, isA<DictionaryReady>());
+      expect(dictionary.installedPack, DictionaryPack.n5n1);
+      expect(server.packRequests, 1);
+      expect(files(), unorderedEquals(['chosen-pack', 'jmdict-v1.sqlite']));
+    });
+
+    test(
+      'changing the choice mid-download fetches only the last one',
+      () async {
+        choice.deleteSync();
+        final dictionary = service();
+        addTearDown(dictionary.close);
+        await dictionary.start();
+        slowServer();
+
+        final started = downloading(dictionary);
+        dictionary.choose(DictionaryPack.n5n1);
+        await started;
+        dictionary
+          ..choose(DictionaryPack.full)
+          ..choose(DictionaryPack.n5n1)
+          ..choose(DictionaryPack.full);
+        await dictionary.refresh();
+
+        expect(dictionary.installedPack, DictionaryPack.full);
+        expect(dictionary.status, isA<DictionaryReady>());
+        expect(choice.readAsStringSync(), 'full');
+      },
+    );
+
+    test('a cancelled switch resumes the archive after a restart', () async {
+      final first = await installedService();
+      await first.start();
+      slowServer();
+
+      final started = downloading(first);
+      first.choose(DictionaryPack.full);
+      await started;
+      first.cancel();
+      await first.refresh();
+      expect(
+        first.status,
+        isA<DictionaryUnavailable>().having(
+          (status) => status.problem,
+          'problem',
+          DictionaryProblem.paused,
+        ),
+      );
+      expect(await first.search('猫'), hasLength(1));
+      first.close();
+
+      server.ranges.clear();
+      final second = service();
+      addTearDown(second.close);
+      await second.start();
+      expect(second.status, isA<DictionaryReady>());
+      await second.refresh();
+      expect(second.installedPack, DictionaryPack.full);
+      expect(server.ranges.single, startsWith('bytes='));
+    });
+
+    test('an offline switch reports failure and keeps the old pack', () async {
+      final dictionary = await installedService();
+      addTearDown(dictionary.close);
+      await dictionary.start();
+      await server.close();
+
+      dictionary.choose(DictionaryPack.full);
+      await dictionary.refresh();
+      expect(
+        dictionary.status,
+        isA<DictionaryUnavailable>().having(
+          (status) => status.problem,
+          'problem',
+          DictionaryProblem.failed,
+        ),
+      );
+      expect(await dictionary.search('猫'), hasLength(1));
+
+      dictionary.choose(DictionaryPack.n5n1);
+      await dictionary.refresh();
+      expect(dictionary.status, isA<DictionaryReady>());
+    });
+
+    test('a broken archive leaves the old pack and no debris', () async {
+      final dictionary = await installedService();
+      addTearDown(dictionary.close);
+      await dictionary.start();
+      final archive = gzip.encode(fullPack);
+
+      for (final broken in [
+        List.filled(64, 7), // Not gzip.
+        archive.sublist(0, archive.length ~/ 2), // Cut short before upload.
+      ]) {
+        server.fullPackBytes = broken;
+        dictionary.choose(DictionaryPack.full);
+        await dictionary.refresh();
+
+        expect(dictionary.status, isA<DictionaryUnavailable>());
+        expect(await dictionary.search('猫'), hasLength(1));
+        expect(files(), unorderedEquals(['chosen-pack', 'jmdict-v1.sqlite']));
+      }
+      expect(server.fullPackRequests, 4);
+    });
+  });
 }
 
-Future<List<int>> _buildPack(Directory directory, String version) async {
+Future<List<int>> _buildPack(
+  Directory directory,
+  String version, {
+  bool full = false,
+}) async {
   final pack = File('${directory.path}/$version.sqlite');
   await const DictionaryBuilder().build(
     jmdictJson: File('test/fixtures/dictionary/jmdict.json'),
     jlptJson: File('test/fixtures/dictionary/jlpt.json'),
     output: pack,
-    levels: const {5, 4},
+    levels: full ? null : const {5, 4},
     version: version,
+    full: full,
   );
   return pack.readAsBytes();
 }

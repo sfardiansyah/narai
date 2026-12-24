@@ -6,7 +6,9 @@ import '../../features/deck/presentation/create_deck_screen.dart';
 import '../../features/deck/presentation/deck_list_screen.dart';
 import '../../features/deck/presentation/deck_screen.dart';
 import '../../features/deck/presentation/deck_settings_screen.dart';
+import '../../features/dictionary/domain/dictionary_status.dart';
 import '../../features/dictionary/presentation/attribution_screen.dart';
+import '../../features/dictionary/presentation/dictionary_pack_screen.dart';
 import '../../features/llm/presentation/llm_providers_screen.dart';
 import '../../features/note/presentation/edit_entry_screen.dart';
 import '../../features/note/presentation/insert_screen.dart';
@@ -14,6 +16,7 @@ import '../../features/review/presentation/review_screen.dart';
 import '../../features/settings/domain/settings.dart';
 import '../../features/settings/presentation/providers.dart';
 import '../../features/settings/presentation/settings_screen.dart';
+import '../di/providers.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
 import 'routes.dart';
@@ -44,8 +47,25 @@ class NaraiApp extends ConsumerWidget {
         ThemeSetting.light => ThemeMode.light,
         ThemeSetting.dark => ThemeMode.dark,
       },
-      home: const DeckListScreen(),
+      home: const _Home(),
       routes: naraiRoutes(),
+    );
+  }
+}
+
+/// Asks for a Dictionary Pack once, then stays on the Deck list.
+class _Home extends ConsumerWidget {
+  const _Home();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dictionary = ref.watch(dictionaryServiceProvider);
+    if (dictionary == null) return const DeckListScreen();
+    return StreamBuilder<DictionaryStatus>(
+      stream: dictionary.changes,
+      builder: (context, _) => dictionary.pack == null
+          ? const DictionaryPackScreen()
+          : const DeckListScreen(),
     );
   }
 }
@@ -67,5 +87,6 @@ Map<String, WidgetBuilder> naraiRoutes() => {
   Routes.review: (context) => ReviewScreen(deckId: _deckArgument(context).id),
   Routes.attribution: (_) => const AttributionScreen(),
   Routes.llmProviders: (_) => const LlmProvidersScreen(),
+  Routes.dictionaryPack: (_) => const DictionaryPackScreen(),
   Routes.settings: (_) => const SettingsScreen(),
 };

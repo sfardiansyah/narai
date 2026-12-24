@@ -12,14 +12,15 @@ import '../domain/dictionary_status.dart';
 import 'dictionary_downloader.dart';
 import 'dictionary_pack.dart';
 
-/// Owns the downloaded Dictionary Pack: opens what is installed, checks the
-/// manifest on launch, downloads a new version in the background, and serves
-/// lookups once a verified pack is ready.
+/// Owns the downloaded Dictionary Pack: remembers which pack the user chose,
+/// opens what is installed, checks that pack's manifest on launch, downloads a
+/// new version in the background, and serves lookups once a verified pack is ready.
 class DictionaryService implements ReadingSource, DictionaryDownloads {
   DictionaryService({
     required AppDatabase db,
     required Directory directory,
     required Uri manifestUrl,
+    required Uri fullManifestUrl,
     DictionaryDownloader? downloader,
     DateTime Function()? clock,
     Future<HttpClient> Function()? clientFactory,
@@ -29,6 +30,8 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
   }) : _db = db, // ignore: prefer_initializing_formals
        _directory = directory,
        _manifestUrl = manifestUrl, // ignore: prefer_initializing_formals
+       // ignore: prefer_initializing_formals
+       _fullManifestUrl = fullManifestUrl,
        _downloader =
            downloader ??
            DictionaryDownloader(
@@ -44,6 +47,7 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
   final AppDatabase _db;
   final Directory _directory;
   final Uri _manifestUrl;
+  final Uri _fullManifestUrl;
   final DictionaryDownloader _downloader;
   final Future<HttpClient> Function() _clientFactory;
   final DateTime Function() _clock;
@@ -60,8 +64,16 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
 
   SqliteDictionarySource? _source;
   String? _version;
+  DictionaryPack? _pack;
   CancelToken? _cancel;
-  bool _updating = false;
+  Future<void>? _running;
+  bool _packChanged = false;
+
+  /// Kept beside the pack rather than in Settings: backups copy Settings, and
+  /// a restore must not switch the pack on another phone.
+  File get _choiceFile => File('${_directory.path}/chosen-pack');
+
+  bool get _chosenInstalled => _source != null && installedPack == _pack;
 
   @override
   DictionaryStatus get status => _status;
@@ -69,35 +81,86 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
   @override
   Stream<DictionaryStatus> get changes => _changes.stream;
 
-  /// Opens the installed pack (if any) without touching the network.
-  Future<void> start() => _openInstalled();
+  @override
+  DictionaryPack? get pack => _pack;
+
+  @override
+  DictionaryPack? get installedPack => switch (_version) {
+    null => null,
+    final version => DictionaryPack.ofVersion(version),
+  };
+
+  /// Reads the saved choice and opens the installed pack (if any) without
+  /// touching the network.
+  Future<void> start() async {
+    try {
+      _pack = DictionaryPack.values
+          .asNameMap()[await _choiceFile.readAsString()];
+    } on FileSystemException {
+      // No choice saved yet.
+    }
+    await _openInstalled();
+  }
+
+  @override
+  void choose(DictionaryPack pack) {
+    _directory.createSync(recursive: true);
+    _choiceFile.writeAsStringSync(pack.name, flush: true);
+    if (pack != _pack) {
+      _pack = pack;
+      if (_running != null) {
+        _packChanged = true;
+        _cancel?.cancel();
+      }
+    }
+    unawaited(refresh());
+  }
 
   /// Fetches the small manifest in the background and installs a new version
-  /// only when its version differs from the installed one.
+  /// only when its version differs from the installed one. A call during a
+  /// running refresh joins it.
   @override
   Future<void> refresh() async {
-    if (_updating) return;
-    _updating = true;
-    if (_source == null) _set(const DictionaryChecking());
+    if (_pack == null) return;
+    await (_running ??= _refreshChosen().whenComplete(() => _running = null));
+  }
+
+  Future<void> _refreshChosen() async {
+    do {
+      _packChanged = false;
+      await _refreshOnce();
+    } while (_packChanged);
+  }
+
+  Future<void> _refreshOnce() async {
+    final cancel = _cancel = CancelToken();
+    if (!_chosenInstalled) {
+      _set(const DictionaryChecking());
+    } else if (_status is! DictionaryReady) {
+      _set(DictionaryReady(_version!));
+    }
     try {
-      final release = await _fetchManifest();
+      final release = await _fetchManifest(cancel);
       if (_source != null && _version == release.version) {
-        await _downloadFont(release);
+        // Drops what a cancelled switch left behind.
+        await _deleteOldPacks(_fileFor(release.version));
+        await _downloadFont(release, cancel: cancel);
         _set(DictionaryReady(release.version));
         return;
       }
-      await _install(release);
-    } on DownloadCancelled {
-      _set(const DictionaryUnavailable(DictionaryProblem.paused));
+      await _install(release, cancel);
     } catch (_) {
-      if (_source == null) {
-        _set(const DictionaryUnavailable(DictionaryProblem.failed));
-      } else {
+      if (_packChanged) return;
+      if (cancel.isCancelled) {
+        _set(const DictionaryUnavailable(DictionaryProblem.paused));
+      } else if (_chosenInstalled) {
         // Keep the installed pack; retry the update on the next launch.
         _set(DictionaryReady(_version!));
+      } else {
+        _set(const DictionaryUnavailable(DictionaryProblem.failed));
       }
     } finally {
-      _updating = false;
+      _cancel = null;
     }
   }
 
@@ -121,11 +184,12 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
               ..orderBy([(row) => OrderingTerm.desc(row.downloadedAt)])
               ..limit(1))
             .getSingleOrNull();
+    if (meta != null) _pack ??= DictionaryPack.ofVersion(meta.version);
     if (meta == null) {
       _set(const DictionaryUnavailable(DictionaryProblem.notDownloaded));
       return;
     }
-    final file = File('${_directory.path}/${dictionaryFileName(meta.version)}');
+    final file = _fileFor(meta.version);
     if (!await file.exists()) {
       _set(const DictionaryUnavailable(DictionaryProblem.notDownloaded));
       return;
@@ -147,44 +211,42 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
     }
   }
 
-  Future<void> _install(DictionaryRelease release) async {
-    final cancel = _cancel = CancelToken();
+  File _fileFor(String version) =>
+      File('${_directory.path}/${dictionaryFileName(version)}');
+
+  Future<void> _install(DictionaryRelease release, CancelToken cancel) async {
     _set(DictionaryDownloading(received: 0, total: release.size));
-    try {
-      File file;
-      SqliteDictionarySource source;
-      for (var attempt = 0; ; attempt++) {
-        try {
-          file = await _downloader.download(
-            release,
-            cancel: cancel,
-            onProgress: (received, total) {
-              if (!cancel.isCancelled) {
-                _set(DictionaryDownloading(received: received, total: total));
-              }
-            },
-          );
-          source = await _openVerified(file, release);
-          break;
-        } on CorruptDictionaryPack {
-          if (attempt >= 1) rethrow;
-        }
-      }
+    File file;
+    SqliteDictionarySource source;
+    for (var attempt = 0; ; attempt++) {
       try {
-        await _record(release);
-      } catch (_) {
-        source.close();
-        rethrow;
+        file = await _downloader.download(
+          release,
+          cancel: cancel,
+          onProgress: (received, total) {
+            if (!cancel.isCancelled) {
+              _set(DictionaryDownloading(received: received, total: total));
+            }
+          },
+        );
+        source = await _openVerified(file, release);
+        break;
+      } on CorruptDictionaryPack {
+        if (attempt >= 1) rethrow;
       }
-      _source?.close();
-      _source = source;
-      _version = release.version;
-      await _deleteOldPacks(file);
-      await _downloadFont(release, cancel: cancel, force: true);
-      _set(DictionaryReady(release.version));
-    } finally {
-      _cancel = null;
     }
+    try {
+      await _record(release);
+    } catch (_) {
+      source.close();
+      rethrow;
+    }
+    _source?.close();
+    _source = source;
+    _version = release.version;
+    await _deleteOldPacks(file);
+    await _downloadFont(release, cancel: cancel, force: true);
+    _set(DictionaryReady(release.version));
   }
 
   /// The font is best effort: the dictionary still works with the system font
@@ -224,10 +286,15 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
     throw const CorruptDictionaryPack();
   }
 
-  Future<DictionaryRelease> _fetchManifest() async {
+  Future<DictionaryRelease> _fetchManifest(CancelToken cancel) async {
+    final url = switch (_pack!) {
+      DictionaryPack.n5n1 => _manifestUrl,
+      DictionaryPack.full => _fullManifestUrl,
+    };
     final client = await _clientFactory();
+    cancel.onCancel(() => client.close(force: true));
     try {
-      final request = await client.getUrl(_manifestUrl).timeout(requestTimeout);
+      final request = await client.getUrl(url).timeout(requestTimeout);
       request.headers.set(HttpHeaders.userAgentHeader, 'narai');
       final response = await request.close().timeout(responseTimeout);
       if (response.statusCode != HttpStatus.ok) {
@@ -239,6 +306,7 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
       final text = await utf8.decoder
           .bind(response.timeout(streamTimeout))
           .join();
+      cancel.throwIfCancelled();
       return DictionaryRelease.fromJson(jsonDecode(text));
     } on TimeoutException {
       throw const DictionaryDownloadException('manifest request timed out');
@@ -271,8 +339,7 @@ class DictionaryService implements ReadingSource, DictionaryDownloads {
     await for (final entry in _directory.list()) {
       if (entry is File &&
           entry.path != current.path &&
-          (entry.path.endsWith('.sqlite') ||
-              entry.path.endsWith('.sqlite.part'))) {
+          entry.uri.pathSegments.last.startsWith('jmdict-')) {
         await entry.delete();
       }
     }

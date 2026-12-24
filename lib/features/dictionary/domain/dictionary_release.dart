@@ -1,3 +1,13 @@
+/// The Dictionary Packs a user can choose between.
+enum DictionaryPack {
+  n5n1,
+  full;
+
+  /// Full packs carry a `-full` version, so the two never share a file name.
+  static DictionaryPack ofVersion(String version) =>
+      version.endsWith('-full') ? full : n5n1;
+}
+
 /// The optional question font shipped alongside a Dictionary Pack release.
 class QuestionFontRelease {
   const QuestionFontRelease({
@@ -36,6 +46,7 @@ class DictionaryRelease {
     required this.url,
     required this.sha256,
     required this.size,
+    this.unpackedSize,
     this.font,
   });
 
@@ -48,8 +59,12 @@ class DictionaryRelease {
   /// Lower-case hex SHA-256 of the pack file.
   final String sha256;
 
-  /// Exact pack size in bytes.
+  /// Exact download size in bytes.
   final int size;
+
+  /// Size of the SQLite file inside a gzipped download, or null when the
+  /// download is the SQLite file itself.
+  final int? unpackedSize;
 
   /// Optional BIZ UDMincho font downloaded alongside the pack.
   final QuestionFontRelease? font;
@@ -69,6 +84,10 @@ class DictionaryRelease {
       missingSha: 'manifest sha256 is invalid',
       missingSize: 'manifest size is invalid',
     );
+    final unpackedSize = json['unpackedSize'];
+    if (unpackedSize != null && (unpackedSize is! int || unpackedSize <= 0)) {
+      throw const FormatException('manifest unpackedSize is invalid');
+    }
     final fontJson =
         json['font'] ?? json['question_font'] ?? json['questionFont'];
     return DictionaryRelease(
@@ -76,6 +95,7 @@ class DictionaryRelease {
       url: parsed.url,
       sha256: parsed.sha,
       size: parsed.size,
+      unpackedSize: unpackedSize as int?,
       font: fontJson == null ? null : QuestionFontRelease.fromJson(fontJson),
     );
   }
@@ -106,13 +126,22 @@ class DictionaryRelease {
   return (url: parsedUrl, sha: sha256.toLowerCase(), size: size);
 }
 
-/// Where the release manifest lives. Override with
+/// Where the N5–N1 release manifest lives. Override with
 /// `--dart-define=DICTIONARY_MANIFEST_URL=...` for a CDN or staging pack.
 const dictionaryManifestUrl = String.fromEnvironment(
   'DICTIONARY_MANIFEST_URL',
   defaultValue:
       'https://github.com/sfardiansyah/narai/releases/latest/download/'
       'dictionary-manifest.json',
+);
+
+/// Where the full JMdict manifest lives; `DICTIONARY_FULL_MANIFEST_URL`
+/// overrides it.
+const dictionaryFullManifestUrl = String.fromEnvironment(
+  'DICTIONARY_FULL_MANIFEST_URL',
+  defaultValue:
+      'https://github.com/sfardiansyah/narai/releases/latest/download/'
+      'dictionary-full-manifest.json',
 );
 
 /// The file name a release is stored under; the version is made path-safe.

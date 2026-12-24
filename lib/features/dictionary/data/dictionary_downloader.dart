@@ -76,14 +76,42 @@ class DictionaryDownloader {
     DictionaryRelease release, {
     DownloadProgress? onProgress,
     CancelToken? cancel,
-  }) => _downloadFile(
-    url: release.url,
-    expectedSha: release.sha256,
-    size: release.size,
-    fileName: dictionaryFileName(release.version),
-    onProgress: onProgress,
-    cancel: cancel,
-  );
+  }) async {
+    final fileName = dictionaryFileName(release.version);
+    final unpackedSize = release.unpackedSize;
+    final file = await _downloadFile(
+      url: release.url,
+      expectedSha: release.sha256,
+      size: release.size,
+      fileName: unpackedSize == null ? fileName : '$fileName.gz',
+      onProgress: onProgress,
+      cancel: cancel,
+    );
+    if (unpackedSize == null) return file;
+    return _unpack(file, File('${directory.path}/$fileName'), unpackedSize);
+  }
+
+  Future<File> _unpack(File archive, File target, int size) async {
+    final part = File('${target.path}.part');
+    try {
+      final output = await part.open(mode: FileMode.write);
+      try {
+        await for (final chunk in archive.openRead().transform(gzip.decoder)) {
+          await output.writeFrom(chunk);
+        }
+      } finally {
+        await output.close();
+      }
+      if (await part.length() != size) throw const CorruptDictionaryPack();
+      return await part.rename(target.path);
+    } catch (error) {
+      if (await part.exists()) await part.delete();
+      if (error is FormatException) throw const CorruptDictionaryPack();
+      rethrow;
+    } finally {
+      await archive.delete();
+    }
+  }
 
   Future<File> downloadFont(
     QuestionFontRelease font, {
@@ -117,9 +145,10 @@ class DictionaryDownloader {
     }
 
     final client = await _clientFactory();
+    // Closing the client also stops a connection attempt or a stalled body.
+    cancel?.onCancel(() => client.close(force: true));
     try {
       final request = await client.getUrl(url).timeout(requestTimeout);
-      cancel?.onCancel(request.abort);
       request.headers.set(HttpHeaders.userAgentHeader, 'narai');
       if (existing > 0) {
         request.headers.set(HttpHeaders.rangeHeader, 'bytes=$existing-');

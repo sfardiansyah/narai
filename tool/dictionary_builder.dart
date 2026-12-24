@@ -14,7 +14,8 @@ class DictionaryBuilder {
   /// Builds [output] from [jmdictJson] and [jlptJson], keeping only the given
   /// [levels] (5 = N5 … 1 = N1, defaulting to the full N5–N1 pack). The
   /// [version] is stamped into the pack so the app can reject a manifest that
-  /// names a different one. Returns the number of words written. Definitions
+  /// names a different one. With [full], words outside the JLPT lists are kept
+  /// too, without a level. Returns the number of words written. Definitions
   /// are short English hints, not the user's Gloss.
   Future<int> build({
     required File jmdictJson,
@@ -22,6 +23,7 @@ class DictionaryBuilder {
     required File output,
     Set<int>? levels,
     String version = 'dev',
+    bool full = false,
   }) async {
     final keepLevels = levels ?? const {5, 4, 3, 2, 1};
     final jmdict = jsonDecode(await jmdictJson.readAsString()) as Map;
@@ -69,6 +71,7 @@ class DictionaryBuilder {
 
       // A word with no kanji form is looked up by its kana spelling.
       final headwords = kanji.isEmpty ? kana : kanji;
+      final unlisted = full ? _validPairs(word) : const <(String, String)>{};
       for (final headword in headwords) {
         for (final reading in kana) {
           var level = _levelFor(jlpt, headword, reading);
@@ -79,7 +82,11 @@ class DictionaryBuilder {
               level = kanaLevel;
             }
           }
-          if (level == null || !keepLevels.contains(level)) continue;
+          if (level == null
+              ? !unlisted.contains((headword, reading))
+              : !keepLevels.contains(level)) {
+            continue;
+          }
 
           final key = '$headword\u0000$reading';
           final row = rows.putIfAbsent(key, () => _WordRow(headword, reading));
@@ -88,9 +95,9 @@ class DictionaryBuilder {
           row.frequencyTags.addAll(frequencyTags);
           row.uk = row.uk || uk;
           if (row.definition.isEmpty) row.definition = definition;
-          row.level = row.level == null
-              ? level
-              : (level > row.level! ? level : row.level);
+          if (level != null && (row.level == null || level > row.level!)) {
+            row.level = level;
+          }
           row.jmdictId = row.jmdictId == null || numericId < row.jmdictId!
               ? numericId
               : row.jmdictId;
@@ -205,29 +212,37 @@ class DictionaryBuilder {
   /// Every normal kanji spelling and reading in full JMdict, for Decoy
   /// validation. Search-only `sK` forms are excluded rather than treated as
   /// valid answers.
-  Set<(String, String)> _guardForms(List<Map> words) {
-    final forms = <(String, String)>{};
-    for (final word in words) {
-      final kanji = [
-        for (final form in (word['kanji'] as List? ?? const []).cast<Map>())
-          if (!((form['tags'] as List? ?? const []).contains('sK')))
-            form['text'] as String,
-      ];
-      if (kanji.isEmpty) continue;
-      for (final kana in (word['kana'] as List? ?? const []).cast<Map>()) {
-        if ((kana['tags'] as List? ?? const []).contains('sk')) continue;
-        final reading = kana['text'] as String;
-        final applies =
-            (kana['appliesToKanji'] as List?)?.cast<String>() ?? const ['*'];
-        final all = applies.contains('*');
-        if (!all && applies.isEmpty) continue;
-        for (final headword in kanji) {
-          if (!all && !applies.contains(headword)) continue;
-          forms.add((headword, reading));
+  Set<(String, String)> _guardForms(List<Map> words) => {
+    for (final word in words)
+      if (_forms(word, 'kanji').isNotEmpty) ..._validPairs(word),
+  };
+
+  /// The spelling and reading pairs JMdict allows for [word]; a word without
+  /// kanji pairs each kana spelling with itself.
+  Set<(String, String)> _validPairs(Map word) {
+    final pairs = <(String, String)>{};
+    final kanaOnly = _forms(word, 'kanji').isEmpty;
+    final kanji = [
+      for (final form in (word['kanji'] as List? ?? const []).cast<Map>())
+        if (!((form['tags'] as List? ?? const []).contains('sK')))
+          form['text'] as String,
+    ];
+    for (final kana in (word['kana'] as List? ?? const []).cast<Map>()) {
+      if ((kana['tags'] as List? ?? const []).contains('sk')) continue;
+      final reading = kana['text'] as String;
+      if (kanaOnly) {
+        pairs.add((reading, reading));
+        continue;
+      }
+      final applies =
+          (kana['appliesToKanji'] as List?)?.cast<String>() ?? const ['*'];
+      for (final headword in kanji) {
+        if (applies.contains('*') || applies.contains(headword)) {
+          pairs.add((headword, reading));
         }
       }
     }
-    return forms;
+    return pairs;
   }
 
   String _definitions(Map word) {

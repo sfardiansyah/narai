@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'dictionary_release.dart';
+
 /// Download state of the Dictionary Pack, exposed to the UI.
 sealed class DictionaryStatus {
   const DictionaryStatus();
@@ -29,7 +31,8 @@ class DictionaryReady extends DictionaryStatus {
 
 enum DictionaryProblem { notDownloaded, paused, failed }
 
-/// No pack is available; [problem] tells the UI whether to download, resume or
+/// The chosen pack is not installed; a previously installed one keeps serving
+/// lookups. [problem] tells the UI whether to download, resume or
 /// retry.
 class DictionaryUnavailable extends DictionaryStatus {
   const DictionaryUnavailable(this.problem);
@@ -45,6 +48,17 @@ abstract interface class DictionaryDownloads {
   /// Emits every status change; the latest value is also [status].
   Stream<DictionaryStatus> get changes;
 
+  /// The pack the user chose, or null before the first choice.
+  DictionaryPack? get pack;
+
+  /// The pack serving lookups now; differs from [pack] during a switch.
+  DictionaryPack? get installedPack;
+
+  /// Saves the choice, stops a download of the other pack and starts this one
+  /// in the background. Throws when the choice cannot be saved.
+  void choose(DictionaryPack pack);
+
+  /// Does nothing until a pack is chosen.
   Future<void> refresh();
 
   void cancel();

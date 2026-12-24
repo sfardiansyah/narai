@@ -330,6 +330,38 @@ class AppLocalizationsId extends AppLocalizations {
   String get dictionaryFailed => 'Kamus gagal diunduh.';
 
   @override
+  String get dictionaryPackTitle => 'Kamus';
+
+  @override
+  String get dictionaryPackIntro =>
+      'Pilih kamus Jepang yang akan diunduh. Pilihan ini bisa diganti nanti di Pengaturan.';
+
+  @override
+  String get dictionaryPackSwitchHelp =>
+      'Kamus lama tetap bisa dipakai sampai kamus baru siap. Dek dan riwayat ulasan tidak berubah.';
+
+  @override
+  String dictionaryPackName(String pack) {
+    String _temp0 = intl.Intl.selectLogic(pack, {
+      'full': 'JMdict lengkap',
+      'other': 'JLPT N5–N1',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String dictionaryPackDetails(String pack) {
+    String _temp0 = intl.Intl.selectLogic(pack, {
+      'full': 'Sekitar 295.000 kata, kebanyakan tanpa level JLPT. Unduhan sekitar 26 MB, memakai sekitar 65 MB.',
+      'other': 'Sekitar 8.800 kata untuk ujian JLPT. Unduhan sekitar 25 MB, memakai sekitar 25 MB.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get dictionaryPackKeep => 'Tetap pakai kamus ini';
+
+  @override
   String get attributionTitle => 'Tentang';
 
   @override
@@ -346,7 +378,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get attributionChanges =>
-      'Data kamus dikurangi menjadi kata N5–N1, bacaan, kelas kata, dan arti singkat. Perubahan mengikuti lisensi CC BY-SA 4.0.';
+      'Data kamus diringkas menjadi kata, bacaan, kelas kata, dan arti singkat. Kamus JLPT hanya memuat kata N5–N1. Perubahan mengikuti lisensi CC BY-SA 4.0.';
 
   @override
   String jlptLevel(int level) {

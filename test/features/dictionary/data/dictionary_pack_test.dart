@@ -114,6 +114,25 @@ void main() {
     expect(source.isComplete, isFalse);
   });
 
+  test('a full build adds unlisted words in their valid forms', () async {
+    final full = File('${directory.path}/full.sqlite');
+    await const DictionaryBuilder().build(
+      jmdictJson: File('test/fixtures/dictionary/jmdict.json'),
+      jlptJson: File('test/fixtures/dictionary/jlpt.json'),
+      output: full,
+      full: true,
+    );
+    final source = SqliteDictionarySource.open(full);
+    addTearDown(source.close);
+
+    final unlisted = (await source.search('反英')).single;
+    expect(unlisted.reading, 'はんえい');
+    expect(unlisted.jlptLevel, isNull);
+    expect((await source.search('猫')).single.jlptLevel, 5);
+    expect(await source.search('縮少'), isEmpty);
+    expect((await source.search('大人')).map((word) => word.reading), ['おとな']);
+  });
+
   test('kana-keyed JLPT words are searchable as typed', () async {
     final source = SqliteDictionarySource.open(pack);
     addTearDown(source.close);

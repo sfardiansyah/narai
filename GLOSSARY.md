@@ -95,7 +95,7 @@ How an Entry's spelling is normally written: kanji, usually kana, or katakana. T
 _Avoid_: Script, character type
 
 **Dictionary Pack**:
-The offline SQLite reduction of JMdict, downloaded on first launch. It covers N5–N1 and is the source of readings and dictionary-based Decoys.
+The offline SQLite reduction of JMdict. The user chooses the N5–N1 or the full pack on first launch and can switch in Settings. It is the source of readings and dictionary-based Decoys.
 _Avoid_: Database, dictionary DB
 
 **JLPT Level**:

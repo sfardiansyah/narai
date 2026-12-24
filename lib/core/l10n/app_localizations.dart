@@ -689,6 +689,42 @@ abstract class AppLocalizations {
   /// **'Kamus gagal diunduh.'**
   String get dictionaryFailed;
 
+  /// No description provided for @dictionaryPackTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Kamus'**
+  String get dictionaryPackTitle;
+
+  /// No description provided for @dictionaryPackIntro.
+  ///
+  /// In id, this message translates to:
+  /// **'Pilih kamus Jepang yang akan diunduh. Pilihan ini bisa diganti nanti di Pengaturan.'**
+  String get dictionaryPackIntro;
+
+  /// No description provided for @dictionaryPackSwitchHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Kamus lama tetap bisa dipakai sampai kamus baru siap. Dek dan riwayat ulasan tidak berubah.'**
+  String get dictionaryPackSwitchHelp;
+
+  /// No description provided for @dictionaryPackName.
+  ///
+  /// In id, this message translates to:
+  /// **'{pack, select, full{JMdict lengkap} other{JLPT N5–N1}}'**
+  String dictionaryPackName(String pack);
+
+  /// No description provided for @dictionaryPackDetails.
+  ///
+  /// In id, this message translates to:
+  /// **'{pack, select, full{Sekitar 295.000 kata, kebanyakan tanpa level JLPT. Unduhan sekitar 26 MB, memakai sekitar 65 MB.} other{Sekitar 8.800 kata untuk ujian JLPT. Unduhan sekitar 25 MB, memakai sekitar 25 MB.}}'**
+  String dictionaryPackDetails(String pack);
+
+  /// No description provided for @dictionaryPackKeep.
+  ///
+  /// In id, this message translates to:
+  /// **'Tetap pakai kamus ini'**
+  String get dictionaryPackKeep;
+
   /// No description provided for @attributionTitle.
   ///
   /// In id, this message translates to:
@@ -716,7 +752,7 @@ abstract class AppLocalizations {
   /// No description provided for @attributionChanges.
   ///
   /// In id, this message translates to:
-  /// **'Data kamus dikurangi menjadi kata N5–N1, bacaan, kelas kata, dan arti singkat. Perubahan mengikuti lisensi CC BY-SA 4.0.'**
+  /// **'Data kamus diringkas menjadi kata, bacaan, kelas kata, dan arti singkat. Kamus JLPT hanya memuat kata N5–N1. Perubahan mengikuti lisensi CC BY-SA 4.0.'**
   String get attributionChanges;
 
   /// No description provided for @jlptLevel.

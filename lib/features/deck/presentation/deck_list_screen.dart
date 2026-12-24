@@ -1,14 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/router/routes.dart';
+import '../../../core/widgets/dictionary_banner.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/load_error.dart';
-import '../../dictionary/domain/dictionary_status.dart';
 import '../domain/deck.dart';
-import 'dictionary_banner.dart';
 import 'labels.dart';
 import 'providers.dart';
 
@@ -45,16 +43,7 @@ class DeckListScreen extends ConsumerWidget {
       body: SafeArea(
         child: Column(
           children: [
-            if (ref.watch(dictionaryServiceProvider) case final dictionary?)
-              StreamBuilder<DictionaryStatus>(
-                initialData: dictionary.status,
-                stream: dictionary.changes,
-                builder: (context, snapshot) => DictionaryDownloadBanner(
-                  status: snapshot.data ?? const DictionaryChecking(),
-                  onRetry: dictionary.refresh,
-                  onCancel: dictionary.cancel,
-                ),
-              ),
+            const DictionaryBanner(),
             Expanded(
               child: decks.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
