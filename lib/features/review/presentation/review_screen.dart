@@ -34,6 +34,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
   Object? _error;
   bool _loading = true;
   bool _reporting = false;
+  bool _submitting = false;
 
   @override
   void initState() {
@@ -137,8 +138,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
 
   Future<void> _select(SessionCard sessionCard, String option) async {
     final session = _session;
-    if (session == null || session.lastReview != null) return;
+    if (session == null || session.lastReview != null || _submitting) return;
 
+    _submitting = true;
     _responseTime.stop();
     unawaited(HapticFeedback.lightImpact());
 
@@ -153,6 +155,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context).loadError)),
       );
+    } finally {
+      _submitting = false;
     }
   }
 
@@ -273,7 +277,6 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
       ReviewPhase.card when session.current != null => _CardView(
         sessionCard: session.current!,
         review: session.lastReview,
-        submitting: false,
         questionFamily: questionFamily,
         roundNo: session.roundNo,
         correctCards: session.correctCards,
@@ -304,7 +307,6 @@ class _CardView extends StatelessWidget {
   const _CardView({
     required this.sessionCard,
     required this.review,
-    required this.submitting,
     required this.questionFamily,
     required this.roundNo,
     required this.correctCards,
@@ -317,7 +319,6 @@ class _CardView extends StatelessWidget {
 
   final SessionCard sessionCard;
   final Review? review;
-  final bool submitting;
   final String? questionFamily;
   final int roundNo;
   final int correctCards;
@@ -450,7 +451,7 @@ class _CardView extends StatelessWidget {
                               isAnswer: option == sessionCard.answer,
                               isChosen: option == review?.chosen,
                               answered: answered,
-                              enabled: !answered && !submitting,
+                              enabled: !answered,
                               onPressed: () => onSelect(option),
                               onReport: () => onReport(option),
                             ),

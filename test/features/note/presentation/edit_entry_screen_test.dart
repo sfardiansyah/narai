@@ -283,6 +283,22 @@ void main() {
     expect(gloss.source, DecoySources.manual);
   });
 
+  testWidgets('regenerating a pool keeps unsaved text in the other pools', (
+    tester,
+  ) async {
+    await pumpUpgradeEditor(tester);
+    final gloss = find.byKey(poolDecoyField(Face.gloss, 0));
+    final kanji = find.byKey(poolDecoyField(Face.kanji, 0));
+    await tester.enterText(gloss, 'meja');
+    await tester.enterText(kanji, '机');
+
+    await tester.tap(find.byKey(poolRegenerateButton(Face.gloss)));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(kanji).controller!.text, '机');
+    expect(tester.widget<TextField>(gloss).controller!.text, isNot('meja'));
+  });
+
   testWidgets('regenerating a pool schedules the LLM decoy upgrade', (
     tester,
   ) async {

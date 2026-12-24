@@ -84,7 +84,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
     _exampleTr.text = entry.exampleTr;
     _writingType = entry.writingType;
     _kanjiEnabled = entry.kanjiEnabled;
-    _loadPools();
+    _loadPools(Face.values);
   }
 
   @override
@@ -113,9 +113,9 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
     super.dispose();
   }
 
-  Future<void> _loadPools() async {
+  Future<void> _loadPools(List<Face> faces) async {
     final decoys = ref.read(decoyRepositoryProvider);
-    for (final face in Face.values) {
+    for (final face in faces) {
       final pool = decoys == null
           ? null
           : await decoys.poolFor(_entry.id, face);
@@ -257,7 +257,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen> {
       );
       final upgrade = ref.read(upgradeDecoyPoolsProvider);
       if (upgrade != null) unawaited(upgrade.run(now));
-      await _loadPools();
+      await _loadPools([face]);
       if (!mounted) return;
       _show(l10n.decoysRegenerated);
     } catch (_) {

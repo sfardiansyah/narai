@@ -5,7 +5,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart'
-    show Icons, LinearProgressIndicator;
+    show Icons, LinearProgressIndicator, SnackBar;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:narai/core/database/database.dart';
 import 'package:narai/features/deck/data/deck_repository.dart';
@@ -106,6 +106,24 @@ void main() {
 
     expect(find.text('Tidak ada kartu yang jatuh tempo.'), findsOneWidget);
     expect(find.text('Ulasan tersimpan: 1'), findsOneWidget);
+  });
+
+  testWidgets('a double tap on an option saves one Review without an error', (
+    tester,
+  ) async {
+    tester.binding.platformDispatcher.localesTestValue = const [Locale('id')];
+    addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const Key('deck.startReview')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('kucing'));
+    await tester.tap(find.text('kucing'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Benar'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(await db.select(db.reviewLogs).get(), hasLength(1));
   });
 
   testWidgets('undo restores the unanswered Card and removes the Review', (
