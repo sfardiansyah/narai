@@ -15,7 +15,7 @@ class ReadingMutator {
     _voiced(correct).forEach(add);
     _longAndShortVowels(correct).forEach(add);
     _smallKana(correct).forEach(add);
-    _katakanaLookAlikes(correct).forEach(add);
+    _lookAlikes(correct).forEach(add);
     _wrongOnYomi(correct).forEach(add);
     return out.toList(growable: false);
   }
@@ -77,10 +77,10 @@ class ReadingMutator {
   static bool _isKatakana(String reading) =>
       RegExp(r'[\u30a1-\u30f6\u30fd-\u30fe\u31f0-\u31ff]').hasMatch(reading);
 
-  static Iterable<String> _katakanaLookAlikes(String reading) sync* {
+  static Iterable<String> _lookAlikes(String reading) sync* {
     for (var index = 0; index < reading.length; index++) {
-      final variant = _katakanaLookAlikesTable[reading[index]];
-      if (variant != null) {
+      for (final variant
+          in _lookAlikesTable[reading[index]] ?? const <String>[]) {
         yield reading.replaceRange(index, index + 1, variant);
       }
     }
@@ -237,11 +237,13 @@ const _largeToSmall = <String, String>{
   'ヨ': 'ョ',
 };
 
-const _katakanaLookAlikesTable = <String, String>{
-  'シ': 'ツ',
-  'ツ': 'シ',
-  'ソ': 'ン',
-  'ン': 'ソ',
+const _lookAlikesTable = <String, List<String>>{
+  'シ': ['ツ'],
+  'ツ': ['シ'],
+  'ソ': ['ン'],
+  'ン': ['ソ'],
+  'わ': ['れ', 'ね'],
+  'ワ': ['ウ', 'ク'],
 };
 
 const _vowels = 'あいうえおアイウエオ';
@@ -273,7 +275,8 @@ const _rows = [
   'やゆよ',
   'ゃゅょ',
   'らりるれろ',
-  'わをん',
+  // No を: it is only a particle, so it gives the Decoy away.
+  'わん',
   'アイウエオ',
   'カキクケコ',
   'ガギグゲゴ',
@@ -289,5 +292,5 @@ const _rows = [
   'ヤユヨ',
   'ャュョ',
   'ラリルレロ',
-  'ワヲン',
+  'ワン',
 ];

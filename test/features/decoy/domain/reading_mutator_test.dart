@@ -39,4 +39,16 @@ void main() {
     expect(mutator.mutate('いぬ'), contains('あぬ'));
     expect(mutator.mutate('カタカナ'), contains('キタカナ'));
   });
+
+  test('わ mutates to look-alikes and never to を', () {
+    expect(mutator.mutate('わん'), containsAll(['れん', 'ねん']));
+    expect(mutator.mutate('ワイン'), containsAll(['ウイン', 'クイン']));
+    for (final word in ['わん', 'わかる', 'ほん', 'ワイン']) {
+      expect(
+        mutator.mutate(word).where((value) => value.contains(RegExp('[をヲ]'))),
+        isEmpty,
+        reason: word,
+      );
+    }
+  });
 }

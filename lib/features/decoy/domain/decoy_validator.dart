@@ -66,8 +66,22 @@ class DecoyValidator {
   static final _katakanaChar = RegExp(
     r'[\u30a1-\u30f6\u30fd-\u30fe\u31f0-\u31ff]',
   );
-  static final _leadingSmallKana = RegExp(
-    r'^[ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ\u31f0-\u31ff]',
+
+  /// Kana sequences no ordinary Japanese word has.
+  static final _impossibleKana = RegExp(
+    [
+      // Small kana, ん or ー at the front.
+      r'^[ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ\u31f0-\u31ffんンー]',
+      // っ before anything but k, s, t or p; loanwords also double g, z, d, b, h.
+      'っ[^かきくけこさしすせそたちつてとぱぴぷぺぽ]',
+      'ッ[ァ-オナ-ノマ-ンー]',
+      // っ after ん or ー, and doubled ん or ー.
+      '[んンー][っッ]|んん|ンン|ーー',
+      // Small ゃゅょ and vowels after a kana they cannot join.
+      '[^きぎしじちぢにひびぴみり][ゃゅょ]',
+      '[^キギシジチヂニヒビピミリテデフヴ][ャュョ]',
+      '[^イウクグシジスズチツテデトドフブプヴ][ァィゥェォ]',
+    ].join('|'),
   );
   static final _kanjiChar = RegExp(r'[\u3400-\u9fff]');
   static final _japanese = RegExp(r'[\u3040-\u30ff\u3400-\u9fff]');
@@ -89,9 +103,8 @@ class DecoyValidator {
 
   static bool _readingScriptOk(String answer, String value) {
     if (!_kana.hasMatch(value)) return false;
-    // Only a few words, such as the particle って, start with small kana.
-    if (_leadingSmallKana.hasMatch(value) &&
-        !_leadingSmallKana.hasMatch(answer)) {
+    // Answers that break the rules, such as the particle って, may keep doing so.
+    if (_impossibleKana.hasMatch(value) && !_impossibleKana.hasMatch(answer)) {
       return false;
     }
     final valueHiragana = _hiraganaChar.hasMatch(value);

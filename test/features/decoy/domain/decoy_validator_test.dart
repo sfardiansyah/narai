@@ -61,8 +61,49 @@ void main() {
 
     expect(valid('やま', const ['ゃま', 'っやま', 'やまあ']), ['やまあ']);
     expect(valid('パン', const ['ッパン', 'ァン', 'バン']), ['バン']);
-    expect(valid('きって', const ['きつて', 'きっで']), ['きつて', 'きっで']);
+    expect(valid('きって', const ['きつて', 'ぎって']), ['きつて', 'ぎって']);
     expect(valid('って', const ['っで', 'った']), ['っで', 'った']);
+  });
+
+  test('a Reading Decoy never has an impossible kana sequence', () {
+    const impossible = {
+      'わたし': ['んたし'],
+      'あまり': ['あっまり', 'あまっり'],
+      'かんよ': ['かんょ', 'かんっよ'],
+      'へや': ['へゃ'],
+      'カメラ': ['カッメラ', 'カメッラ'],
+      'アンテナ': ['アッンテナ', 'アンッテナ'],
+      'ウーマン': ['ウーーマン', 'ウーッマン'],
+      'シェフ': ['サェフ'],
+    };
+    for (final MapEntry(key: answer, value: candidates) in impossible.entries) {
+      expect(
+        validator.valid(
+          face: Face.reading,
+          answer: answer,
+          candidates: candidates,
+        ),
+        isEmpty,
+        reason: answer,
+      );
+    }
+    const possible = {
+      'カット': ['ガット', 'カッド'],
+      'ファン': ['ブァン', 'プァン'],
+      'きっぷ': ['ぎっぷ'],
+      'きよう': ['きょう'],
+    };
+    for (final MapEntry(key: answer, value: candidates) in possible.entries) {
+      expect(
+        validator.valid(
+          face: Face.reading,
+          answer: answer,
+          candidates: candidates,
+        ),
+        candidates,
+        reason: answer,
+      );
+    }
   });
 
   test('a Gloss Decoy keeps the script and length band', () {
