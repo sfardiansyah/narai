@@ -801,11 +801,11 @@ class _FinishedView extends ConsumerWidget {
                 Icons.hourglass_bottom_rounded,
               ),
               ReviewEndReason.ended => HankoStamp(
-                size: 96,
+                size: 80,
                 questionFamily: questionFamily,
               ),
             },
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             Text(
               heading,
               textAlign: TextAlign.center,

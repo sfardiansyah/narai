@@ -132,8 +132,9 @@ ColorScheme _colorScheme(Brightness brightness) {
       onSurfaceVariant: const Color(0xFF4A5165),
       surfaceContainerLowest: const Color(0xFFFFFFFF),
       surfaceContainerLow: const Color(0xFFFCFBF8),
-      surfaceContainer: const Color(0xFFE9E6DC),
-      surfaceContainerHigh: const Color(0xFFE3DFD4),
+      // Menus and dialogs are paper like the cards, not a darker beige.
+      surfaceContainer: const Color(0xFFFCFBF8),
+      surfaceContainerHigh: const Color(0xFFFCFBF8),
       surfaceContainerHighest: const Color(0xFFDDD9CC),
       outline: const Color(0xFF77756E),
       outlineVariant: const Color(0xFFC9C6BC),
