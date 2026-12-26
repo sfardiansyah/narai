@@ -438,6 +438,25 @@ void main() {
     expect(await DriftStudyRepository(db).dueCards(now), hasLength(2));
   });
 
+  test('meaning Decoys exclude an Entry spelled the same way', () async {
+    Entry noun(String kanji, String reading, String gloss) => Entry(
+      id: 0,
+      kanji: kanji,
+      reading: reading,
+      gloss: gloss,
+      glossLanguage: GlossLanguage.id,
+      partOfSpeech: const ['n'],
+    );
+    await add(noun('人気', 'ひとけ', 'tanda kehidupan'));
+    await add(noun('猫', 'ねこ', 'kucing'));
+    await add(noun('本', 'ほん', 'buku'));
+    await add(noun('山', 'やま', 'gunung'));
+    final entry = await add(noun('人気', 'にんき', 'populer'));
+
+    final pool = (await decoys.poolFor(entry.id, Face.gloss))!;
+    expect(pool.decoys, unorderedEquals(['kucing', 'buku', 'gunung']));
+  });
+
   test('meaning Decoys exclude an Entry read the same way', () async {
     final first = await add(
       const Entry(

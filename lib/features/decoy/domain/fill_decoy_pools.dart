@@ -303,6 +303,7 @@ class FillDecoyPools {
           for (final other in others)
             if (other.id != entry.id &&
                 other.reading != entry.reading &&
+                other.kanji != entry.kanji &&
                 _sharesPartOfSpeech(entry, other))
               other.gloss,
         ]);

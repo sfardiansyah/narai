@@ -182,7 +182,8 @@ class UpgradeDecoyPools {
         forbidden.putIfAbsent(target.entry.id, () => {}).addAll([
           for (final other in others)
             if (other.id != target.entry.id &&
-                other.reading == target.entry.reading)
+                (other.reading == target.entry.reading ||
+                    other.kanji == target.entry.kanji))
               other.gloss,
         ]);
       }

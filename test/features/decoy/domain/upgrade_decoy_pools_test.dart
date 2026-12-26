@@ -480,6 +480,29 @@ void main() {
     expect(pool.decoys, isNot(contains('mengubah')));
   });
 
+  test('same-spelling Glosses are excluded from meaning candidates', () async {
+    final entry = await addEntry('人気', 'にんき', 'populer');
+    await addEntry('人気', 'ひとけ', 'tanda kehidupan');
+    await savePool(entry, Face.gloss);
+
+    await UpgradeDecoyPools(
+      decoys: decoys,
+      llm: _BatchClient(
+        candidates: const [
+          'tanda kehidupan',
+          'anjing',
+          'burung',
+          'ikan',
+          'batu',
+        ],
+      ),
+      readings: const _NoReadings(),
+    ).run(now);
+
+    final pool = (await decoys.poolFor(entry.id, Face.gloss))!;
+    expect(pool.decoys, ['anjing', 'burung', 'ikan']);
+  });
+
   test('one run drains every eligible batch', () async {
     final saved = <Entry>[];
     for (var index = 0; index < 25; index++) {
