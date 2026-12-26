@@ -376,6 +376,34 @@ void main() {
     expect(find.textContaining('AI consent off'), findsOneWidget);
   });
 
+  testWidgets('reopening the screen shows usage recorded meanwhile', (
+    tester,
+  ) async {
+    final provider = await repository.saveProvider(
+      const LlmProvider(type: LlmProviderType.deepseek, label: 'DeepSeek'),
+    );
+    await pumpScreen(tester);
+    expect(find.textContaining('130 tokens'), findsNothing);
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.pushReplacement(
+      MaterialPageRoute<void>(builder: (_) => const SizedBox()),
+    );
+    await tester.pumpAndSettle();
+    await repository.recordUsage(
+      providerId: provider.id!,
+      task: LlmTask.decoys,
+      usage: const LlmTokenUsage(input: 100, output: 30),
+      at: DateTime.now(),
+    );
+    navigator.pushReplacement(
+      MaterialPageRoute<void>(builder: (_) => const LlmProvidersScreen()),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('130 tokens'), findsOneWidget);
+  });
+
   testWidgets('shows today usage, estimated spend and a reached cap', (
     tester,
   ) async {
