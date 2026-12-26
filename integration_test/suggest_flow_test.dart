@@ -75,7 +75,13 @@ void main() {
 
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('entry.suggest')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.ensureVisible(find.byKey(const Key('entry.suggest')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('entry.suggest')));
     await tester.pumpAndSettle();
 

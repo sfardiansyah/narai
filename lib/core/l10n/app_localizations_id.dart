@@ -224,7 +224,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get partOfSpeechHelp => 'Tag kamus dipisah koma, misalnya n, v1.';
 
   @override
-  String get decoyPools => 'Kumpulan pengecoh';
+  String get entryWord => 'Kata';
+
+  @override
+  String get entryDetails => 'Detail';
+
+  @override
+  String get decoyPools => 'Pengecoh';
 
   @override
   String get decoyPool => 'Kumpulan pengecoh';

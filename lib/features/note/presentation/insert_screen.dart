@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/widgets/fold_header.dart';
 import '../../../core/widgets/unsaved_changes_scope.dart';
 import '../../deck/domain/deck.dart';
 import '../../dictionary/domain/dictionary.dart';
@@ -358,15 +359,37 @@ class _InsertScreenState extends ConsumerState<InsertScreen> with AiSuggestion {
       listenable: Listenable.merge([_kanji, _reading, _gloss, ..._decoys]),
       isDirty: () => _isDirty,
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(l10n.addEntry),
-          actions: [
-            TextButton(
-              key: _saveButton,
-              onPressed: canSave ? _save : null,
-              child: Text(l10n.save),
+        appBar: AppBar(title: Text(l10n.addEntry)),
+        bottomNavigationBar: Padding(
+          // Scaffold leaves this slot behind the keyboard.
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: OverflowBar(
+                alignment: MainAxisAlignment.end,
+                overflowAlignment: OverflowBarAlignment.end,
+                spacing: 12,
+                overflowSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    key: _saveAndAddButton,
+                    onPressed: canSave ? () => _save(addAnother: true) : null,
+                    icon: const Icon(Icons.playlist_add),
+                    label: Text(l10n.saveAndAddAnother),
+                  ),
+                  FilledButton(
+                    key: _saveButton,
+                    onPressed: canSave ? _save : null,
+                    child: Text(l10n.save),
+                  ),
+                ],
+              ),
             ),
-          ],
+          ),
         ),
         body: SafeArea(
           child: ListView(
@@ -492,7 +515,9 @@ class _InsertScreenState extends ConsumerState<InsertScreen> with AiSuggestion {
                 onAccept: _acceptSuggestion,
               ),
               const SizedBox(height: 16),
-              _DecoysHeader(
+              FoldHeader(
+                l10n.meaningDecoys,
+                key: _decoysToggle,
                 open: _decoysOpen,
                 onTap: () => setState(() => _decoysOpen = !_decoysOpen),
               ),
@@ -512,54 +537,6 @@ class _InsertScreenState extends ConsumerState<InsertScreen> with AiSuggestion {
                       ),
                     ),
                   ),
-              OutlinedButton.icon(
-                key: _saveAndAddButton,
-                onPressed: canSave ? () => _save(addAnother: true) : null,
-                icon: const Icon(Icons.playlist_add),
-                label: Text(l10n.saveAndAddAnother),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Folds the optional Decoy fields away; most words never need them.
-class _DecoysHeader extends StatelessWidget {
-  const _DecoysHeader({required this.open, required this.onTap});
-
-  final bool open;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Semantics(
-      button: true,
-      expanded: open,
-      child: InkWell(
-        key: _decoysToggle,
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  AppLocalizations.of(context).meaningDecoys,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: theme.colorScheme.primary,
-                    letterSpacing: 0.2,
-                  ),
-                ),
-              ),
-              Icon(
-                open ? Icons.expand_less : Icons.expand_more,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
             ],
           ),
         ),

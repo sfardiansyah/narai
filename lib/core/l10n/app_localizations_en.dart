@@ -225,7 +225,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Comma-separated dictionary tags, such as n, v1.';
 
   @override
-  String get decoyPools => 'Decoy pools';
+  String get entryWord => 'Word';
+
+  @override
+  String get entryDetails => 'Details';
+
+  @override
+  String get decoyPools => 'Decoys';
 
   @override
   String get decoyPool => 'Decoy pool';

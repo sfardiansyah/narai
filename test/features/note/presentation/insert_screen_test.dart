@@ -532,7 +532,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.byKey(_suggestButton));
+    await tester.scrollUntilVisible(
+      find.byKey(_suggestButton),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byKey(_suggestButton));
     await tester.pumpAndSettle();
 
@@ -569,7 +573,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.byKey(_suggestButton));
+    await tester.scrollUntilVisible(
+      find.byKey(_suggestButton),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byKey(_suggestButton));
     await tester.pumpAndSettle();
 
@@ -788,6 +796,13 @@ void main() {
 
     expect(entries.entries.single.kanji, '猫');
     expect(find.text('猫 tersimpan.'), findsOneWidget);
+    // The message must not cover the buttons for the next word.
+    expect(
+      tester.getRect(find.byType(SnackBar)).bottom,
+      lessThanOrEqualTo(
+        tester.getRect(find.byKey(const Key('entry.saveAndAdd'))).top,
+      ),
+    );
     for (final field in [_kanjiField, _readingField, _glossField]) {
       expect(textOf(tester, field), isEmpty);
     }
@@ -795,6 +810,25 @@ void main() {
       tester.widget<TextField>(find.byKey(_kanjiField)).focusNode!.hasFocus,
       isTrue,
     );
+  });
+
+  testWidgets('both save buttons stay above the keyboard at 2x text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+
+    for (final key in [_saveButton, const Key('entry.saveAndAdd')]) {
+      expect(tester.getRect(find.byKey(key)).bottom, lessThanOrEqualTo(460));
+    }
+    expect(find.byKey(_kanjiField).hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Next moves from the word to its Reading and Gloss', (

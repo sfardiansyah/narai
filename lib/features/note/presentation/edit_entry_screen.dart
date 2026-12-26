@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/widgets/fold_header.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/unsaved_changes_scope.dart';
 import '../../deck/domain/deck.dart';
@@ -31,6 +32,7 @@ const _partOfSpeechField = Key('entry.partOfSpeech');
 const _exampleJaField = Key('entry.exampleJa');
 const _exampleTrField = Key('entry.exampleTr');
 const _saveButton = Key('entry.save');
+const _decoysToggle = Key('entry.decoys');
 
 Key poolDecoyField(Face face, int index) =>
     Key('pool.${face.name}.decoy${index + 1}');
@@ -87,6 +89,9 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
   late WritingType _writingType;
   late bool _kanjiEnabled;
   bool _loaded = false;
+
+  /// Closed unless a pool needs attention.
+  bool _decoysOpen = false;
   bool _saving = false;
 
   @override
@@ -132,6 +137,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
 
   Future<void> _loadPools(List<Face> faces) async {
     final decoys = ref.read(decoyRepositoryProvider);
+    var needsAttention = false;
     for (final face in faces) {
       final pool = decoys == null
           ? null
@@ -149,13 +155,22 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
           ref.read(upgradeDecoyPoolsProvider)?.problemFor(_entry.id, face),
         _ => null,
       };
+      if (_answerFaces.contains(face) &&
+          (items.length < 3 ||
+              pool?.status == DecoyPoolStatus.failed ||
+              _problems[face] != null)) {
+        needsAttention = true;
+      }
       final controllers = _poolControllers[face]!;
       for (var index = 0; index < controllers.length; index++) {
         controllers[index].text = index < items.length ? items[index] : '';
       }
     }
     if (!mounted) return;
-    setState(() => _loaded = true);
+    setState(() {
+      _loaded = true;
+      if (needsAttention) _decoysOpen = true;
+    });
   }
 
   bool get _isDirty {
@@ -227,6 +242,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
         for (var index = 0; index < fields.length; index++) {
           fields[index].text = suggestion.decoys[index];
         }
+        _decoysOpen = true;
       }
     });
   }
@@ -315,7 +331,10 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
           }
           if (!mounted) return;
           if (rejected.isNotEmpty) {
-            setState(() => _saving = false);
+            setState(() {
+              _saving = false;
+              _decoysOpen = true;
+            });
             _show(l10n.decoysRejected(rejected.join(', ')));
             return;
           }
@@ -460,8 +479,9 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
         ),
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             children: [
+              SectionHeader(l10n.entryWord),
               TextField(
                 key: _kanjiField,
                 controller: _kanji,
@@ -534,6 +554,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
                       setState(() => _kanjiEnabled = enabled),
                 ),
               const SizedBox(height: 16),
+              SectionHeader(l10n.entryDetails),
               TextField(
                 key: _partOfSpeechField,
                 controller: _pos,
@@ -563,86 +584,94 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
                 controller: _exampleTr,
                 focusNode: _exampleTrFocus,
                 keyboardType: TextInputType.text,
-                textInputAction: TextInputAction.next,
-                onEditingComplete: decoyOrder.first.requestFocus,
+                textInputAction: _decoysOpen
+                    ? TextInputAction.next
+                    : TextInputAction.done,
+                onEditingComplete: _decoysOpen
+                    ? decoyOrder.first.requestFocus
+                    : _exampleTrFocus.unfocus,
                 maxLines: 2,
                 decoration: InputDecoration(labelText: l10n.exampleTranslation),
               ),
               const SizedBox(height: 16),
-              SectionHeader(
+              FoldHeader(
                 l10n.decoyPools,
-                padding: const EdgeInsets.only(top: 8, bottom: 4),
+                key: _decoysToggle,
+                open: _decoysOpen,
+                onTap: () => setState(() => _decoysOpen = !_decoysOpen),
               ),
-              for (final face in _answerFaces)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  '${faceLabel(face, l10n)} · ${l10n.decoyPool}',
-                                  style: theme.textTheme.titleSmall,
+              if (_decoysOpen)
+                for (final face in _answerFaces)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${faceLabel(face, l10n)} · ${l10n.decoyPool}',
+                                    style: theme.textTheme.titleSmall,
+                                  ),
                                 ),
-                              ),
-                              IconButton(
-                                key: poolRegenerateButton(face),
-                                tooltip: l10n.regeneratePool,
-                                icon: const Icon(Icons.refresh, size: 20),
-                                onPressed: () => _regeneratePool(face),
-                              ),
-                            ],
-                          ),
-                          if (_poolNote(face, l10n) case final note?)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 16),
-                              child: Semantics(
-                                liveRegion: true,
-                                child: Text(
-                                  note,
-                                  key: poolNote(face),
-                                  style: theme.textTheme.bodySmall,
+                                IconButton(
+                                  key: poolRegenerateButton(face),
+                                  tooltip: l10n.regeneratePool,
+                                  icon: const Icon(Icons.refresh, size: 20),
+                                  onPressed: () => _regeneratePool(face),
                                 ),
-                              ),
+                              ],
                             ),
-                          for (var index = 0; index < 3; index++)
-                            Padding(
-                              padding: EdgeInsets.only(
-                                bottom: index < 2 ? 12 : 0,
-                              ),
-                              child: TextField(
-                                key: poolDecoyField(face, index),
-                                controller: _poolControllers[face]![index],
-                                focusNode: _poolFocus[face]![index],
-                                textInputAction:
-                                    _poolFocus[face]![index] == decoyOrder.last
-                                    ? TextInputAction.done
-                                    : TextInputAction.next,
-                                onEditingComplete: () {
-                                  final node = _poolFocus[face]![index];
-                                  final next = decoyOrder.indexOf(node) + 1;
-                                  if (next < decoyOrder.length) {
-                                    decoyOrder[next].requestFocus();
-                                  } else {
-                                    node.unfocus();
-                                  }
-                                },
-                                style: const TextStyle(locale: Locale('ja')),
-                                decoration: InputDecoration(
-                                  labelText: l10n.meaningDecoy(index + 1),
+                            if (_poolNote(face, l10n) case final note?)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 16),
+                                child: Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    note,
+                                    key: poolNote(face),
+                                    style: theme.textTheme.bodySmall,
+                                  ),
                                 ),
                               ),
-                            ),
-                        ],
+                            for (var index = 0; index < 3; index++)
+                              Padding(
+                                padding: EdgeInsets.only(
+                                  bottom: index < 2 ? 12 : 0,
+                                ),
+                                child: TextField(
+                                  key: poolDecoyField(face, index),
+                                  controller: _poolControllers[face]![index],
+                                  focusNode: _poolFocus[face]![index],
+                                  textInputAction:
+                                      _poolFocus[face]![index] ==
+                                          decoyOrder.last
+                                      ? TextInputAction.done
+                                      : TextInputAction.next,
+                                  onEditingComplete: () {
+                                    final node = _poolFocus[face]![index];
+                                    final next = decoyOrder.indexOf(node) + 1;
+                                    if (next < decoyOrder.length) {
+                                      decoyOrder[next].requestFocus();
+                                    } else {
+                                      node.unfocus();
+                                    }
+                                  },
+                                  style: const TextStyle(locale: Locale('ja')),
+                                  decoration: InputDecoration(
+                                    labelText: l10n.meaningDecoy(index + 1),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
             ],
           ),
         ),

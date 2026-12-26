@@ -188,6 +188,11 @@ void main() {
     WidgetTester tester, {
     bool withLlm = true,
     List<String> manualDecoys = const [],
+    bool readyPools = false,
+    ({String status, List<String> items}) glossPool = (
+      status: 'ready',
+      items: const ['meja', 'kursi', 'pintu'],
+    ),
   }) async {
     await tester.binding.setSurfaceSize(const Size(800, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -209,6 +214,28 @@ void main() {
       manualDecoys: manualDecoys,
     );
     final decoys = DriftDecoyRepository(db);
+    if (readyPools) {
+      await db.delete(db.generationJobs).go();
+      await db.delete(db.decoyPools).go();
+      for (final (face, pool) in [
+        (Face.kanji, (status: 'ready', items: ['犬', '鳥', '魚'])),
+        (Face.reading, (status: 'ready', items: ['いぬ', 'とり', 'さかな'])),
+        (Face.gloss, glossPool),
+      ]) {
+        await db
+            .into(db.decoyPools)
+            .insert(
+              DecoyPoolsCompanion.insert(
+                entryId: saved.id,
+                face: face.name,
+                items: jsonEncode(pool.items),
+                status: Value(pool.status),
+                source: const Value('manual'),
+                updatedAt: DateTime.now(),
+              ),
+            );
+      }
+    }
     final llm = _CandidateLlmClient();
     await tester.pumpWidget(
       ProviderScope(
@@ -235,6 +262,59 @@ void main() {
     await tester.pumpAndSettle();
     return llm;
   }
+
+  final decoysToggle = find.byKey(const Key('entry.decoys'));
+  final firstDecoy = find.byKey(poolDecoyField(Face.gloss, 0));
+
+  testWidgets('healthy Decoys stay folded until opened or rejected', (
+    tester,
+  ) async {
+    await pumpUpgradeEditor(tester, withLlm: false, readyPools: true);
+    expect(firstDecoy, findsNothing);
+
+    await tester.tap(decoysToggle);
+    await tester.pump();
+    await tester.enterText(firstDecoy, 'kucingan');
+    await tester.tap(decoysToggle);
+    await tester.pump();
+    expect(firstDecoy, findsNothing);
+
+    // Saving finds the bad Decoy inside the folded section.
+    await tester.tap(find.byKey(const Key('entry.save')));
+    await tester.pumpAndSettle();
+    expect(fieldText(tester, poolDecoyField(Face.gloss, 0)), 'kucingan');
+  });
+
+  for (final status in ['ready', 'failed']) {
+    testWidgets('Decoys open for a $status pool that needs attention', (
+      tester,
+    ) async {
+      await pumpUpgradeEditor(
+        tester,
+        withLlm: false,
+        readyPools: true,
+        glossPool: (
+          status: status,
+          items: status == 'failed'
+              ? const ['meja', 'kursi', 'pintu']
+              : const ['meja', 'kursi'],
+        ),
+      );
+      expect(firstDecoy, findsOneWidget);
+    });
+  }
+
+  testWidgets('an accepted suggestion shows the Decoys it changed', (
+    tester,
+  ) async {
+    await pumpUpgradeEditor(tester, readyPools: true);
+    expect(firstDecoy, findsNothing);
+    await tester.tap(find.byKey(const Key('entry.suggest')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('entry.acceptSuggestion')));
+    await tester.pump();
+    expect(fieldText(tester, poolDecoyField(Face.gloss, 0)), 'anjing');
+  });
 
   testWidgets('saving an edit schedules the LLM decoy upgrade', (tester) async {
     final llm = await pumpUpgradeEditor(tester);

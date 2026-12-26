@@ -485,10 +485,22 @@ abstract class AppLocalizations {
   /// **'Tag kamus dipisah koma, misalnya n, v1.'**
   String get partOfSpeechHelp;
 
+  /// No description provided for @entryWord.
+  ///
+  /// In id, this message translates to:
+  /// **'Kata'**
+  String get entryWord;
+
+  /// No description provided for @entryDetails.
+  ///
+  /// In id, this message translates to:
+  /// **'Detail'**
+  String get entryDetails;
+
   /// No description provided for @decoyPools.
   ///
   /// In id, this message translates to:
-  /// **'Kumpulan pengecoh'**
+  /// **'Pengecoh'**
   String get decoyPools;
 
   /// No description provided for @decoyPool.
