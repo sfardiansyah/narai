@@ -18,13 +18,14 @@ import 'providers.dart';
 
 const _themeField = Key('settings.theme');
 const _questionFontField = Key('settings.questionFont');
+const _autoAdvanceField = Key('settings.autoAdvance');
 const _saveButton = Key('settings.save');
 const _exportButton = Key('settings.export');
 const _importButton = Key('settings.import');
 const _importConfirm = Key('settings.importConfirm');
 const _backupProgress = Key('settings.backupProgress');
 
-/// Global appearance settings: theme and question font.
+/// Global settings: appearance, review behaviour and backup.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -276,6 +277,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                     ],
                   ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SectionHeader(l10n.review),
+              Card(
+                child: SwitchListTile.adaptive(
+                  key: _autoAdvanceField,
+                  title: Text(l10n.autoAdvance),
+                  subtitle: Text(l10n.autoAdvanceHelp),
+                  value: settings.autoAdvance,
+                  onChanged: (enabled) =>
+                      _change(_settings!.copyWith(autoAdvance: enabled)),
                 ),
               ),
               const SizedBox(height: 8),

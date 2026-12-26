@@ -433,6 +433,8 @@
   "questionFontGothic": "Gothic (font sistem)",
   "questionFontTextbook": "Gaya buku teks",
   "questionFontHelp": "Font Mincho diunduh bersama kamus. Font sistem dipakai sampai unduhan selesai.",
+  "autoAdvance": "Lanjut otomatis saat benar",
+  "autoAdvanceHelp": "Kartu berikutnya muncul sesaat kemudian. Jawaban salah tetap menunggu tombol Berikutnya.",
   "backup": "Cadangan",
   "exportBackup": "Ekspor basis data",
   "importBackup": "Impor basis data",

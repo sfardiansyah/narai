@@ -755,6 +755,13 @@ class AppLocalizationsId extends AppLocalizations {
       'Font Mincho diunduh bersama kamus. Font sistem dipakai sampai unduhan selesai.';
 
   @override
+  String get autoAdvance => 'Lanjut otomatis saat benar';
+
+  @override
+  String get autoAdvanceHelp =>
+      'Kartu berikutnya muncul sesaat kemudian. Jawaban salah tetap menunggu tombol Berikutnya.';
+
+  @override
   String get backup => 'Cadangan';
 
   @override

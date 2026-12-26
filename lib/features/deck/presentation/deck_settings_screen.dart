@@ -47,6 +47,7 @@ class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
   TimeOfDay _reminderTimeOfDay = const TimeOfDay(hour: 8, minute: 0);
   ThemeSetting _theme = ThemeSetting.system;
   QuestionFont _questionFont = QuestionFont.mincho;
+  bool _autoAdvance = false;
   bool _loaded = false;
   bool _saving = false;
 
@@ -71,6 +72,7 @@ class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
       _reminderTimeOfDay = _parseTime(settings.reminderTime);
       _theme = settings.theme;
       _questionFont = settings.questionFont;
+      _autoAdvance = settings.autoAdvance;
       _loaded = true;
     });
   }
@@ -122,6 +124,7 @@ class _DeckSettingsScreenState extends ConsumerState<DeckSettingsScreen> {
         reminderTime: _formatTime(_reminderTimeOfDay),
         theme: _theme,
         questionFont: _questionFont,
+        autoAdvance: _autoAdvance,
       );
       await ref.read(settingsRepositoryProvider).save(settings);
       ref.invalidate(appSettingsProvider);

@@ -11,6 +11,7 @@ import 'package:narai/features/deck/presentation/deck_settings_screen.dart';
 import 'package:narai/features/note/domain/card.dart';
 import 'package:narai/features/note/domain/face.dart';
 import 'package:narai/features/settings/data/settings_repository.dart';
+import 'package:narai/features/settings/domain/settings.dart';
 
 const _saveButton = Key('settings.save');
 
@@ -91,6 +92,19 @@ void main() {
     expect(stored.roundSize, 9);
     expect(stored.dailyNewEntries, 12);
     expect(stored.dailyReviews, 150);
+  });
+
+  testWidgets('saving a Deck keeps the settings it does not show', (
+    tester,
+  ) async {
+    final repository = DriftSettingsRepository(db);
+    await repository.save(const AppSettings(autoAdvance: true));
+    await pumpSettings(tester);
+
+    await tester.tap(find.byKey(const Key('settings.save')));
+    await tester.pumpAndSettle();
+
+    expect((await repository.load()).autoAdvance, isTrue);
   });
 
   testWidgets('the saved settings are shown again when reopened', (

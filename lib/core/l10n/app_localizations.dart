@@ -1415,6 +1415,18 @@ abstract class AppLocalizations {
   /// **'Font Mincho diunduh bersama kamus. Font sistem dipakai sampai unduhan selesai.'**
   String get questionFontHelp;
 
+  /// No description provided for @autoAdvance.
+  ///
+  /// In id, this message translates to:
+  /// **'Lanjut otomatis saat benar'**
+  String get autoAdvance;
+
+  /// No description provided for @autoAdvanceHelp.
+  ///
+  /// In id, this message translates to:
+  /// **'Kartu berikutnya muncul sesaat kemudian. Jawaban salah tetap menunggu tombol Berikutnya.'**
+  String get autoAdvanceHelp;
+
   /// No description provided for @backup.
   ///
   /// In id, this message translates to:

@@ -13,6 +13,7 @@ abstract final class SettingsKeys {
   static const unlockStability = 'unlock_stability';
   static const theme = 'theme';
   static const questionFont = 'question_font';
+  static const autoAdvance = 'auto_advance';
   static const reminderEnabled = 'reminder_enabled';
   static const reminderTime = 'reminder_time';
 }
@@ -30,6 +31,7 @@ class AppSettings {
     this.reminderTime = '08:00',
     this.theme = ThemeSetting.system,
     this.questionFont = QuestionFont.mincho,
+    this.autoAdvance = false,
   });
 
   final int roundSize;
@@ -52,6 +54,9 @@ class AppSettings {
   final ThemeSetting theme;
   final QuestionFont questionFont;
 
+  /// Whether a correct answer moves to the next Card by itself.
+  final bool autoAdvance;
+
   AppSettings copyWith({
     int? roundSize,
     int? dayBoundaryHour,
@@ -63,6 +68,7 @@ class AppSettings {
     String? reminderTime,
     ThemeSetting? theme,
     QuestionFont? questionFont,
+    bool? autoAdvance,
   }) => AppSettings(
     roundSize: roundSize ?? this.roundSize,
     dayBoundaryHour: dayBoundaryHour ?? this.dayBoundaryHour,
@@ -74,6 +80,7 @@ class AppSettings {
     reminderTime: reminderTime ?? this.reminderTime,
     theme: theme ?? this.theme,
     questionFont: questionFont ?? this.questionFont,
+    autoAdvance: autoAdvance ?? this.autoAdvance,
   );
 }
 

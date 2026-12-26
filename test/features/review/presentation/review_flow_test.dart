@@ -524,6 +524,113 @@ void main() {
     }
   });
 
+  group('continuing automatically', () {
+    // Two due Cards, so there is somewhere to continue to.
+    Future<void> startReview(WidgetTester tester, {bool on = true}) async {
+      useLocale(tester, const Locale('en'));
+      await addReadingDirection();
+      await DriftSettingsRepository(db).save(AppSettings(autoAdvance: on));
+      await pumpApp(tester);
+      await tester.tap(find.byKey(const Key('deck.startReview')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> answer(WidgetTester tester, String option) async {
+      await tester.tap(find.text(option));
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    }
+
+    Future<int> logs() async => (await db.select(db.reviewLogs).get()).length;
+
+    testWidgets('a correct answer shows, then moves on', (tester) async {
+      await startReview(tester);
+      await answer(tester, 'kucing');
+      expect(find.text('Correct'), findsOneWidget);
+
+      var waited = 0;
+      while (find.text('Next').evaluate().isNotEmpty) {
+        expect(waited += 50, lessThanOrEqualTo(850));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      // A stray second tap does not answer the new Card.
+      await tester.tap(find.text('kucing'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(await logs(), 1);
+      await answer(tester, 'kucing');
+      expect(await logs(), 2);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+    });
+
+    testWidgets('a wrong answer waits for Next', (tester) async {
+      await startReview(tester);
+      await answer(tester, 'anjing');
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      expect(find.textContaining('Wrong.'), findsOneWidget);
+      expect(find.text('Next'), findsOneWidget);
+    });
+
+    testWidgets('it is off by default', (tester) async {
+      await startReview(tester, on: const AppSettings().autoAdvance);
+      await answer(tester, 'kucing');
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      expect(find.text('Correct'), findsOneWidget);
+    });
+
+    testWidgets('a screen reader keeps Next', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(accessibleNavigation: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await startReview(tester);
+      await answer(tester, 'kucing');
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      expect(find.text('Correct'), findsOneWidget);
+    });
+
+    testWidgets('Next skips the wait and moves on only once', (tester) async {
+      await startReview(tester);
+      await answer(tester, 'kucing');
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(find.text('Next'), findsNothing);
+
+      // A move left running would now skip this answer's feedback.
+      await answer(tester, 'anjing');
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      expect(find.textContaining('Wrong.'), findsOneWidget);
+      expect(await logs(), 2);
+    });
+
+    testWidgets('leaving the app stops the move', (tester) async {
+      await startReview(tester);
+      await answer(tester, 'kucing');
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      expect(find.text('Correct'), findsOneWidget);
+    });
+
+    testWidgets('leaving the review stops the move', (tester) async {
+      await startReview(tester);
+      await answer(tester, 'kucing');
+      await tester.pageBack();
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('deck.startReview')), findsOneWidget);
+    });
+  });
+
   testWidgets('answering moves neither the prompt nor the options', (
     tester,
   ) async {

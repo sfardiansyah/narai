@@ -398,6 +398,8 @@
   "questionFontGothic": "Gothic (system font)",
   "questionFontTextbook": "Textbook style",
   "questionFontHelp": "Mincho is downloaded with the dictionary. The system font is used until the download completes.",
+  "autoAdvance": "Continue automatically when correct",
+  "autoAdvanceHelp": "The next card appears after a moment. Wrong answers still wait for Next.",
   "backup": "Backup",
   "exportBackup": "Export database",
   "importBackup": "Import database",

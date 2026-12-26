@@ -50,6 +50,7 @@ class DriftSettingsRepository implements SettingsRepository {
       questionFont:
           QuestionFont.values.asNameMap()[values[SettingsKeys.questionFont]] ??
           defaults.questionFont,
+      autoAdvance: values[SettingsKeys.autoAdvance] == 'true',
     );
   }
 
@@ -66,6 +67,7 @@ class DriftSettingsRepository implements SettingsRepository {
       await _put(SettingsKeys.reminderTime, settings.reminderTime);
       await _put(SettingsKeys.theme, settings.theme.name);
       await _put(SettingsKeys.questionFont, settings.questionFont.name);
+      await _put(SettingsKeys.autoAdvance, '${settings.autoAdvance}');
     });
   }
 

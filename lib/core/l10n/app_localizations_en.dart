@@ -756,6 +756,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Mincho is downloaded with the dictionary. The system font is used until the download completes.';
 
   @override
+  String get autoAdvance => 'Continue automatically when correct';
+
+  @override
+  String get autoAdvanceHelp =>
+      'The next card appears after a moment. Wrong answers still wait for Next.';
+
+  @override
   String get backup => 'Backup';
 
   @override

@@ -208,6 +208,7 @@ Reviews are split into rounds of 7 cards by default. After each round, a recap s
 - **Day boundary:** a study day starts at 4 AM local time (adjustable). Due dates and daily limits use this boundary, so late-night sessions count toward the right day.
 - **Daily limits:** a "new notes per day" limit (each note adds up to 6 cards) and a daily review cap, both adjustable.
 - **No undo:** an answer is final. A mis-tap is corrected by the card's next reviews.
+- **Continue automatically (off by default):** a correct answer moves to the next card after 0.8 seconds. Wrong answers, and all answers with a screen reader, wait for Next.
 - **Leeches:** a card with 8 lapses is flagged and suspended (threshold adjustable), and the user can unsuspend it after editing the note.
 - **Editing a reviewed note:** SRS history is kept. If the meaning changes, only that note's meaning pool is regenerated.
 - **Reminder:** an optional daily notification when cards are due.

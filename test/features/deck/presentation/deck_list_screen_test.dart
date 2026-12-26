@@ -79,7 +79,11 @@ void main() {
 
     await tester.tap(find.byKey(const Key('deck.settings')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('settings.about')));
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('settings.about')),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings.about')));
     await tester.pumpAndSettle();

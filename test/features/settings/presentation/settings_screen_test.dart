@@ -52,12 +52,19 @@ void main() {
     await tester.tap(find.text('Gaya buku teks').last);
     await tester.pumpAndSettle();
 
+    final autoAdvance = find.byKey(const Key('settings.autoAdvance'));
+    await tester.ensureVisible(autoAdvance);
+    await tester.pumpAndSettle();
+    await tester.tap(autoAdvance);
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byKey(const Key('settings.save')));
     await tester.pumpAndSettle();
 
     final stored = await DriftSettingsRepository(db).load();
     expect(stored.theme, ThemeSetting.dark);
     expect(stored.questionFont, QuestionFont.textbook);
+    expect(stored.autoAdvance, isTrue);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await pumpApp(tester);

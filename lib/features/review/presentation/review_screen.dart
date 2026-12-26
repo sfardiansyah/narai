@@ -38,6 +38,13 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
   bool _loading = true;
   bool _reporting = false;
 
+  /// Leaves a correct answer by itself when the setting is on.
+  Timer? _autoNext;
+
+  /// Runs just after an automatic move, when a stray second tap would land on
+  /// the new Card's options.
+  Timer? _tapGuard;
+
   @override
   void initState() {
     super.initState();
@@ -126,6 +133,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
         _responseTime.stop();
+        // Nothing moves on unseen; the user returns to the answer and Next.
+        _autoNext?.cancel();
       case AppLifecycleState.detached:
         break;
     }
@@ -134,6 +143,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _autoNext?.cancel();
+    _tapGuard?.cancel();
     _responseTime.stop();
     super.dispose();
   }
@@ -141,6 +152,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
   Future<void> _select(SessionCard sessionCard, String option) async {
     final session = _session;
     if (session == null || session.lastReview != null || session.busy) return;
+    if (_tapGuard?.isActive ?? false) return;
 
     _responseTime.stop();
     unawaited(HapticFeedback.lightImpact());
@@ -149,6 +161,15 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
       await session.submit(option, _responseTime.elapsedMilliseconds);
       if (!mounted) return;
       setState(() {});
+      // Screen reader users keep Next, so nothing moves while it is read out.
+      if (_settings.autoAdvance &&
+          (session.lastReview?.correct ?? false) &&
+          !MediaQuery.accessibleNavigationOf(context)) {
+        _autoNext = Timer(_autoNextDelay, () async {
+          await _next();
+          if (mounted) _tapGuard = Timer(_tapGuardTime, () {});
+        });
+      }
       ref.invalidate(reviewCountProvider);
       _syncReminder();
     } catch (_) {
@@ -160,6 +181,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
   }
 
   Future<void> _next() async {
+    _autoNext?.cancel();
     final session = _session;
     if (session == null) return;
     await session.next();
@@ -203,6 +225,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
     final fill = ref.read(fillDecoyPoolsProvider);
     if (fill == null) return;
 
+    _autoNext?.cancel();
     _reporting = true;
     try {
       final now = DateTime.now();
@@ -290,6 +313,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
     };
   }
 }
+
+/// Long enough to see the answer turn green beside its prompt.
+const _autoNextDelay = Duration(milliseconds: 800);
+
+/// Shorter than anyone needs to read a new Card.
+const _tapGuardTime = Duration(milliseconds: 300);
 
 class _CardView extends StatelessWidget {
   const _CardView({
