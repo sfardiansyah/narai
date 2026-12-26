@@ -831,6 +831,32 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the save bar never covers the form in landscape', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(890, 411);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.byKey(_saveButton).hitTestable(), findsOneWidget);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 261);
+    await tester.pumpAndSettle();
+    final field = tester.getRect(find.byKey(_kanjiField));
+    expect(field.top, lessThan(150));
+    expect(find.byKey(_kanjiField).hitTestable(), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(_saveButton)).top,
+      greaterThanOrEqualTo(150),
+    );
+
+    // Closing the keyboard brings the buttons back.
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(find.byKey(_saveButton).hitTestable(), findsOneWidget);
+  });
+
   testWidgets('Next moves from the word to its Reading and Gloss', (
     tester,
   ) async {

@@ -356,15 +356,19 @@ class _InsertScreenState extends ConsumerState<InsertScreen> with AiSuggestion {
         _reading.text.trim().isNotEmpty &&
         _gloss.text.trim().isNotEmpty;
 
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final heightAboveKeyboard = MediaQuery.sizeOf(context).height - keyboard;
+
     return UnsavedChangesScope(
       listenable: Listenable.merge([_kanji, _reading, _gloss, ..._decoys]),
       isDirty: () => _isDirty,
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.addEntry)),
         bottomNavigationBar: Padding(
-          // Scaffold leaves this slot behind the keyboard.
+          // Scaffold leaves this slot behind the keyboard. Lift it out unless
+          // that would cover the form, as on a phone in landscape.
           padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(context).bottom,
+            bottom: heightAboveKeyboard < 400 ? 0 : keyboard,
           ),
           child: PageBody(
             child: Padding(
