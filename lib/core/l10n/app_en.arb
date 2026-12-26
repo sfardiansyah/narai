@@ -17,6 +17,14 @@
       }
     }
   },
+  "reviewDue": "Review ({count})",
+  "@reviewDue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "dueCount": "{count} due",
   "@dueCount": {
     "placeholders": {
@@ -53,7 +61,7 @@
   "decoyReported": "Decoy removed and the pool refilled.",
   "decoyReportError": "Could not report the decoy.",
   "regenerateDecoys": "Regenerate decoys",
-  "decoyPoolFailed": "Some decoy pools failed. Tap refresh to retry.",
+  "decoyPoolFailed": "Some decoys could not be made.",
   "decoysRegenerated": "Decoy pools regenerated.",
   "regenerateError": "Could not regenerate decoys.",
   "replaceManualTitle": "Replace these decoys?",
@@ -142,7 +150,6 @@
   "noMatchingEntries": "No entries match your search.",
   "review": "Review",
   "startReview": "Start review",
-  "cardsCount": "{count} cards",
   "faceKanji": "kanji",
   "faceReading": "reading",
   "faceGloss": "meaning",

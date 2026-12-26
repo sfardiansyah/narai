@@ -155,6 +155,12 @@ abstract class AppLocalizations {
   /// **'{count} entri'**
   String entriesCount(int count);
 
+  /// No description provided for @reviewDue.
+  ///
+  /// In id, this message translates to:
+  /// **'Ulasan ({count})'**
+  String reviewDue(int count);
+
   /// No description provided for @dueCount.
   ///
   /// In id, this message translates to:
@@ -332,7 +338,7 @@ abstract class AppLocalizations {
   /// No description provided for @decoyPoolFailed.
   ///
   /// In id, this message translates to:
-  /// **'Sebagian kumpulan pengecoh gagal. Ketuk segarkan untuk mencoba lagi.'**
+  /// **'Sebagian pengecoh gagal dibuat.'**
   String get decoyPoolFailed;
 
   /// No description provided for @decoysRegenerated.
@@ -694,12 +700,6 @@ abstract class AppLocalizations {
   /// In id, this message translates to:
   /// **'Mulai ulasan'**
   String get startReview;
-
-  /// No description provided for @cardsCount.
-  ///
-  /// In id, this message translates to:
-  /// **'{count} kartu'**
-  String cardsCount(int count);
 
   /// No description provided for @faceKanji.
   ///

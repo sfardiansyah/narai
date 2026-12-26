@@ -43,6 +43,11 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String reviewDue(int count) {
+    return 'Ulasan ($count)';
+  }
+
+  @override
   String dueCount(int count) {
     return '$count jatuh tempo';
   }
@@ -135,8 +140,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get regenerateDecoys => 'Buat ulang pengecoh';
 
   @override
-  String get decoyPoolFailed =>
-      'Sebagian kumpulan pengecoh gagal. Ketuk segarkan untuk mencoba lagi.';
+  String get decoyPoolFailed => 'Sebagian pengecoh gagal dibuat.';
 
   @override
   String get decoysRegenerated => 'Kumpulan pengecoh dibuat ulang.';
@@ -334,11 +338,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get startReview => 'Mulai ulasan';
-
-  @override
-  String cardsCount(int count) {
-    return '$count kartu';
-  }
 
   @override
   String get faceKanji => 'kanji';

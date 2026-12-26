@@ -110,7 +110,7 @@ void main() {
       find.text('tenggelam (karena tidak bisa berenang); hanyut'),
       findsOneWidget,
     );
-    expect(find.text('6 cards'), findsOneWidget);
+    expect(await db.select(db.cards).get(), hasLength(6));
 
     final entry = await db.select(db.entries).getSingle();
     final pool = await DriftDecoyRepository(db).poolFor(entry.id, Face.gloss);

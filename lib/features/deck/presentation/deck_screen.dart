@@ -8,9 +8,7 @@ import '../../../core/l10n/app_localizations.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/load_error.dart';
-import '../../note/domain/card.dart' as domain;
 import '../../note/domain/entry.dart';
-import '../../note/domain/face.dart';
 import '../../note/domain/repositories.dart';
 import '../../review/presentation/providers.dart';
 import '../../settings/domain/settings.dart';
@@ -33,6 +31,12 @@ class DeckScreen extends ConsumerWidget {
     final current = ref.watch(deckProvider(deck.id)).value ?? deck;
     final entries = ref.watch(entriesProvider(deck.id));
     final hasEntries = entries.value?.isNotEmpty ?? false;
+    final dueCount = ref
+        .watch(decksProvider)
+        .value
+        ?.where((summary) => summary.deck.id == deck.id)
+        .firstOrNull
+        ?.dueCount;
     final fontController = ref.watch(questionFontControllerProvider);
     final settings =
         ref.watch(appSettingsProvider).value ?? const AppSettings();
@@ -73,20 +77,23 @@ class DeckScreen extends ConsumerWidget {
                 child: Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton(
+                      child: _BottomButton(
                         key: const Key('deck.addEntry'),
+                        label: l10n.addEntry,
+                        primary: dueCount == 0,
                         onPressed: () => _addEntry(context, ref, current),
-                        child: Text(l10n.addEntry),
                       ),
                     ),
                     const SizedBox(width: 12),
+                    // With nothing due, Review still opens to say why.
                     Expanded(
-                      child: FilledButton(
+                      child: _BottomButton(
                         key: const Key('deck.startReview'),
-                        onPressed: () =>
-                            Navigator.of(context)
-                                .pushNamed(Routes.review, arguments: current),
-                        child: Text(l10n.review),
+                        label: dueCount == null || dueCount == 0
+                            ? l10n.review
+                            : l10n.reviewDue(dueCount),
+                        primary: dueCount != 0,
+                        onPressed: () => _review(context, ref, current),
                       ),
                     ),
                   ],
@@ -123,8 +130,7 @@ class DeckScreen extends ConsumerWidget {
                         Routes.editEntry,
                         arguments: (deck: current, entry: entry),
                       );
-                      ref.invalidate(entriesProvider(deck.id));
-                      ref.invalidate(deckProvider(deck.id));
+                      _refresh(ref);
                     },
                     onRegenerate: (entry) =>
                         _regenerateEntry(context, ref, current, entry),
@@ -138,7 +144,18 @@ class DeckScreen extends ConsumerWidget {
 
   Future<void> _addEntry(BuildContext context, WidgetRef ref, Deck deck) async {
     await Navigator.of(context).pushNamed(Routes.insert, arguments: deck);
+    _refresh(ref);
+  }
+
+  Future<void> _review(BuildContext context, WidgetRef ref, Deck deck) async {
+    await Navigator.of(context).pushNamed(Routes.review, arguments: deck);
+    _refresh(ref);
+  }
+
+  void _refresh(WidgetRef ref) {
     ref.invalidate(entriesProvider(deck.id));
+    ref.invalidate(deckProvider(deck.id));
+    ref.invalidate(decksProvider);
   }
 
   Future<void> _onMenu(
@@ -151,8 +168,7 @@ class DeckScreen extends ConsumerWidget {
       case _DeckAction.settings:
         await Navigator.of(context)
             .pushNamed(Routes.deckSettings, arguments: current);
-        ref.invalidate(deckProvider(deck.id));
-        ref.invalidate(entriesProvider(deck.id));
+        _refresh(ref);
       case _DeckAction.regenerate:
         await _regenerateDeck(context, ref, current);
       case _DeckAction.about:
@@ -179,7 +195,7 @@ class DeckScreen extends ConsumerWidget {
     try {
       await ref.read(entryRepositoryProvider).delete(entry.id);
       if (!context.mounted) return;
-      ref.invalidate(entriesProvider(deck.id));
+      _refresh(ref);
       _afterDelete(ref);
     } catch (_) {
       if (context.mounted) _showDeleteError(context, l10n);
@@ -247,6 +263,10 @@ class DeckScreen extends ConsumerWidget {
           ),
           FilledButton(
             key: const Key('deck.confirmDelete'),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(title),
           ),
@@ -269,8 +289,7 @@ class DeckScreen extends ConsumerWidget {
       final now = DateTime.now();
       await fill.regenerateDeck(deck.id, now);
       if (upgrade != null) unawaited(upgrade.run(now));
-      ref.invalidate(entriesProvider(deck.id));
-      ref.invalidate(deckProvider(deck.id));
+      _refresh(ref);
       if (context.mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(l10n.decoysRegenerated)));
@@ -297,7 +316,7 @@ class DeckScreen extends ConsumerWidget {
       final now = DateTime.now();
       await fill.forEntry(entry, deckId: deck.id, now: now, regenerate: true);
       if (upgrade != null) unawaited(upgrade.run(now));
-      ref.invalidate(entriesProvider(deck.id));
+      _refresh(ref);
       if (context.mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(l10n.decoysRegenerated)));
@@ -308,6 +327,27 @@ class DeckScreen extends ConsumerWidget {
             .showSnackBar(SnackBar(content: Text(l10n.regenerateError)));
       }
     }
+  }
+}
+
+class _BottomButton extends StatelessWidget {
+  const _BottomButton({
+    super.key,
+    required this.label,
+    required this.primary,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool primary;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final child = Text(label, textAlign: TextAlign.center);
+    return primary
+        ? FilledButton(onPressed: onPressed, child: child)
+        : OutlinedButton(onPressed: onPressed, child: child);
   }
 }
 
@@ -379,14 +419,12 @@ class _EntryListState extends State<_EntryList> {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                   itemCount: found.length,
                   itemBuilder: (context, index) {
-                    final EntryWithCards(:entry, :cards, :failedPools) =
-                        found[index];
+                    final EntryWithCards(:entry, :failedPools) = found[index];
                     return Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.only(bottom: 8),
                       child: _EntryTile(
                         entry: entry,
-                        cards: cards,
-                        failedPools: failedPools,
+                        failed: failedPools.isNotEmpty,
                         questionFamily: widget.questionFamily,
                         onEdit: () => widget.onEdit(entry),
                         onRegenerate: () => widget.onRegenerate(entry),
@@ -404,8 +442,7 @@ class _EntryListState extends State<_EntryList> {
 class _EntryTile extends StatelessWidget {
   const _EntryTile({
     required this.entry,
-    required this.cards,
-    required this.failedPools,
+    required this.failed,
     required this.questionFamily,
     required this.onEdit,
     required this.onRegenerate,
@@ -413,8 +450,7 @@ class _EntryTile extends StatelessWidget {
   });
 
   final Entry entry;
-  final List<domain.Card> cards;
-  final Set<Face> failedPools;
+  final bool failed;
   final String? questionFamily;
   final VoidCallback onEdit;
   final VoidCallback onRegenerate;
@@ -430,16 +466,17 @@ class _EntryTile extends StatelessWidget {
       child: InkWell(
         onTap: onEdit,
         child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
+          padding: const EdgeInsets.fromLTRB(16, 8, 4, 10),
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 10,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           entry.kanji,
@@ -448,8 +485,7 @@ class _EntryTile extends StatelessWidget {
                             fontFamily: questionFamily,
                           ),
                         ),
-                        if (entry.hasReading) ...[
-                          const SizedBox(height: 2),
+                        if (entry.hasReading)
                           Text(
                             entry.reading,
                             locale: const Locale('ja'),
@@ -458,67 +494,52 @@ class _EntryTile extends StatelessWidget {
                               color: scheme.onSurfaceVariant,
                             ),
                           ),
-                        ],
                       ],
                     ),
-                  ),
-                  PopupMenuButton<_EntryAction>(
-                    key: Key('entry.menu.${entry.id}'),
-                    tooltip: l10n.moreActions,
-                    onSelected: (action) => switch (action) {
-                      _EntryAction.edit => onEdit(),
-                      _EntryAction.regenerate => onRegenerate(),
-                      _EntryAction.delete => onDelete(),
-                    },
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                        value: _EntryAction.edit,
-                        child: Text(l10n.editEntry),
+                    const SizedBox(height: 2),
+                    Text(entry.gloss, style: theme.textTheme.bodyLarge),
+                    if (failed)
+                      Wrap(
+                        spacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            l10n.decoyPoolFailed,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.error,
+                            ),
+                          ),
+                          TextButton(
+                            key: Key('entry.retry.${entry.id}'),
+                            onPressed: onRegenerate,
+                            child: Text(l10n.retry),
+                          ),
+                        ],
                       ),
-                      PopupMenuItem(
-                        value: _EntryAction.regenerate,
-                        child: Text(l10n.regenerateDecoys),
-                      ),
-                      PopupMenuItem(
-                        value: _EntryAction.delete,
-                        child: Text(l10n.deleteEntry),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 2),
-              Text(entry.gloss, style: theme.textTheme.bodyLarge),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.secondaryContainer,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      l10n.cardsCount(cards.length),
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: scheme.onSecondaryContainer,
-                      ),
-                    ),
-                  ),
-                  if (failedPools.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    Tooltip(
-                      message: l10n.decoyPoolFailed,
-                      child: Icon(
-                        Icons.error_outline,
-                        size: 18,
-                        color: scheme.error,
-                      ),
-                    ),
                   ],
+                ),
+              ),
+              PopupMenuButton<_EntryAction>(
+                key: Key('entry.menu.${entry.id}'),
+                tooltip: l10n.moreActions,
+                onSelected: (action) => switch (action) {
+                  _EntryAction.edit => onEdit(),
+                  _EntryAction.regenerate => onRegenerate(),
+                  _EntryAction.delete => onDelete(),
+                },
+                itemBuilder: (context) => [
+                  PopupMenuItem(
+                    value: _EntryAction.edit,
+                    child: Text(l10n.editEntry),
+                  ),
+                  PopupMenuItem(
+                    value: _EntryAction.regenerate,
+                    child: Text(l10n.regenerateDecoys),
+                  ),
+                  PopupMenuItem(
+                    value: _EntryAction.delete,
+                    child: Text(l10n.deleteEntry),
+                  ),
                 ],
               ),
             ],

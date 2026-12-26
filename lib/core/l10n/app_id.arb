@@ -17,6 +17,14 @@
       }
     }
   },
+  "reviewDue": "Ulasan ({count})",
+  "@reviewDue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "dueCount": "{count} jatuh tempo",
   "@dueCount": {
     "placeholders": {
@@ -60,7 +68,7 @@
   "decoyReported": "Pengecoh dihapus dan kumpulan diisi ulang.",
   "decoyReportError": "Pengecoh gagal dilaporkan.",
   "regenerateDecoys": "Buat ulang pengecoh",
-  "decoyPoolFailed": "Sebagian kumpulan pengecoh gagal. Ketuk segarkan untuk mencoba lagi.",
+  "decoyPoolFailed": "Sebagian pengecoh gagal dibuat.",
   "decoysRegenerated": "Kumpulan pengecoh dibuat ulang.",
   "regenerateError": "Pengecoh gagal dibuat ulang.",
   "replaceManualTitle": "Ganti pengecoh ini?",
@@ -156,14 +164,6 @@
   "noMatchingEntries": "Tidak ada entri yang cocok dengan pencarianmu.",
   "review": "Ulasan",
   "startReview": "Mulai ulasan",
-  "cardsCount": "{count} kartu",
-  "@cardsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "faceKanji": "kanji",
   "faceReading": "bacaan",
   "faceGloss": "arti",

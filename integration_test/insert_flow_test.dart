@@ -84,7 +84,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('猫'), findsOneWidget);
-    expect(find.text('6 cards'), findsOneWidget);
+    expect(await db.select(db.cards).get(), hasLength(6));
   });
 }
 
