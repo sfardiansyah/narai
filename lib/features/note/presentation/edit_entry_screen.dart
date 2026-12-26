@@ -74,6 +74,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
   /// Why a pool still has offline Decoys after the last LLM upgrade.
   final _problems = <Face, List<RejectedDecoy>?>{};
   final _upgrading = <Face>{};
+  final _manualPools = <Face>{};
 
   /// The Entry as last saved; a rejected Decoy keeps the editor open after it.
   late Entry _entry = widget.entry;
@@ -132,6 +133,11 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
       if (!mounted) return;
       final items = pool?.decoys ?? const <String>[];
       _originalPools[face] = items;
+      if (pool?.source == DecoySources.manual) {
+        _manualPools.add(face);
+      } else {
+        _manualPools.remove(face);
+      }
       _problems[face] = switch (pool?.source) {
         DecoySources.fallback || DecoySources.dictionary =>
           ref.read(upgradeDecoyPoolsProvider)?.problemFor(_entry.id, face),
@@ -301,6 +307,8 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
     final fill = ref.read(fillDecoyPoolsProvider);
     if (fill == null) return;
     final l10n = AppLocalizations.of(context);
+    if (_manualPools.contains(face) && !await _confirmReplace(l10n)) return;
+    if (!mounted) return;
     final now = DateTime.now();
     try {
       await fill.forEntry(
@@ -309,6 +317,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
         answerFaces: {face},
         now: now,
         regenerate: true,
+        replaceManual: true,
       );
       if (!mounted) return;
       if (face != Face.reading) unawaited(_awaitUpgrade(face, now));
@@ -319,6 +328,28 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
       if (!mounted) return;
       _show(l10n.regenerateError);
     }
+  }
+
+  Future<bool> _confirmReplace(AppLocalizations l10n) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.replaceManualTitle),
+        content: Text(l10n.replaceManualBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+          ),
+          FilledButton(
+            key: const Key('pool.replaceManual'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.replaceManual),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
   }
 
   /// Shows the LLM's Decoys, or why there are none, once the upgrade ends.

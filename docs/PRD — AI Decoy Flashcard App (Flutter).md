@@ -126,7 +126,7 @@ Each pool stores exactly 3 decoys, so every question shows 4 options. The genera
 
 **Without an API key.** Reading and kanji pools never need a key. Meaning decoys come from these sources, in order:
 
-1. Decoys the user typed, saved as `source = manual`. AI never overwrites them.
+1. Decoys the user typed, saved as `source = manual`. AI never overwrites them; only regenerating that one pool in the note editor does, after a confirmation. A pool with no typed decoy left is no longer `manual`.
 2. JMdict glosses, for meaning languages JMdict covers (English and a few European languages, not Indonesian). Candidates have the same part of speech and a similar frequency and gloss length, and share no content word with the answer's gloss.
 3. Meanings from the user's other notes in the same language, filtered by part of speech.
 

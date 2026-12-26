@@ -145,6 +145,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get regenerateError => 'Pengecoh gagal dibuat ulang.';
 
   @override
+  String get replaceManualTitle => 'Ganti pengecoh ini?';
+
+  @override
+  String get replaceManualBody =>
+      'Kumpulan ini ditandai sebagai hasil suntinganmu. Membuat ulang akan mengganti pengecohnya.';
+
+  @override
+  String get replaceManual => 'Ganti';
+
+  @override
   String get aiDecoysWorking => 'Meminta pengecoh yang lebih baik dari AI…';
 
   @override

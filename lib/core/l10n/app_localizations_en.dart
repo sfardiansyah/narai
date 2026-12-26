@@ -145,6 +145,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get regenerateError => 'Could not regenerate decoys.';
 
   @override
+  String get replaceManualTitle => 'Replace these decoys?';
+
+  @override
+  String get replaceManualBody =>
+      'This pool is marked as edited by you. Regenerating replaces its decoys.';
+
+  @override
+  String get replaceManual => 'Replace';
+
+  @override
   String get aiDecoysWorking => 'Asking the AI for better decoys…';
 
   @override

@@ -28,7 +28,8 @@ class FillDecoyPools {
   static const promptVersion = 'fallback-v1';
 
   /// [regenerate] replaces ready pools, but keeps one it cannot refill with
-  /// three Decoys unless [entryChanged] made its Decoys outdated.
+  /// three Decoys unless [entryChanged] made its Decoys outdated. Decoys the
+  /// user typed stay unless [replaceManual] is set.
   Future<void> forEntry(
     Entry entry, {
     required int deckId,
@@ -36,6 +37,7 @@ class FillDecoyPools {
     DateTime? now,
     bool regenerate = false,
     bool entryChanged = false,
+    bool replaceManual = false,
     int? expectedGeneration,
   }) async {
     final at = now ?? DateTime.now();
@@ -56,12 +58,14 @@ class FillDecoyPools {
           face,
           pool: pool,
           regenerate: regenerate,
+          replaceManual: replaceManual,
         );
         if (attempt.decoys.length < 3 &&
             !entryChanged &&
             pool != null &&
             pool.isReady) {
-          if (pool.source == DecoySources.llm) {
+          if (pool.source == DecoySources.llm ||
+              replaceManual && pool.source == DecoySources.manual) {
             // Only fallback pools are upgraded, so relabel the kept Decoys to
             // let the LLM replace them.
             await _save(
@@ -200,47 +204,50 @@ class FillDecoyPools {
     Face face, {
     required DecoyPool? pool,
     required bool regenerate,
+    bool replaceManual = false,
   }) async {
     final reported = pool == null
         ? const <String>[]
         : await decoys.reportedItems(pool.id);
     final forbidden = <String>{...reported};
     final guard = DecoyGuard(readings);
-    final manual = pool?.source == DecoySources.manual;
+    final manual = !replaceManual && pool?.source == DecoySources.manual;
     final seeds = regenerate && !manual
         ? const <String>[]
         : (pool?.decoys ?? const []);
+
+    // Without a typed Decoy left, the pool is an ordinary local one that the
+    // LLM may upgrade.
+    _Attempt attempt(List<String> items, String local) => _Attempt(
+      items,
+      manual && items.any(seeds.contains) ? DecoySources.manual : local,
+    );
 
     switch (face) {
       case Face.reading:
         final otherReadings = await guard.forbiddenFor(entry, face);
         if (otherReadings == null) {
-          return _Attempt(
-            manual ? seeds : const [],
-            manual ? DecoySources.manual : DecoySources.deterministic,
-          );
+          return attempt(manual ? seeds : const [], DecoySources.deterministic);
         }
         forbidden.addAll(otherReadings);
-        return _Attempt(
+        return attempt(
           validator.valid(
             face: face,
             answer: entry.reading,
             candidates: [...seeds, ...mutator.mutate(entry.reading)],
             forbidden: forbidden,
           ),
-          manual ? DecoySources.manual : DecoySources.deterministic,
+          DecoySources.deterministic,
         );
 
       case Face.kanji:
         final generated = kanjiCandidates(entry.kanji);
-        final source = manual
-            ? DecoySources.manual
-            : generated.isEmpty
+        final source = generated.isEmpty
             ? DecoySources.fallback
             : DecoySources.dictionary;
         final homophones = await guard.forbiddenFor(entry, face);
         if (homophones == null) {
-          return _Attempt(manual ? seeds : const [], source);
+          return attempt(manual ? seeds : const [], source);
         }
         forbidden.addAll(homophones);
         final preserved = validator.valid(
@@ -261,7 +268,7 @@ class FillDecoyPools {
             ),
           );
         }
-        return _Attempt(preserved, source);
+        return attempt(preserved, source);
 
       case Face.gloss:
         final others = await decoys.entriesInDeck(deckId);
@@ -279,10 +286,7 @@ class FillDecoyPools {
           candidates: candidates,
           forbidden: forbidden,
         );
-        return _Attempt(
-          items,
-          manual ? DecoySources.manual : DecoySources.fallback,
-        );
+        return attempt(items, DecoySources.fallback);
     }
   }
 

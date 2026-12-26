@@ -187,6 +187,7 @@ void main() {
   Future<_CandidateLlmClient> pumpUpgradeEditor(
     WidgetTester tester, {
     bool withLlm = true,
+    List<String> manualDecoys = const [],
   }) async {
     await tester.binding.setSurfaceSize(const Size(800, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -205,6 +206,7 @@ void main() {
       word,
       materialiseCards(word),
       DateTime.now(),
+      manualDecoys: manualDecoys,
     );
     final decoys = DriftDecoyRepository(db);
     final llm = _CandidateLlmClient();
@@ -385,6 +387,28 @@ void main() {
           .run(DateTime.now().add(const Duration(minutes: 2))),
     );
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('regenerating a manual pool asks first, then uses the LLM', (
+    tester,
+  ) async {
+    await pumpUpgradeEditor(
+      tester,
+      manualDecoys: const ['meja', 'kursi', 'pintu'],
+    );
+    final first = poolDecoyField(Face.gloss, 0);
+
+    await tester.tap(find.byKey(poolRegenerateButton(Face.gloss)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(fieldText(tester, first), 'meja');
+
+    await tester.tap(find.byKey(poolRegenerateButton(Face.gloss)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pool.replaceManual')));
+    await tester.pumpAndSettle();
+    expect(fieldText(tester, first), 'merah');
   });
 
   testWidgets('decoys typed while the LLM works are kept', (tester) async {

@@ -347,6 +347,24 @@ abstract class AppLocalizations {
   /// **'Pengecoh gagal dibuat ulang.'**
   String get regenerateError;
 
+  /// No description provided for @replaceManualTitle.
+  ///
+  /// In id, this message translates to:
+  /// **'Ganti pengecoh ini?'**
+  String get replaceManualTitle;
+
+  /// No description provided for @replaceManualBody.
+  ///
+  /// In id, this message translates to:
+  /// **'Kumpulan ini ditandai sebagai hasil suntinganmu. Membuat ulang akan mengganti pengecohnya.'**
+  String get replaceManualBody;
+
+  /// No description provided for @replaceManual.
+  ///
+  /// In id, this message translates to:
+  /// **'Ganti'**
+  String get replaceManual;
+
   /// No description provided for @aiDecoysWorking.
   ///
   /// In id, this message translates to:

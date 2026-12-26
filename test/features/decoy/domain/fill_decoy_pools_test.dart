@@ -194,6 +194,100 @@ void main() {
     expect(gloss?.source, DecoySources.manual);
   });
 
+  Future<Entry> addWithDeckGlosses(List<String> manualDecoys) async {
+    for (final (kanji, reading, gloss) in const [
+      ('犬', 'いぬ', 'anjing'),
+      ('鳥', 'とり', 'burung'),
+      ('魚', 'さかな', 'ikan'),
+    ]) {
+      await add(
+        Entry(
+          id: 0,
+          kanji: kanji,
+          reading: reading,
+          gloss: gloss,
+          glossLanguage: GlossLanguage.id,
+        ),
+      );
+    }
+    return add(
+      const Entry(
+        id: 0,
+        kanji: '猫',
+        reading: 'ねこ',
+        gloss: 'kucing',
+        glossLanguage: GlossLanguage.id,
+      ),
+      manualDecoys: manualDecoys,
+    );
+  }
+
+  test('a manual pool refilled only from the Deck is not manual', () async {
+    final saved = await addWithDeckGlosses(const ['meja', 'kursi', 'pintu']);
+    await EditDecoyPool(decoys, readings: const _EmptyReadingSource())(
+      entry: saved,
+      answerFace: Face.gloss,
+      decoys: const [],
+      now: now,
+    );
+
+    await fill.forEntry(saved, deckId: deckId, now: now, regenerate: true);
+
+    final gloss = (await decoys.poolFor(saved.id, Face.gloss))!;
+    expect(gloss.decoys, ['anjing', 'burung', 'ikan']);
+    expect(gloss.source, DecoySources.fallback);
+  });
+
+  test('replacing a manual pool hands it to the LLM', () async {
+    final saved = await addWithDeckGlosses(const ['meja', 'kursi', 'pintu']);
+    await fill.forEntry(
+      saved,
+      deckId: deckId,
+      answerFaces: const {Face.gloss},
+      now: now,
+      regenerate: true,
+      replaceManual: true,
+    );
+
+    final gloss = (await decoys.poolFor(saved.id, Face.gloss))!;
+    expect(gloss.decoys, ['anjing', 'burung', 'ikan']);
+    expect(gloss.source, DecoySources.fallback);
+  });
+
+  test('a manual pool the Deck cannot refill keeps its Decoys', () async {
+    final saved = await add(
+      const Entry(
+        id: 0,
+        kanji: '猫',
+        reading: 'ねこ',
+        gloss: 'kucing',
+        glossLanguage: GlossLanguage.id,
+      ),
+      manualDecoys: const ['meja', 'kursi', 'pintu'],
+    );
+    await fill.forEntry(
+      saved,
+      deckId: deckId,
+      answerFaces: const {Face.gloss},
+      now: now,
+      regenerate: true,
+      replaceManual: true,
+    );
+
+    final gloss = (await decoys.poolFor(saved.id, Face.gloss))!;
+    expect(gloss.isReady, isTrue);
+    expect(gloss.decoys, ['meja', 'kursi', 'pintu']);
+    expect(gloss.source, DecoySources.fallback);
+  });
+
+  test('a manual pool that keeps a typed Decoy stays manual', () async {
+    final saved = await addWithDeckGlosses(const ['meja']);
+
+    final gloss = (await decoys.poolFor(saved.id, Face.gloss))!;
+    expect(gloss.decoys, ['meja', 'anjing', 'burung']);
+    expect(gloss.source, DecoySources.manual);
+  });
+
   test('a katakana-only word fills its reverse Reading pool', () async {
     const entry = Entry(
       id: 0,
