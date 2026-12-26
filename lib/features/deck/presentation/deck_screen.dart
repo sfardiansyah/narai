@@ -382,6 +382,8 @@ class _EntryListState extends State<_EntryList> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final cardTheme = theme.cardTheme;
     final found = [
       for (final item in widget.entries)
         if (item.entry.matches(_search.text)) item,
@@ -415,23 +417,49 @@ class _EntryListState extends State<_EntryList> {
                   icon: Icons.search_off,
                   message: l10n.noMatchingEntries,
                 )
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                  itemCount: found.length,
-                  itemBuilder: (context, index) {
-                    final EntryWithCards(:entry, :failedPools) = found[index];
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _EntryTile(
-                        entry: entry,
-                        failed: failedPools.isNotEmpty,
-                        questionFamily: widget.questionFamily,
-                        onEdit: () => widget.onEdit(entry),
-                        onRegenerate: () => widget.onRegenerate(entry),
-                        onDelete: () => widget.onDelete(entry),
+              : CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                      // One sheet behind every row, however few are built.
+                      sliver: DecoratedSliver(
+                        decoration: ShapeDecoration(
+                          color: cardTheme.color,
+                          shape:
+                              cardTheme.shape ?? const RoundedRectangleBorder(),
+                        ),
+                        sliver: SliverList.separated(
+                          itemCount: found.length,
+                          separatorBuilder: (context, _) => Divider(
+                            height: 1,
+                            color: theme.colorScheme.outlineVariant.withValues(
+                              alpha: 0.6,
+                            ),
+                            indent: 16,
+                            endIndent: 16,
+                          ),
+                          itemBuilder: (context, index) {
+                            final EntryWithCards(:entry, :failedPools) =
+                                found[index];
+                            return _EntryTile(
+                              entry: entry,
+                              failed: failedPools.isNotEmpty,
+                              questionFamily: widget.questionFamily,
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(index == 0 ? 16 : 0),
+                                bottom: Radius.circular(
+                                  index == found.length - 1 ? 16 : 0,
+                                ),
+                              ),
+                              onEdit: () => widget.onEdit(entry),
+                              onRegenerate: () => widget.onRegenerate(entry),
+                              onDelete: () => widget.onDelete(entry),
+                            );
+                          },
+                        ),
                       ),
-                    );
-                  },
+                    ),
+                  ],
                 ),
         ),
       ],
@@ -444,6 +472,7 @@ class _EntryTile extends StatelessWidget {
     required this.entry,
     required this.failed,
     required this.questionFamily,
+    required this.borderRadius,
     required this.onEdit,
     required this.onRegenerate,
     required this.onDelete,
@@ -452,6 +481,9 @@ class _EntryTile extends StatelessWidget {
   final Entry entry;
   final bool failed;
   final String? questionFamily;
+
+  /// The sheet's corners where this row meets them, so ink stays inside.
+  final BorderRadius borderRadius;
   final VoidCallback onEdit;
   final VoidCallback onRegenerate;
   final VoidCallback onDelete;
@@ -462,11 +494,13 @@ class _EntryTile extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    return Card(
+    return Material(
+      type: MaterialType.transparency,
       child: InkWell(
+        borderRadius: borderRadius,
         onTap: onEdit,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 4, 10),
+          padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -481,7 +515,8 @@ class _EntryTile extends StatelessWidget {
                         Text(
                           entry.kanji,
                           locale: const Locale('ja'),
-                          style: theme.textTheme.titleLarge?.copyWith(
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontSize: 26,
                             fontFamily: questionFamily,
                           ),
                         ),
@@ -497,7 +532,12 @@ class _EntryTile extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 2),
-                    Text(entry.gloss, style: theme.textTheme.bodyLarge),
+                    Text(
+                      entry.gloss,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                     if (failed)
                       Wrap(
                         spacing: 4,

@@ -149,7 +149,7 @@ class _DeckTile extends StatelessWidget {
                         Text(
                           deck.name,
                           locale: const Locale('ja'),
-                          style: theme.textTheme.titleLarge,
+                          style: theme.textTheme.headlineSmall,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
