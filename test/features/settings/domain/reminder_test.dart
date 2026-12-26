@@ -65,8 +65,9 @@ void main() {
 
     // A repeating notification ignores its date and would start tomorrow, so
     // later days are planned one by one.
-    expect(scheduler.all.first.at, DateTime(2026, 12, 12, 8));
-    expect(scheduler.all[1].at, DateTime(2026, 12, 13, 8));
+    // The Card is due at 21:00, which the 08:00 reminder already covers.
+    expect(scheduler.all.first.at, DateTime(2026, 12, 11, 8));
+    expect(scheduler.all[1].at, DateTime(2026, 12, 12, 8));
     expect(scheduler.all.every((reminder) => !reminder.daily), isTrue);
     expect(scheduler.all.first.dueCount, 1);
   });

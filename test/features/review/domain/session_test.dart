@@ -11,6 +11,7 @@ import 'package:narai/features/review/domain/repositories.dart';
 import 'package:narai/features/review/domain/review.dart';
 import 'package:narai/features/review/domain/scheduler.dart';
 import 'package:narai/features/review/domain/session.dart';
+import 'package:narai/features/review/domain/study_day.dart';
 import 'package:narai/features/review/domain/submit_answer.dart';
 import 'package:narai/features/settings/domain/settings.dart';
 
@@ -545,6 +546,25 @@ void main() {
     expect((session.correctCards, session.dueTotal), (1, 2));
   });
 
+  test('scheduling uses the configured day boundary', () async {
+    final study = FakeStudy(1);
+    final reviews = FakeReviews(study);
+    final scheduler = FakeScheduler();
+    final session = ReviewSession(
+      deckId: 1,
+      settings: const AppSettings(dayBoundaryHour: 6),
+      build: BuildSession(study),
+      study: study,
+      reviews: reviews,
+      submitAnswer: SubmitAnswer(reviews: reviews, scheduler: scheduler),
+      clock: () => DateTime.utc(2026, 12, 8, 10),
+    );
+
+    await session.start();
+    await session.submit('kucing', 500);
+    expect(scheduler.dayBoundaryHour, 6);
+  });
+
   test('the study day starts at the configured boundary', () {
     final before = DateTime(2026, 12, 8, 2, 30);
     final after = DateTime(2026, 12, 8, 5);
@@ -714,15 +734,21 @@ class FakeReviews implements ReviewRepository {
 }
 
 class FakeScheduler implements Scheduler {
+  int? dayBoundaryHour;
+
   @override
   ScheduledCard schedule({
     required DateTime now,
     required Grade grade,
     required Card card,
-  }) => ScheduledCard(
-    due: now.add(const Duration(days: 1)),
-    stability: 3,
-    difficulty: 5,
-    state: CardState.review,
-  );
+    int dayBoundaryHour = 4,
+  }) {
+    this.dayBoundaryHour = dayBoundaryHour;
+    return ScheduledCard(
+      due: now.add(const Duration(days: 1)),
+      stability: 3,
+      difficulty: 5,
+      state: CardState.review,
+    );
+  }
 }

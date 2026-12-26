@@ -210,6 +210,7 @@ class FakeScheduler implements Scheduler {
     required DateTime now,
     required Grade grade,
     required Card card,
+    int dayBoundaryHour = 4,
   }) {
     scheduledWith = card;
     return next;

@@ -140,6 +140,24 @@ void main() {
     expect((await BuildSession(study)(now))?.card.id, 1);
   });
 
+  test('a Card due later in the study day is presented already', () async {
+    final session = BuildSession(
+      FakeStudy([
+        card(Face.kanji, Face.gloss, id: 1, due: DateTime(2026, 6, 2, 21)),
+        card(Face.reading, Face.gloss, id: 2, due: DateTime(2026, 6, 3, 3, 59)),
+        card(Face.gloss, Face.kanji, id: 3, due: DateTime(2026, 6, 3, 4)),
+      ]),
+    );
+    const settings = AppSettings(unlockStability: 0);
+    Future<int> count(DateTime at) => session.count(at, settings: settings);
+
+    expect(await count(DateTime(2026, 6, 2, 3, 59)), 0);
+    expect(await count(DateTime(2026, 6, 2, 4)), 2);
+    expect(await count(DateTime(2026, 6, 3, 3, 59)), 2);
+    expect(await count(DateTime(2026, 6, 3, 4)), 3);
+    expect((await session(DateTime(2026, 6, 2, 20), skip: {2}))?.card.id, 1);
+  });
+
   test('passing over many blocked Cards reads the due Cards once', () async {
     final study = FakeStudy([
       for (var id = 1; id <= 500; id++) card(Face.kanji, Face.gloss, id: id),

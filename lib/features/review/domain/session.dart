@@ -6,6 +6,7 @@ import 'build_session.dart';
 import 'grade.dart';
 import 'repositories.dart';
 import 'review.dart';
+import 'study_day.dart';
 import 'submit_answer.dart';
 
 enum ReviewPhase { card, recap, finished }
@@ -195,6 +196,7 @@ class ReviewSession {
         sessionId: _sessionId,
         roundNo: _roundNo,
         leechThreshold: settings.leechThreshold,
+        dayBoundaryHour: settings.dayBoundaryHour,
       );
 
       _reviewsToday++;
@@ -524,15 +526,4 @@ Future<int> eligibleDueCount({
     return min(due, reviewsLeft);
   }
   return BuildSession(study).count(now, deckId: deckId, settings: settings);
-}
-
-/// The local start of the study day that contains [now]. The 4 AM default
-/// keeps a late-night sitting on the same day.
-DateTime studyDayStart(DateTime now, int boundaryHour) {
-  final local = now.isUtc ? now.toLocal() : now;
-  var start = DateTime(local.year, local.month, local.day, boundaryHour);
-  if (local.isBefore(start)) {
-    start = DateTime(local.year, local.month, local.day - 1, boundaryHour);
-  }
-  return start;
 }

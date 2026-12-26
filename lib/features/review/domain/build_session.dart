@@ -6,6 +6,7 @@ import '../../note/domain/entry.dart';
 import '../../note/domain/face.dart';
 import '../../settings/domain/settings.dart';
 import 'repositories.dart';
+import 'study_day.dart';
 
 /// Where a Card's presentation sits in the wrong-answer requeue sequence.
 enum SessionRetry { none, sameRound, laterRound }
@@ -46,7 +47,7 @@ class BuildSession {
 
   final StudyRepository study;
 
-  /// A random presentable Card, passing over suspended, locked and
+  /// A random presentable Card due in the study day of [now], passing over suspended, locked and
   /// (when [allowNew] is false) fresh Cards. [skip] holds Cards already
   /// presented in the current session.
   Future<SessionCard?> call(
@@ -58,7 +59,11 @@ class BuildSession {
   }) async {
     final cardsByEntry = <int, List<Card>>{};
     final reviewedByEntry = <int, bool>{};
-    final cards = await study.dueCards(now, deckId: deckId, shuffled: true);
+    final cards = await study.dueCards(
+      studyDayEnd(now, settings.dayBoundaryHour),
+      deckId: deckId,
+      shuffled: true,
+    );
 
     for (final card in cards) {
       if (skip.contains(card.id)) continue;
@@ -93,7 +98,10 @@ class BuildSession {
     bool allowNew = true,
     int? newEntryLimit,
   }) async {
-    final cards = await study.dueCards(now, deckId: deckId);
+    final cards = await study.dueCards(
+      studyDayEnd(now, settings.dayBoundaryHour),
+      deckId: deckId,
+    );
     final cardsByEntry = <int, List<Card>>{};
     final reviewedByEntry = <int, bool>{};
     final newEntries = <int>{};

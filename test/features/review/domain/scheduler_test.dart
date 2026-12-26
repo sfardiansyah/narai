@@ -105,6 +105,29 @@ void main() {
     expect(next.due.difference(now).inDays, greaterThanOrEqualTo(1));
   });
 
+  test('elapsed time counts study days, not full 24-hour periods', () {
+    double stability(DateTime last, DateTime at) => scheduler
+        .schedule(
+          now: at,
+          grade: Grade.good,
+          card: card(
+            state: CardState.review,
+            stability: 1,
+            difficulty: 5,
+            lastReviewedAt: last,
+          ),
+          dayBoundaryHour: 4,
+        )
+        .stability;
+
+    final evening = DateTime(2026, 6, 1, 21);
+    final nextDay = stability(evening, DateTime(2026, 6, 2, 21));
+    expect(stability(evening, DateTime(2026, 6, 2, 20)), nextDay);
+    expect(stability(evening, DateTime(2026, 6, 2, 4)), nextDay);
+    // Still the same study day, so a same-day repeat.
+    expect(stability(evening, DateTime(2026, 6, 2, 3, 59)), lessThan(nextDay));
+  });
+
   test('the due date keeps the caller time zone', () {
     final localNow = DateTime(2026, 12, 9, 10);
     final next = scheduler.schedule(

@@ -21,6 +21,7 @@ class SubmitAnswer {
     int? sessionId,
     int roundNo = 0,
     int leechThreshold = 8,
+    int dayBoundaryHour = 4,
   }) async {
     final correct = chosen == sessionCard.answer;
     final cappedMs = min(responseMs, timerCapMs);
@@ -48,6 +49,7 @@ class SubmitAnswer {
       now: now,
       grade: grade,
       card: sessionCard.card,
+      dayBoundaryHour: dayBoundaryHour,
     );
     // A wrong Card stays due today until its later-Round revisit happens, even
     // across sessions. That revisit sets the next-day due date and clears the

@@ -2,6 +2,7 @@ import 'package:fsrs/fsrs.dart' as fsrs;
 
 import '../../note/domain/card.dart';
 import 'grade.dart';
+import 'study_day.dart';
 
 /// The new FSRS state of a Card after one Review.
 class ScheduledCard {
@@ -18,12 +19,14 @@ class ScheduledCard {
   final CardState state;
 }
 
-/// Schedules the next presentation of a Card.
+/// Schedules the next presentation of a Card. Time since the last Review counts
+/// in study days, which start at `dayBoundaryHour`.
 abstract interface class Scheduler {
   ScheduledCard schedule({
     required DateTime now,
     required Grade grade,
     required Card card,
+    int dayBoundaryHour = 4,
   });
 }
 
@@ -47,11 +50,13 @@ class FsrsScheduler implements Scheduler {
     required DateTime now,
     required Grade grade,
     required Card card,
+    int dayBoundaryHour = 4,
   }) {
     // A Card without a memory state is new, even if its row still says
     // otherwise; FSRS cannot update a stability it does not have.
     final known = card.stability != null && card.difficulty != null;
     final state = known ? card.state : CardState.fresh;
+    final lastReviewedAt = card.lastReviewedAt;
 
     final result = _engine.reviewCard(
       fsrs.Card(
@@ -61,7 +66,14 @@ class FsrsScheduler implements Scheduler {
         stability: known ? card.stability : null,
         difficulty: known ? card.difficulty : null,
         due: now.toUtc(),
-        lastReview: card.lastReviewedAt?.toUtc(),
+        // FSRS counts full 24-hour periods, so give it whole study days.
+        lastReview: lastReviewedAt == null
+            ? null
+            : now.toUtc().subtract(
+                Duration(
+                  days: studyDaysBetween(lastReviewedAt, now, dayBoundaryHour),
+                ),
+              ),
       ),
       _rating(grade),
       reviewDateTime: now.toUtc(),
