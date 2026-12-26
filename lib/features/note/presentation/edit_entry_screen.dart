@@ -9,6 +9,7 @@ import '../../../core/l10n/app_localizations.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/unsaved_changes_scope.dart';
 import '../../deck/domain/deck.dart';
+import '../../deck/presentation/labels.dart';
 import '../../decoy/domain/decoy_pool.dart';
 import '../../decoy/domain/decoy_validator.dart';
 import '../application/edit_entry.dart';
@@ -16,6 +17,7 @@ import '../domain/card.dart' hide Card;
 import '../domain/entry.dart';
 import '../domain/face.dart';
 import 'ai_suggestion.dart';
+import 'labels.dart';
 import 'providers.dart';
 
 typedef EditEntryArguments = ({Deck deck, Entry entry});
@@ -512,7 +514,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
                       for (final type in WritingType.values)
                         DropdownMenuItem(
                           value: type,
-                          child: Text(_writingTypeLabel(type, l10n)),
+                          child: Text(writingTypeLabel(type, l10n)),
                         ),
                     ],
                     onChanged: (type) {
@@ -584,7 +586,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
                             children: [
                               Expanded(
                                 child: Text(
-                                  '${_faceLabel(face, l10n)} · ${l10n.decoyPool}',
+                                  '${faceLabel(face, l10n)} · ${l10n.decoyPool}',
                                   style: theme.textTheme.titleSmall,
                                 ),
                               ),
@@ -657,17 +659,4 @@ String _rejectionLabel(DecoyRejection reason, AppLocalizations l10n) =>
       DecoyRejection.tooManyMeanings => l10n.rejectedMeanings,
       DecoyRejection.overlap => l10n.rejectedOverlap,
       DecoyRejection.alsoCorrect => l10n.rejectedAlsoCorrect,
-    };
-
-String _faceLabel(Face face, AppLocalizations l10n) => switch (face) {
-  Face.kanji => l10n.faceKanji,
-  Face.reading => l10n.faceReading,
-  Face.gloss => l10n.faceGloss,
-};
-
-String _writingTypeLabel(WritingType type, AppLocalizations l10n) =>
-    switch (type) {
-      WritingType.kanji => l10n.writingTypeKanji,
-      WritingType.kana => l10n.writingTypeKana,
-      WritingType.katakana => l10n.writingTypeKatakana,
     };

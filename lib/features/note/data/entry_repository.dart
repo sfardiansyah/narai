@@ -10,6 +10,7 @@ import '../domain/card.dart';
 import '../domain/entry.dart';
 import '../domain/face.dart';
 import '../domain/repositories.dart';
+import 'entry_row.dart';
 
 class DriftEntryRepository implements EntryRepository {
   const DriftEntryRepository(this.db);
@@ -28,18 +29,7 @@ class DriftEntryRepository implements EntryRepository {
             .getSingleOrNull();
     if (row == null) return null;
 
-    return Entry.fromStored(
-      id: row.id,
-      kanji: row.kanji,
-      reading: row.reading,
-      gloss: row.gloss,
-      glossLanguage: await _languageFor(deckId),
-      writing: row.writing,
-      kanjiEnabled: row.kanjiEnabled,
-      pos: row.pos,
-      exampleJa: row.exampleJa,
-      exampleTr: row.exampleTr,
-    );
+    return entryFromRow(row, await _languageFor(deckId));
   }
 
   @override
@@ -264,18 +254,7 @@ class DriftEntryRepository implements EntryRepository {
     return [
       for (final row in entryRows)
         EntryWithCards(
-          entry: Entry.fromStored(
-            id: row.id,
-            kanji: row.kanji,
-            reading: row.reading,
-            gloss: row.gloss,
-            glossLanguage: language,
-            writing: row.writing,
-            kanjiEnabled: row.kanjiEnabled,
-            pos: row.pos,
-            exampleJa: row.exampleJa,
-            exampleTr: row.exampleTr,
-          ),
+          entry: entryFromRow(row, language),
           cards: cardsByEntry[row.id] ?? const [],
           failedPools: failedByEntry[row.id] ?? const {},
         ),

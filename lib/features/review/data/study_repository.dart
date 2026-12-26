@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../../../core/database/database.dart';
 import '../../deck/domain/deck.dart';
 import '../../decoy/domain/decoy_set.dart';
+import '../../note/data/entry_row.dart';
 import '../../note/domain/card.dart';
 import '../../note/domain/entry.dart';
 import '../../note/domain/face.dart';
@@ -110,18 +111,8 @@ class DriftStudyRepository implements StudyRepository {
     return cards;
   }
 
-  Entry _toEntry(EntryRow row, DeckRow deck) => Entry.fromStored(
-    id: row.id,
-    kanji: row.kanji,
-    reading: row.reading,
-    gloss: row.gloss,
-    glossLanguage: GlossLanguage.values.byName(deck.glossLang),
-    writing: row.writing,
-    kanjiEnabled: row.kanjiEnabled,
-    pos: row.pos,
-    exampleJa: row.exampleJa,
-    exampleTr: row.exampleTr,
-  );
+  Entry _toEntry(EntryRow row, DeckRow deck) =>
+      entryFromRow(row, GlossLanguage.values.byName(deck.glossLang));
 
   @override
   Future<DecoySet?> decoySetFor(int entryId, Face answerFace) async {

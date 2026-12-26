@@ -11,6 +11,7 @@ import '../../dictionary/domain/dictionary.dart';
 import '../application/insert_entry.dart';
 import '../domain/entry.dart';
 import 'ai_suggestion.dart';
+import 'labels.dart';
 import 'providers.dart';
 
 const _kanjiField = Key('entry.kanji');
@@ -435,7 +436,7 @@ class _InsertScreenState extends ConsumerState<InsertScreen> with AiSuggestion {
                       for (final type in WritingType.values)
                         DropdownMenuItem(
                           value: type,
-                          child: Text(_writingTypeLabel(type, l10n)),
+                          child: Text(writingTypeLabel(type, l10n)),
                         ),
                     ],
                     onChanged: (type) {
@@ -661,10 +662,3 @@ String _partOfSpeechLabel(List<String> tags, AppLocalizations l10n) {
   }
   return labels.isEmpty ? l10n.posOther : labels.join(', ');
 }
-
-String _writingTypeLabel(WritingType type, AppLocalizations l10n) =>
-    switch (type) {
-      WritingType.kanji => l10n.writingTypeKanji,
-      WritingType.kana => l10n.writingTypeKana,
-      WritingType.katakana => l10n.writingTypeKatakana,
-    };

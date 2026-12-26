@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../../../core/database/database.dart';
 import '../../deck/domain/gloss_language.dart';
+import '../../note/data/entry_row.dart';
 import '../../note/domain/entry.dart';
 import '../../note/domain/face.dart';
 import '../domain/decoy_pool.dart';
@@ -123,21 +124,7 @@ class DriftDecoyRepository implements DecoyRepository {
     final rows = await (db.select(
       db.entries,
     )..where((entry) => entry.deckId.equals(deckId))).get();
-    return [
-      for (final row in rows)
-        Entry.fromStored(
-          id: row.id,
-          kanji: row.kanji,
-          reading: row.reading,
-          gloss: row.gloss,
-          glossLanguage: language,
-          writing: row.writing,
-          kanjiEnabled: row.kanjiEnabled,
-          pos: row.pos,
-          exampleJa: row.exampleJa,
-          exampleTr: row.exampleTr,
-        ),
-    ];
+    return [for (final row in rows) entryFromRow(row, language)];
   }
 
   @override
@@ -157,21 +144,7 @@ class DriftDecoyRepository implements DecoyRepository {
     final deckId = row.deckId;
     if (deckId == null) return null;
     final language = await _languageFor(deckId);
-    return EntryWithDeck(
-      entry: Entry.fromStored(
-        id: row.id,
-        kanji: row.kanji,
-        reading: row.reading,
-        gloss: row.gloss,
-        glossLanguage: language,
-        writing: row.writing,
-        kanjiEnabled: row.kanjiEnabled,
-        pos: row.pos,
-        exampleJa: row.exampleJa,
-        exampleTr: row.exampleTr,
-      ),
-      deckId: deckId,
-    );
+    return EntryWithDeck(entry: entryFromRow(row, language), deckId: deckId);
   }
 
   @override
@@ -259,15 +232,7 @@ class DriftDecoyRepository implements DecoyRepository {
     required DateTime now,
     int limit = 20,
   }) async {
-    final rows =
-        await (db.select(db.decoyPools)..where(
-              (pool) =>
-                  (pool.source.equals(DecoySources.fallback) &
-                      pool.face.isIn([Face.gloss.name, Face.kanji.name])) |
-                  (pool.source.equals(DecoySources.dictionary) &
-                      pool.face.equals(Face.kanji.name)),
-            ))
-            .get();
+    final rows = await _upgradeablePools();
     final targets = <DecoyUpgradeTarget>[];
     for (final row in rows) {
       final context = await entryContext(row.entryId);
@@ -288,15 +253,7 @@ class DriftDecoyRepository implements DecoyRepository {
 
   @override
   Future<DateTime?> nextUpgradeRetryAt() async {
-    final rows =
-        await (db.select(db.decoyPools)..where(
-              (pool) =>
-                  (pool.source.equals(DecoySources.fallback) &
-                      pool.face.isIn([Face.gloss.name, Face.kanji.name])) |
-                  (pool.source.equals(DecoySources.dictionary) &
-                      pool.face.equals(Face.kanji.name)),
-            ))
-            .get();
+    final rows = await _upgradeablePools();
     DateTime? earliest;
     for (final row in rows) {
       final retryAt = (await jobFor(row.entryId))?.nextRetryAt;
@@ -305,6 +262,17 @@ class DriftDecoyRepository implements DecoyRepository {
     }
     return earliest;
   }
+
+  /// The SQL form of [DecoySources.isUpgradeable].
+  Future<List<DecoyPoolRow>> _upgradeablePools() =>
+      (db.select(db.decoyPools)..where(
+            (pool) =>
+                (pool.source.equals(DecoySources.fallback) &
+                    pool.face.isIn([Face.gloss.name, Face.kanji.name])) |
+                (pool.source.equals(DecoySources.dictionary) &
+                    pool.face.equals(Face.kanji.name)),
+          ))
+          .get();
 
   Future<GlossLanguage> _languageFor(int deckId) async {
     final deck = await (db.select(
