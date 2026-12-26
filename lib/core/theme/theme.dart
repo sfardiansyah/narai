@@ -16,6 +16,8 @@ class NaraiColors extends ThemeExtension<NaraiColors> {
     required this.gradeHard,
     required this.gradeGood,
     required this.gradeEasy,
+    required this.hanko,
+    required this.onHanko,
   });
 
   final Color correct;
@@ -27,6 +29,10 @@ class NaraiColors extends ThemeExtension<NaraiColors> {
   final Color gradeGood;
   final Color gradeEasy;
 
+  /// The icon's stamp red. Never shown while answering, where red means wrong.
+  final Color hanko;
+  final Color onHanko;
+
   static const light = NaraiColors(
     correct: Color(0xFF1B6E3A),
     onCorrect: Color(0xFFFFFFFF),
@@ -36,6 +42,9 @@ class NaraiColors extends ThemeExtension<NaraiColors> {
     gradeHard: Color(0xFF7A4F00),
     gradeGood: Color(0xFF1B6E3A),
     gradeEasy: Color(0xFF005A8C),
+    // Darker than the icon's #D9452B, which is too faint for small text.
+    hanko: Color(0xFFC23A22),
+    onHanko: Color(0xFFFFFFFF),
   );
 
   static const dark = NaraiColors(
@@ -47,6 +56,8 @@ class NaraiColors extends ThemeExtension<NaraiColors> {
     gradeHard: Color(0xFFF2C46B),
     gradeGood: Color(0xFF7FD99B),
     gradeEasy: Color(0xFF8FD3FF),
+    hanko: Color(0xFFF08A72),
+    onHanko: Color(0xFF3B0A00),
   );
 
   @override
@@ -59,6 +70,8 @@ class NaraiColors extends ThemeExtension<NaraiColors> {
     Color? gradeHard,
     Color? gradeGood,
     Color? gradeEasy,
+    Color? hanko,
+    Color? onHanko,
   }) => NaraiColors(
     correct: correct ?? this.correct,
     onCorrect: onCorrect ?? this.onCorrect,
@@ -68,6 +81,8 @@ class NaraiColors extends ThemeExtension<NaraiColors> {
     gradeHard: gradeHard ?? this.gradeHard,
     gradeGood: gradeGood ?? this.gradeGood,
     gradeEasy: gradeEasy ?? this.gradeEasy,
+    hanko: hanko ?? this.hanko,
+    onHanko: onHanko ?? this.onHanko,
   );
 
   @override
@@ -82,6 +97,8 @@ class NaraiColors extends ThemeExtension<NaraiColors> {
       gradeHard: Color.lerp(gradeHard, other.gradeHard, t)!,
       gradeGood: Color.lerp(gradeGood, other.gradeGood, t)!,
       gradeEasy: Color.lerp(gradeEasy, other.gradeEasy, t)!,
+      hanko: Color.lerp(hanko, other.hanko, t)!,
+      onHanko: Color.lerp(onHanko, other.onHanko, t)!,
     );
   }
 }
@@ -108,11 +125,13 @@ ColorScheme _colorScheme(Brightness brightness) {
   );
   if (brightness == Brightness.light) {
     return base.copyWith(
-      surface: const Color(0xFFF4F2EC),
+      // The generated primary is paler than the icon's indigo.
+      primary: naraiSeedColor,
+      surface: const Color(0xFFEFECE4),
       onSurface: const Color(0xFF1B253B),
       onSurfaceVariant: const Color(0xFF4A5165),
-      surfaceContainerLowest: const Color(0xFFFCFBF8),
-      surfaceContainerLow: const Color(0xFFEFECE4),
+      surfaceContainerLowest: const Color(0xFFFFFFFF),
+      surfaceContainerLow: const Color(0xFFFCFBF8),
       surfaceContainer: const Color(0xFFE9E6DC),
       surfaceContainerHigh: const Color(0xFFE3DFD4),
       surfaceContainerHighest: const Color(0xFFDDD9CC),
@@ -125,10 +144,10 @@ ColorScheme _colorScheme(Brightness brightness) {
     onSurface: const Color(0xFFECE9E2),
     onSurfaceVariant: const Color(0xFFC5C8D6),
     surfaceContainerLowest: const Color(0xFF0E1425),
-    surfaceContainerLow: const Color(0xFF1A2138),
-    surfaceContainer: const Color(0xFF1E2640),
-    surfaceContainerHigh: const Color(0xFF242D49),
-    surfaceContainerHighest: const Color(0xFF2A3452),
+    surfaceContainerLow: const Color(0xFF212A45),
+    surfaceContainer: const Color(0xFF25304E),
+    surfaceContainerHigh: const Color(0xFF2A3556),
+    surfaceContainerHighest: const Color(0xFF313D60),
     outline: const Color(0xFF8F93A3),
     outlineVariant: const Color(0xFF3D4560),
   );
@@ -221,7 +240,7 @@ ThemeData _theme(Brightness brightness) {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: scheme.outlineVariant),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
       ),
     ),
     inputDecorationTheme: InputDecorationThemeData(

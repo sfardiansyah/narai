@@ -21,10 +21,7 @@ void main() {
     expect(dark.brightness, Brightness.dark);
     expect(light.colorScheme.primary, isNot(dark.colorScheme.primary));
     expect(naraiTheme().brightness, Brightness.light);
-    expect(
-      naraiTheme(brightness: Brightness.dark).brightness,
-      Brightness.dark,
-    );
+    expect(naraiTheme(brightness: Brightness.dark).brightness, Brightness.dark);
   });
 
   test('dark Mincho uses off-white on dark grey, not white on black', () {
@@ -47,6 +44,24 @@ void main() {
       );
       expect(
         _contrast(colors.onIncorrect, colors.incorrect),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        _contrast(colors.onHanko, colors.hanko),
+        greaterThanOrEqualTo(4.5),
+      );
+      for (final background in [
+        surface,
+        theme.colorScheme.surfaceContainerLow,
+      ]) {
+        expect(_contrast(colors.hanko, background), greaterThanOrEqualTo(4.5));
+        expect(
+          _contrast(theme.colorScheme.primary, background),
+          greaterThanOrEqualTo(4.5),
+        );
+      }
+      expect(
+        _contrast(theme.colorScheme.onPrimary, theme.colorScheme.primary),
         greaterThanOrEqualTo(4.5),
       );
       expect(_contrast(colors.gradeAgain, surface), greaterThanOrEqualTo(4.5));

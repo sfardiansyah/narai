@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/router/routes.dart';
+import '../../../core/theme/theme.dart';
 import '../../../core/widgets/dictionary_banner.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/load_error.dart';
@@ -172,7 +173,7 @@ class _DeckTile extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: hasDue
-                                    ? scheme.primaryContainer
+                                    ? context.semanticColors.hanko
                                     : scheme.surfaceContainerHighest,
                                 borderRadius: BorderRadius.circular(999),
                               ),
@@ -180,7 +181,7 @@ class _DeckTile extends StatelessWidget {
                                 l10n.dueCount(summary.dueCount),
                                 style: theme.textTheme.labelMedium?.copyWith(
                                   color: hasDue
-                                      ? scheme.onPrimaryContainer
+                                      ? context.semanticColors.onHanko
                                       : scheme.onSurfaceVariant,
                                 ),
                               ),
