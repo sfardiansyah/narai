@@ -3,6 +3,23 @@ import 'dart:math';
 import '../../note/domain/face.dart';
 import '../../note/domain/gloss.dart';
 
+/// Why a Decoy candidate was not stored.
+enum DecoyRejection {
+  duplicate('repeats the answer, another option or a reported decoy'),
+  script('uses the wrong script'),
+  length('is too long or too short'),
+  tooManyMeanings('has more meanings than the gloss'),
+  overlap('is too close to the gloss'),
+  alsoCorrect('could also be a correct answer');
+
+  const DecoyRejection(this.hint);
+
+  /// Tells the LLM what to avoid when it is asked again.
+  final String hint;
+}
+
+typedef RejectedDecoy = ({String item, DecoyRejection reason});
+
 /// The local hard guard: a Decoy is stored only when it normalizes to a new
 /// value, uses the Answer Face's script, sits in the face's length band, and is
 /// not a valid alternative answer.
@@ -13,7 +30,7 @@ class DecoyValidator {
   /// order. [forbidden] holds values that would also be valid answers, such as
   /// a homophone or another Reading of the same spelling. When
   /// [requireKanjiShape] is false, existing manual choices keep the older
-  /// script and length checks.
+  /// script and length checks. [onRejected] receives every dropped candidate.
   List<String> valid({
     required Face face,
     required String answer,
@@ -21,6 +38,7 @@ class DecoyValidator {
     Iterable<String> forbidden = const [],
     int limit = 3,
     bool requireKanjiShape = true,
+    void Function(RejectedDecoy)? onRejected,
   }) {
     final correct = _normalize(answer);
     final seen = <String>{
@@ -32,11 +50,19 @@ class DecoyValidator {
     for (final raw in candidates) {
       final candidate = _clean(raw);
       if (candidate.isEmpty) continue;
-      final key = _normalize(candidate);
-      if (!seen.add(key)) continue;
-      if (!_scriptOk(face, answer, candidate, requireKanjiShape)) continue;
-      if (!_lengthOk(face, answer, candidate)) continue;
-      if (face == Face.gloss && !_glossOk(answer, candidate)) continue;
+      final reason = !seen.add(_normalize(candidate))
+          ? DecoyRejection.duplicate
+          : !_scriptOk(face, answer, candidate, requireKanjiShape)
+          ? DecoyRejection.script
+          : !_lengthOk(face, answer, candidate)
+          ? DecoyRejection.length
+          : face == Face.gloss
+          ? _glossRejection(answer, candidate)
+          : null;
+      if (reason != null) {
+        onRejected?.call((item: candidate, reason: reason));
+        continue;
+      }
       result.add(candidate);
       if (result.length >= limit) break;
     }
@@ -143,18 +169,19 @@ class DecoyValidator {
           value.length <= min(maxGlossLength, max(12, answer.length * 3)),
       };
 
-  static bool _glossOk(String answer, String candidate) {
+  static DecoyRejection? _glossRejection(String answer, String candidate) {
     final answers = glossSenses(answer);
     final candidates = glossSenses(candidate);
-    if (candidates.isEmpty || candidates.length > answers.length) {
-      return false;
+    if (candidates.isEmpty) return DecoyRejection.length;
+    if (candidates.length > answers.length) {
+      return DecoyRejection.tooManyMeanings;
     }
     for (final option in candidates) {
       for (final correct in answers) {
-        if (_meaningOverlaps(correct, option)) return false;
+        if (_meaningOverlaps(correct, option)) return DecoyRejection.overlap;
       }
     }
-    return true;
+    return null;
   }
 
   static bool _meaningOverlaps(String answer, String candidate) {
@@ -183,21 +210,72 @@ class DecoyValidator {
 
   static final _trailingContext = RegExp(r'\(([^()]*)\)\s*$');
 
-  /// Character-bigram containment catches Indonesian affixation, where word
-  /// tokens do not overlap: `kucing` and `kucingan` share every `kucing` gram.
+  /// Whether one meaning says no more than the other: every word of the shorter
+  /// one is in the longer one. Sharing only some words is fine, so
+  /// `adik perempuan` stays a Decoy for `kakak perempuan`.
   static bool _overlaps(String answer, String candidate) {
-    final left = _bigrams(_core(answer));
-    final right = _bigrams(_core(candidate));
-    if (left.isEmpty || right.isEmpty) return _core(answer) == _core(candidate);
-    final shared = left.intersection(right).length;
-    return shared / min(left.length, right.length) > 0.5;
+    if (_core(answer) == _core(candidate)) return true;
+    final left = _words(answer);
+    final right = _words(candidate);
+    if (left.isEmpty || right.isEmpty) return false;
+    bool within(Set<String> some, Set<String> all) =>
+        some.every((word) => all.any((other) => _sameWord(word, other)));
+    return within(left, right) || within(right, left);
+  }
+
+  static const _fillers = {'to', 'a', 'an', 'the', 'yang', 'dan', 'atau'};
+
+  static Set<String> _words(String value) {
+    final words = _normalize(value)
+        .split(RegExp(r'[^a-z0-9]+'))
+        .where((word) => word.isNotEmpty)
+        .toSet();
+    final content = words.difference(_fillers);
+    return content.isEmpty ? words : content;
+  }
+
+  /// Matches inflected forms: `kucing` and `kucingan`, `makan` and `memakan`.
+  static bool _sameWord(String a, String b) {
+    if (_extends(a, b, 3)) return true;
+    final others = _stems(b);
+    return _stems(a)
+        .any((stem) => others.any((other) => _extends(stem, other, 4)));
+  }
+
+  static bool _extends(String a, String b, int minLength) =>
+      a == b ||
+      min(a.length, b.length) >= minLength &&
+          (a.startsWith(b) || b.startsWith(a));
+
+  /// Indonesian prefixes with the consonant each one may have replaced, as in
+  /// `tulis` and `menulis`.
+  static const _prefixes = {
+    'meng': 'k', 'meny': 's', 'mem': 'p', 'men': 't', 'me': '', //
+    'peng': 'k', 'peny': 's', 'pem': 'p', 'pen': 't', 'per': '', 'pe': '',
+    'ber': '', 'ter': '', 'di': '', 'ke': '', 'se': '',
+  };
+
+  static final _suffix = RegExp(r'(?<=.{4})(?:kan|an|nya|i)$');
+
+  /// [word] and what is left without up to two prefixes and a suffix, as in
+  /// `keberhasilan`.
+  static Set<String> _stems(String word) {
+    final stems = {word};
+    for (var round = 0; round < 2; round++) {
+      for (final stem in stems.toList()) {
+        for (final MapEntry(key: prefix, value: lost) in _prefixes.entries) {
+          if (stem.length < prefix.length + 3 || !stem.startsWith(prefix)) {
+            continue;
+          }
+          final rest = stem.substring(prefix.length);
+          stems.add(rest);
+          if (lost.isNotEmpty) stems.add('$lost$rest');
+        }
+      }
+    }
+    return {...stems, for (final stem in stems) stem.replaceFirst(_suffix, '')};
   }
 
   static String _core(String value) =>
       _normalize(value).replaceAll(RegExp(r'[^a-z0-9]+'), '');
-
-  static Set<String> _bigrams(String value) => {
-    for (var index = 0; index + 1 < value.length; index++)
-      value.substring(index, index + 2),
-  };
 }

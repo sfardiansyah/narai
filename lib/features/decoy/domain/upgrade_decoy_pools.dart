@@ -32,7 +32,7 @@ class UpgradeDecoyPools {
   final DecoyValidator validator;
   final int batchSize;
 
-  static const promptVersion = 'decoys-v6';
+  static const promptVersion = 'decoys-v7';
 
   static const _candidateCount = 5;
 
@@ -40,7 +40,16 @@ class UpgradeDecoyPools {
   /// grows with the batch.
   static int _maxTokens(int entries) => max(8000, 3200 * entries);
 
-  bool _running = false;
+  Future<void>? _active;
+
+  final _problems = <(int, int, Face), List<RejectedDecoy>>{};
+
+  /// Why the last upgrade of this pool failed: the rejected candidates, or an
+  /// empty list when the LLM gave no usable reply. Null when it did not fail.
+  /// shortcut: kept in memory, store it when it must survive an app restart.
+  List<RejectedDecoy>? problemFor(int entryId, Face face) =>
+      _problems[(decoys.dataGeneration, entryId, face)];
+
   Timer? _retryTimer;
 
   /// Static prefixes stay first so provider prompt caching applies.
@@ -58,7 +67,10 @@ class UpgradeDecoyPools {
       'form. Each meaning may add optional parenthetical context. A decoy '
       'may reuse the gloss\'s base word only with a different parenthetical '
       'context that makes it incorrect. Never use a correct translation, a '
-      'synonym or another valid answer. No explanations and no markdown.';
+      'synonym or another valid answer. If an Entry has "keep" or '
+      '"rejected", earlier options were not enough: give five new ones that '
+      'repeat neither list and avoid the stated reasons. No explanations '
+      'and no markdown.';
 
   static const _kanjiSystem =
       'You write wrong Japanese spellings for a kanji quiz. Reply with one '
@@ -92,15 +104,16 @@ class UpgradeDecoyPools {
       'array when none are correct. Return indices only.';
 
   /// Drains every eligible batch and schedules the next backed-off retry.
-  /// [now] also drives the retry backoff.
-  Future<void> run(DateTime now) async {
-    if (_running) return;
-    _running = true;
+  /// [now] also drives the retry backoff. A call during a run joins it.
+  Future<void> run(DateTime now) => _active ??= _run(now).whenComplete(() {
+    _active = null;
+  });
+
+  Future<void> _run(DateTime now) async {
     final generation = decoys.dataGeneration;
     try {
       await _drain(now, generation);
     } finally {
-      _running = false;
       try {
         await _scheduleRetry(now);
       } catch (_) {
@@ -183,6 +196,7 @@ class UpgradeDecoyPools {
       final generated = await _generate(face, eligible);
       if (decoys.dataGeneration != generation) return false;
       final validated = <int, List<String>>{};
+      final rejections = <int, List<RejectedDecoy>>{};
       if (face == Face.kanji) {
         final alternatives = _parseKanjiAlternatives(generated.text);
         for (final target in eligible) {
@@ -215,36 +229,46 @@ class UpgradeDecoyPools {
           );
         }
       } else {
-        final candidates = _parseCandidates(generated.text);
-        for (final target in eligible) {
-          final id = target.entry.id;
-          validated[id] = validator.valid(
-            face: face,
-            answer: target.entry.valueFor(face),
-            candidates: candidates[id] ?? const [],
-            forbidden: forbidden[id] ?? const {},
-            limit: _candidateCount,
-          );
+        await _keepMeanings(
+          eligible,
+          generated.text,
+          forbidden,
+          validated,
+          rejections,
+        );
+        final short = [
+          for (final target in eligible)
+            if (validated[target.entry.id]!.length < 3) target,
+        ];
+        if (short.isNotEmpty && decoys.dataGeneration == generation) {
+          try {
+            final more = await _generate(
+              face,
+              short,
+              keep: validated,
+              rejected: rejections,
+            );
+            await _keepMeanings(
+              short,
+              more.text,
+              forbidden,
+              validated,
+              rejections,
+            );
+          } catch (_) {
+            // The first reply still counts for the Entries it completed.
+          }
         }
       }
-      if (decoys.dataGeneration != generation) return false;
-      // Verification is meaning-only and may only remove options.
-      final flagged = face == Face.gloss
-          ? await _verify(eligible, validated)
-          : const <int, Set<int>>{};
       if (decoys.dataGeneration != generation) return false;
 
       final failed = <DecoyUpgradeTarget>[];
       var progressed = false;
       for (final target in eligible) {
         final id = target.entry.id;
-        final valid = validated[id] ?? const <String>[];
-        final rejected = flagged[id] ?? const <int>{};
-        final kept = [
-          for (var index = 0; index < valid.length; index++)
-            if (!rejected.contains(index)) valid[index],
-        ];
+        final kept = validated[id] ?? const <String>[];
         if (kept.length < 3) {
+          _problems[(generation, id, face)] = rejections[id] ?? const [];
           failed.add(target);
           continue;
         }
@@ -268,6 +292,7 @@ class UpgradeDecoyPools {
           progressed = true;
           continue;
         }
+        _problems.remove((generation, id, face));
         await _completeJob(id, face, generation);
         progressed = true;
       }
@@ -279,43 +304,111 @@ class UpgradeDecoyPools {
       return progressed;
     } on LlmFailure catch (failure) {
       if (decoys.dataGeneration != generation) return false;
+      if (failure.kind != LlmFailureKind.noProvider) {
+        _noReply(eligible, face, generation);
+      }
       if (_isProviderUnavailable(failure.kind)) return false;
       await _fail(eligible, face, now, generation);
       return decoys.dataGeneration == generation;
     } catch (_) {
       if (decoys.dataGeneration != generation) return false;
+      _noReply(eligible, face, generation);
       await _fail(eligible, face, now, generation);
       return decoys.dataGeneration == generation;
     }
   }
 
-  Future<LlmResponse> _generate(Face face, List<DecoyUpgradeTarget> targets) =>
-      llm.complete(
-        LlmRequest(
-          task: LlmTask.decoys,
-          system: face == Face.gloss ? _meaningSystem : _kanjiSystem,
-          prompt: jsonEncode({
-            for (final target in targets)
-              '${target.entry.id}': {
-                'word': target.entry.kanji,
-                'reading': target.entry.reading,
-                if (face == Face.kanji) ...{
-                  'local_candidates': target.pool.decoys,
-                  'alternatives_per_position': _alternativesPerPosition(
-                    target.entry.kanji,
-                  ),
-                },
-                if (face == Face.gloss) 'gloss': target.entry.gloss,
-                if (face == Face.gloss)
-                  'language': target.entry.glossLanguage.englishName,
-                if (target.entry.partOfSpeech.isNotEmpty)
-                  'part_of_speech': target.entry.partOfSpeech.join(','),
-              },
-          }),
-          json: true,
-          maxTokens: _maxTokens(targets.length),
+  void _noReply(List<DecoyUpgradeTarget> targets, Face face, int generation) {
+    for (final target in targets) {
+      _problems[(generation, target.entry.id, face)] = const [];
+    }
+  }
+
+  /// Adds the usable meanings in [reply] to [kept] and the others to
+  /// [rejected]. Verification may only remove options.
+  Future<void> _keepMeanings(
+    List<DecoyUpgradeTarget> targets,
+    String reply,
+    Map<int, Set<String>> forbidden,
+    Map<int, List<String>> kept,
+    Map<int, List<RejectedDecoy>> rejected,
+  ) async {
+    for (final target in targets) {
+      kept.putIfAbsent(target.entry.id, () => []);
+    }
+    final candidates = _parseCandidates(reply);
+    final fresh = <int, List<String>>{
+      for (final target in targets)
+        target.entry.id: validator.valid(
+          face: Face.gloss,
+          answer: target.entry.gloss,
+          candidates: candidates[target.entry.id] ?? const [],
+          forbidden: [
+            ...?forbidden[target.entry.id],
+            ...kept[target.entry.id]!,
+            for (final old in rejected[target.entry.id] ?? const []) old.item,
+          ],
+          limit: _candidateCount,
+          onRejected: (candidate) {
+            final list = rejected[target.entry.id] ??= [];
+            if (list.every((old) => old.item != candidate.item)) {
+              list.add(candidate);
+            }
+          },
         ),
-      );
+    };
+    final flagged = await _verify(targets, fresh);
+    for (final MapEntry(key: id, value: options) in fresh.entries) {
+      for (final (index, option) in options.indexed) {
+        if (flagged[id]?.contains(index) ?? false) {
+          (rejected[id] ??= []).add((
+            item: option,
+            reason: DecoyRejection.alsoCorrect,
+          ));
+        } else {
+          kept[id]!.add(option);
+        }
+      }
+    }
+  }
+
+  Future<LlmResponse> _generate(
+    Face face,
+    List<DecoyUpgradeTarget> targets, {
+    Map<int, List<String>> keep = const {},
+    Map<int, List<RejectedDecoy>> rejected = const {},
+  }) => llm.complete(
+    LlmRequest(
+      task: LlmTask.decoys,
+      system: face == Face.gloss ? _meaningSystem : _kanjiSystem,
+      prompt: jsonEncode({
+        for (final target in targets)
+          '${target.entry.id}': {
+            'word': target.entry.kanji,
+            'reading': target.entry.reading,
+            if (face == Face.kanji) ...{
+              'local_candidates': target.pool.decoys,
+              'alternatives_per_position': _alternativesPerPosition(
+                target.entry.kanji,
+              ),
+            },
+            if (face == Face.gloss) 'gloss': target.entry.gloss,
+            if (face == Face.gloss)
+              'language': target.entry.glossLanguage.englishName,
+            if (keep[target.entry.id] case final kept? when kept.isNotEmpty)
+              'keep': kept,
+            if (rejected[target.entry.id] case final old? when old.isNotEmpty)
+              'rejected': {
+                for (final (:item, :reason) in old) item: reason.hint,
+              },
+            if (target.entry.partOfSpeech.isNotEmpty)
+              'part_of_speech': target.entry.partOfSpeech.join(','),
+          },
+      }),
+      json: true,
+      maxTokens: _maxTokens(targets.length),
+    ),
+  );
 
   static int _alternativesPerPosition(String spelling) =>
       kanjiPositions(spelling).length <= 3 ? 5 : 3;

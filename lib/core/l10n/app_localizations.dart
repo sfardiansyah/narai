@@ -347,6 +347,60 @@ abstract class AppLocalizations {
   /// **'Pengecoh gagal dibuat ulang.'**
   String get regenerateError;
 
+  /// No description provided for @aiDecoysWorking.
+  ///
+  /// In id, this message translates to:
+  /// **'Meminta pengecoh yang lebih baik dari AI…'**
+  String get aiDecoysWorking;
+
+  /// No description provided for @aiDecoysNoReply.
+  ///
+  /// In id, this message translates to:
+  /// **'AI tidak memberi pengecoh yang bisa dipakai, jadi pengecoh luring ini dipertahankan.'**
+  String get aiDecoysNoReply;
+
+  /// No description provided for @aiDecoysRejected.
+  ///
+  /// In id, this message translates to:
+  /// **'Terlalu sedikit pengecoh AI yang bisa dipakai, jadi pengecoh luring ini dipertahankan. Ditolak: {items}.'**
+  String aiDecoysRejected(String items);
+
+  /// No description provided for @rejectedDuplicate.
+  ///
+  /// In id, this message translates to:
+  /// **'berulang atau pernah dilaporkan'**
+  String get rejectedDuplicate;
+
+  /// No description provided for @rejectedScript.
+  ///
+  /// In id, this message translates to:
+  /// **'aksara salah'**
+  String get rejectedScript;
+
+  /// No description provided for @rejectedLength.
+  ///
+  /// In id, this message translates to:
+  /// **'panjang tidak sesuai'**
+  String get rejectedLength;
+
+  /// No description provided for @rejectedMeanings.
+  ///
+  /// In id, this message translates to:
+  /// **'terlalu banyak makna'**
+  String get rejectedMeanings;
+
+  /// No description provided for @rejectedOverlap.
+  ///
+  /// In id, this message translates to:
+  /// **'terlalu mirip jawaban'**
+  String get rejectedOverlap;
+
+  /// No description provided for @rejectedAlsoCorrect.
+  ///
+  /// In id, this message translates to:
+  /// **'bisa juga benar'**
+  String get rejectedAlsoCorrect;
+
   /// No description provided for @decoysRejected.
   ///
   /// In id, this message translates to:

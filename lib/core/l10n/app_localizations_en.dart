@@ -145,6 +145,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get regenerateError => 'Could not regenerate decoys.';
 
   @override
+  String get aiDecoysWorking => 'Asking the AI for better decoys…';
+
+  @override
+  String get aiDecoysNoReply =>
+      'The AI did not return usable decoys, so these offline ones stay.';
+
+  @override
+  String aiDecoysRejected(String items) {
+    return 'Too few AI decoys were usable, so these offline ones stay. Rejected: $items.';
+  }
+
+  @override
+  String get rejectedDuplicate => 'repeated or reported';
+
+  @override
+  String get rejectedScript => 'wrong script';
+
+  @override
+  String get rejectedLength => 'wrong length';
+
+  @override
+  String get rejectedMeanings => 'too many meanings';
+
+  @override
+  String get rejectedOverlap => 'too close to the answer';
+
+  @override
+  String get rejectedAlsoCorrect => 'could also be correct';
+
+  @override
   String decoysRejected(String items) {
     return 'Not saved: $items. A decoy must differ from the answer and the other decoys, with a similar length and script.';
   }

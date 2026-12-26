@@ -344,6 +344,62 @@ void main() {
     );
   });
 
+  testWidgets('regenerating shows the LLM decoys once they arrive', (
+    tester,
+  ) async {
+    final llm = await pumpUpgradeEditor(tester);
+    llm.decoyGate = Completer<void>();
+
+    await tester.tap(find.byKey(poolRegenerateButton(Face.gloss)));
+    await tester.pumpAndSettle();
+    expect(find.text('Meminta pengecoh yang lebih baik dari AI…'), findsOne);
+
+    llm.decoyGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byKey(poolNote(Face.gloss)), findsNothing);
+    expect(fieldText(tester, poolDecoyField(Face.gloss, 0)), isNotEmpty);
+  });
+
+  testWidgets('regenerating says why the LLM decoys were rejected', (
+    tester,
+  ) async {
+    final llm = await pumpUpgradeEditor(tester);
+    llm.decoys = const ['kucingan'];
+
+    await tester.tap(find.byKey(poolRegenerateButton(Face.gloss)));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('kucingan (terlalu mirip jawaban)'),
+      findsOneWidget,
+    );
+
+    // The scheduled retry succeeds, which leaves no timer behind.
+    llm.decoys = null;
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(EditEntryScreen)),
+    );
+    unawaited(
+      scope
+          .read(upgradeDecoyPoolsProvider)!
+          .run(DateTime.now().add(const Duration(minutes: 2))),
+    );
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('decoys typed while the LLM works are kept', (tester) async {
+    final llm = await pumpUpgradeEditor(tester);
+    llm.decoyGate = Completer<void>();
+    await tester.tap(find.byKey(poolRegenerateButton(Face.gloss)));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(poolDecoyField(Face.gloss, 0)), 'meja');
+    llm.decoyGate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(fieldText(tester, poolDecoyField(Face.gloss, 0)), 'meja');
+  });
+
   testWidgets('an accepted suggestion keeps every schedule and Review', (
     tester,
   ) async {
@@ -429,6 +485,12 @@ class _CandidateLlmClient implements LlmClient {
   /// Holds the Enrich reply back until completed.
   Completer<void>? enrichGate;
 
+  /// Holds the decoy reply back until completed.
+  Completer<void>? decoyGate;
+
+  /// Replaces the usual decoy reply for every Entry.
+  List<String>? decoys;
+
   @override
   Future<LlmResponse> complete(LlmRequest request) async {
     requests.add(request);
@@ -445,7 +507,14 @@ class _CandidateLlmClient implements LlmClient {
         model: 'fake',
       );
     }
+    await decoyGate?.future;
     final payload = jsonDecode(request.prompt) as Map<String, dynamic>;
+    if (decoys case final fixed?) {
+      return LlmResponse(
+        text: jsonEncode({for (final id in payload.keys) id: fixed}),
+        model: 'fake',
+      );
+    }
     return LlmResponse(
       text: jsonEncode({
         for (final id in payload.keys)

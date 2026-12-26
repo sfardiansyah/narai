@@ -8,6 +8,7 @@ import 'package:narai/core/database/database.dart';
 import 'package:narai/features/deck/domain/gloss_language.dart';
 import 'package:narai/features/decoy/data/decoy_repository.dart';
 import 'package:narai/features/decoy/domain/decoy_pool.dart';
+import 'package:narai/features/decoy/domain/decoy_validator.dart';
 import 'package:narai/features/decoy/domain/upgrade_decoy_pools.dart';
 import 'package:narai/features/dictionary/domain/dictionary.dart';
 import 'package:narai/features/llm/domain/llm.dart';
@@ -84,6 +85,41 @@ class _FixedClient implements LlmClient {
   Future<LlmResponse> complete(LlmRequest request) async {
     requests.add(request);
     return LlmResponse(text: text, model: 'fake');
+  }
+}
+
+/// Answers the decoy requests in order; the verifier flags [flagged].
+class _RoundsClient implements LlmClient {
+  _RoundsClient(this.rounds, {this.flagged = const {}});
+
+  final List<Map<int, List<String>>?> rounds;
+  final Set<String> flagged;
+  final List<Map<String, dynamic>> prompts = [];
+
+  @override
+  Future<LlmResponse> complete(LlmRequest request) async {
+    final payload = jsonDecode(request.prompt) as Map<String, dynamic>;
+    if (request.task == LlmTask.verify) {
+      return LlmResponse(
+        text: jsonEncode({
+          for (final MapEntry(:key, :value) in payload.entries)
+            key: [
+              for (final (index, option) in (value['options'] as List).indexed)
+                if (flagged.contains(option)) index,
+            ],
+        }),
+        model: 'fake',
+      );
+    }
+    prompts.add(payload);
+    final reply = rounds[prompts.length - 1];
+    if (reply == null) throw const LlmFailure(LlmFailureKind.network, 'down');
+    return LlmResponse(
+      text: jsonEncode({
+        for (final MapEntry(:key, :value) in reply.entries) '$key': value,
+      }),
+      model: 'fake',
+    );
   }
 }
 
@@ -200,7 +236,7 @@ void main() {
     for (final entry in saved) {
       final pool = (await decoys.poolFor(entry.id, Face.gloss))!;
       expect(pool.source, DecoySources.llm);
-      expect(pool.promptVersion, 'decoys-v6');
+      expect(pool.promptVersion, 'decoys-v7');
       expect(pool.status, DecoyPoolStatus.ready);
       expect(pool.decoys, ['merah', 'biru', 'hijau']);
     }
@@ -346,6 +382,83 @@ void main() {
     expect(pool.status, DecoyPoolStatus.failed);
     expect(pool.decoys, isEmpty);
   });
+
+  test(
+    'asks once more for the missing decoys and keeps the usable ones',
+    () async {
+      final entry = await addEntry('担保', 'たんぽ', 'jaminan');
+      final other = await addEntry('猫', 'ねこ', 'kucing');
+      await savePool(entry, Face.gloss);
+      await savePool(other, Face.gloss);
+
+      final client = _RoundsClient(
+        [
+          {
+            entry.id: ['pinjaman', 'menjamin', 'agunan'],
+            other.id: ['anjing', 'burung', 'ikan'],
+          },
+          {
+            entry.id: ['agunan', 'tabungan', 'warisan'],
+          },
+        ],
+        flagged: {'agunan'},
+      );
+      final upgrade = UpgradeDecoyPools(
+        decoys: decoys,
+        llm: client,
+        readings: const _NoReadings(),
+      );
+      await upgrade.run(now);
+
+      expect(client.prompts, hasLength(2));
+      expect(client.prompts.last.keys, ['${entry.id}']);
+      final again = client.prompts.last['${entry.id}'] as Map<String, dynamic>;
+      expect(again['keep'], ['pinjaman']);
+      expect(again['rejected'], {
+        'menjamin': DecoyRejection.overlap.hint,
+        'agunan': DecoyRejection.alsoCorrect.hint,
+      });
+      final pool = (await decoys.poolFor(entry.id, Face.gloss))!;
+      expect(pool.source, DecoySources.llm);
+      expect(pool.decoys, ['pinjaman', 'tabungan', 'warisan']);
+      expect(upgrade.problemFor(entry.id, Face.gloss), isNull);
+    },
+  );
+
+  test(
+    'a failed second request keeps the other upgrades and says why',
+    () async {
+      final entry = await addEntry('担保', 'たんぽ', 'jaminan');
+      final other = await addEntry('猫', 'ねこ', 'kucing');
+      await savePool(entry, Face.gloss);
+      await savePool(other, Face.gloss);
+
+      final upgrade = UpgradeDecoyPools(
+        decoys: decoys,
+        llm: _RoundsClient([
+          {
+            entry.id: ['menjamin'],
+            other.id: ['anjing', 'burung', 'ikan'],
+          },
+          null,
+        ]),
+        readings: const _NoReadings(),
+      );
+      await upgrade.run(now);
+
+      expect(
+        (await decoys.poolFor(other.id, Face.gloss))!.source,
+        DecoySources.llm,
+      );
+      expect(
+        (await decoys.poolFor(entry.id, Face.gloss))!.source,
+        DecoySources.fallback,
+      );
+      expect(upgrade.problemFor(entry.id, Face.gloss), [
+        (item: 'menjamin', reason: DecoyRejection.overlap),
+      ]);
+    },
+  );
 
   test('same-reading Glosses are excluded from meaning candidates', () async {
     final entry = await addEntry('帰る', 'かえる', 'pulang');

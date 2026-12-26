@@ -56,6 +56,22 @@
   "decoyPoolFailed": "Some decoy pools failed. Tap refresh to retry.",
   "decoysRegenerated": "Decoy pools regenerated.",
   "regenerateError": "Could not regenerate decoys.",
+  "aiDecoysWorking": "Asking the AI for better decoys…",
+  "aiDecoysNoReply": "The AI did not return usable decoys, so these offline ones stay.",
+  "aiDecoysRejected": "Too few AI decoys were usable, so these offline ones stay. Rejected: {items}.",
+  "@aiDecoysRejected": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "rejectedDuplicate": "repeated or reported",
+  "rejectedScript": "wrong script",
+  "rejectedLength": "wrong length",
+  "rejectedMeanings": "too many meanings",
+  "rejectedOverlap": "too close to the answer",
+  "rejectedAlsoCorrect": "could also be correct",
   "decoysRejected": "Not saved: {items}. A decoy must differ from the answer and the other decoys, with a similar length and script.",
   "@decoysRejected": {
     "placeholders": {

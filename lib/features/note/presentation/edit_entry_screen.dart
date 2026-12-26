@@ -9,6 +9,8 @@ import '../../../core/l10n/app_localizations.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/unsaved_changes_scope.dart';
 import '../../deck/domain/deck.dart';
+import '../../decoy/domain/decoy_pool.dart';
+import '../../decoy/domain/decoy_validator.dart';
 import '../application/edit_entry.dart';
 import '../domain/card.dart' hide Card;
 import '../domain/entry.dart';
@@ -32,6 +34,8 @@ Key poolDecoyField(Face face, int index) =>
     Key('pool.${face.name}.decoy${index + 1}');
 
 Key poolRegenerateButton(Face face) => Key('pool.${face.name}.regenerate');
+
+Key poolNote(Face face) => Key('pool.${face.name}.note');
 
 /// Edits an Entry in place and lets the user edit or regenerate each of its
 /// Decoy Pools without touching Review history.
@@ -66,6 +70,10 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
   final _exampleJaFocus = FocusNode();
   final _exampleTrFocus = FocusNode();
   final _originalPools = <Face, List<String>>{};
+
+  /// Why a pool still has offline Decoys after the last LLM upgrade.
+  final _problems = <Face, List<RejectedDecoy>?>{};
+  final _upgrading = <Face>{};
 
   /// The Entry as last saved; a rejected Decoy keeps the editor open after it.
   late Entry _entry = widget.entry;
@@ -124,6 +132,11 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
       if (!mounted) return;
       final items = pool?.decoys ?? const <String>[];
       _originalPools[face] = items;
+      _problems[face] = switch (pool?.source) {
+        DecoySources.fallback || DecoySources.dictionary =>
+          ref.read(upgradeDecoyPoolsProvider)?.problemFor(_entry.id, face),
+        _ => null,
+      };
       final controllers = _poolControllers[face]!;
       for (var index = 0; index < controllers.length; index++) {
         controllers[index].text = index < items.length ? items[index] : '';
@@ -297,8 +310,8 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
         now: now,
         regenerate: true,
       );
-      final upgrade = ref.read(upgradeDecoyPoolsProvider);
-      if (upgrade != null) unawaited(upgrade.run(now));
+      if (!mounted) return;
+      if (face != Face.reading) unawaited(_awaitUpgrade(face, now));
       await _loadPools([face]);
       if (!mounted) return;
       _show(l10n.decoysRegenerated);
@@ -306,6 +319,35 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
       if (!mounted) return;
       _show(l10n.regenerateError);
     }
+  }
+
+  /// Shows the LLM's Decoys, or why there are none, once the upgrade ends.
+  Future<void> _awaitUpgrade(Face face, DateTime now) async {
+    final upgrade = ref.read(upgradeDecoyPoolsProvider);
+    if (upgrade == null) return;
+    setState(() => _upgrading.add(face));
+    try {
+      await upgrade.run(now);
+    } catch (_) {
+      // The pool keeps its offline Decoys and is retried later.
+    }
+    if (!mounted) return;
+    setState(() => _upgrading.remove(face));
+    // Text typed while waiting must not be replaced.
+    if (!_saving && !_poolEdited(face)) await _loadPools([face]);
+  }
+
+  String? _poolNote(Face face, AppLocalizations l10n) {
+    if (_upgrading.contains(face)) return l10n.aiDecoysWorking;
+    final rejected = _problems[face];
+    if (rejected == null) return null;
+    if (rejected.isEmpty) return l10n.aiDecoysNoReply;
+    return l10n.aiDecoysRejected(
+      [
+        for (final (:item, :reason) in rejected)
+          '$item (${_rejectionLabel(reason, l10n)})',
+      ].join(', '),
+    );
   }
 
   void _show(String message) {
@@ -492,6 +534,18 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
                               ),
                             ],
                           ),
+                          if (_poolNote(face, l10n) case final note?)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 16),
+                              child: Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  note,
+                                  key: poolNote(face),
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ),
+                            ),
                           for (var index = 0; index < 3; index++)
                             Padding(
                               padding: EdgeInsets.only(
@@ -532,6 +586,16 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
     );
   }
 }
+
+String _rejectionLabel(DecoyRejection reason, AppLocalizations l10n) =>
+    switch (reason) {
+      DecoyRejection.duplicate => l10n.rejectedDuplicate,
+      DecoyRejection.script => l10n.rejectedScript,
+      DecoyRejection.length => l10n.rejectedLength,
+      DecoyRejection.tooManyMeanings => l10n.rejectedMeanings,
+      DecoyRejection.overlap => l10n.rejectedOverlap,
+      DecoyRejection.alsoCorrect => l10n.rejectedAlsoCorrect,
+    };
 
 String _faceLabel(Face face, AppLocalizations l10n) => switch (face) {
   Face.kanji => l10n.faceKanji,

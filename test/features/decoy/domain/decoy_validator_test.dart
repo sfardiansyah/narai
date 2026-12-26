@@ -121,7 +121,7 @@ void main() {
     expect(valid, ['anjing']);
   });
 
-  test('character-bigram overlap rejects an alternative answer', () {
+  test('an inflected form rejects an alternative answer', () {
     final valid = validator.valid(
       face: Face.gloss,
       answer: 'kucing',
@@ -168,6 +168,67 @@ void main() {
     );
 
     expect(valid, ['x' * 48]);
+  });
+
+  test('a Gloss Decoy may share a prefix or one word with the answer', () {
+    const cases = {
+      'jaminan (utang); agunan; penanggungan': [
+        'pinjaman',
+        'tabungan',
+        'bunga (bank)',
+        'tunjangan',
+        'penangguhan',
+      ],
+      'santai; longgar (tidak ketat); perlahan': [
+        'tegang; ketat (tidak longgar); cepat',
+        'terburu-buru',
+      ],
+      'menunggu': ['mengganggu', 'meninggalkan', 'menuju'],
+      'to go': ['to give', 'to get', 'to grow'],
+      'kakak perempuan': ['adik perempuan', 'teman perempuan'],
+    };
+    for (final MapEntry(key: answer, value: candidates) in cases.entries) {
+      expect(
+        validator.valid(
+          face: Face.gloss,
+          answer: answer,
+          candidates: candidates,
+          limit: 5,
+        ),
+        candidates,
+        reason: answer,
+      );
+    }
+  });
+
+  test('a Gloss Decoy cannot be an inflected or longer form of the answer', () {
+    const cases = {
+      'makan': ['memakan', 'makanan', 'makan siang'],
+      'tulis': ['menulis', 'penulis', 'tulisan'],
+      'jaminan': ['menjamin', 'penjaminan'],
+      'santai': ['bersantai', 'dengan santai'],
+      'berhasil': ['keberhasilan'],
+      'isi': ['mengisi'],
+      'memperbaiki': ['perbaikan', 'baik'],
+      'to eat': ['eating', 'eat'],
+    };
+    for (final MapEntry(key: answer, value: candidates) in cases.entries) {
+      final rejected = <RejectedDecoy>[];
+      expect(
+        validator.valid(
+          face: Face.gloss,
+          answer: answer,
+          candidates: candidates,
+          onRejected: rejected.add,
+        ),
+        isEmpty,
+        reason: answer,
+      );
+      expect(rejected, [
+        for (final item in candidates)
+          (item: item, reason: DecoyRejection.overlap),
+      ]);
+    }
   });
 
   test('parenthetical context separates a shared base meaning', () {

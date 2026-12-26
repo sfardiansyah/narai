@@ -145,6 +145,36 @@ class AppLocalizationsId extends AppLocalizations {
   String get regenerateError => 'Pengecoh gagal dibuat ulang.';
 
   @override
+  String get aiDecoysWorking => 'Meminta pengecoh yang lebih baik dari AI…';
+
+  @override
+  String get aiDecoysNoReply =>
+      'AI tidak memberi pengecoh yang bisa dipakai, jadi pengecoh luring ini dipertahankan.';
+
+  @override
+  String aiDecoysRejected(String items) {
+    return 'Terlalu sedikit pengecoh AI yang bisa dipakai, jadi pengecoh luring ini dipertahankan. Ditolak: $items.';
+  }
+
+  @override
+  String get rejectedDuplicate => 'berulang atau pernah dilaporkan';
+
+  @override
+  String get rejectedScript => 'aksara salah';
+
+  @override
+  String get rejectedLength => 'panjang tidak sesuai';
+
+  @override
+  String get rejectedMeanings => 'terlalu banyak makna';
+
+  @override
+  String get rejectedOverlap => 'terlalu mirip jawaban';
+
+  @override
+  String get rejectedAlsoCorrect => 'bisa juga benar';
+
+  @override
   String decoysRejected(String items) {
     return 'Tidak disimpan: $items. Pengecoh harus berbeda dari jawaban dan pengecoh lain, dengan panjang dan aksara yang mirip.';
   }

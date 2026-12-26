@@ -63,6 +63,22 @@
   "decoyPoolFailed": "Sebagian kumpulan pengecoh gagal. Ketuk segarkan untuk mencoba lagi.",
   "decoysRegenerated": "Kumpulan pengecoh dibuat ulang.",
   "regenerateError": "Pengecoh gagal dibuat ulang.",
+  "aiDecoysWorking": "Meminta pengecoh yang lebih baik dari AI…",
+  "aiDecoysNoReply": "AI tidak memberi pengecoh yang bisa dipakai, jadi pengecoh luring ini dipertahankan.",
+  "aiDecoysRejected": "Terlalu sedikit pengecoh AI yang bisa dipakai, jadi pengecoh luring ini dipertahankan. Ditolak: {items}.",
+  "@aiDecoysRejected": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "rejectedDuplicate": "berulang atau pernah dilaporkan",
+  "rejectedScript": "aksara salah",
+  "rejectedLength": "panjang tidak sesuai",
+  "rejectedMeanings": "terlalu banyak makna",
+  "rejectedOverlap": "terlalu mirip jawaban",
+  "rejectedAlsoCorrect": "bisa juga benar",
   "decoysRejected": "Tidak disimpan: {items}. Pengecoh harus berbeda dari jawaban dan pengecoh lain, dengan panjang dan aksara yang mirip.",
   "@decoysRejected": {
     "placeholders": {
