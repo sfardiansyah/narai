@@ -15,6 +15,7 @@ import 'package:narai/features/note/data/entry_repository.dart';
 import 'package:narai/features/note/domain/face.dart';
 import 'package:narai/features/review/data/review_repository.dart';
 import 'package:narai/features/review/data/study_repository.dart';
+import 'package:narai/features/review/presentation/hanko_stamp.dart';
 import 'package:narai/features/settings/data/settings_repository.dart';
 import 'package:narai/features/settings/domain/settings.dart';
 import 'package:narai/core/router/app.dart';
@@ -111,6 +112,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Tidak ada kartu yang jatuh tempo.'), findsOneWidget);
+    expect(find.byType(HankoStamp), findsNothing);
     expect(find.text('Ulasan tersimpan: 1'), findsOneWidget);
   });
 
@@ -239,6 +241,7 @@ void main() {
     await tester.tap(find.text('Finish session'));
     await tester.pumpAndSettle();
     expect(find.text('Session finished.'), findsOneWidget);
+    expect(find.byType(HankoStamp), findsOneWidget);
     final card = (await db.select(db.cards).get()).single;
     expect(card.due.isAfter(DateTime.now()), isFalse);
     expect(card.revisitPending, isTrue);
@@ -307,6 +310,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Tidak ada kartu yang jatuh tempo.'), findsOneWidget);
+    expect(find.byType(HankoStamp), findsNothing);
     expect(find.text('Ulasan tersimpan: 1'), findsOneWidget);
   });
 
@@ -523,6 +527,27 @@ void main() {
     expect(await feedback(long, 'anjing'), size);
   });
 
+  testWidgets('the finished stamp stays still when motion is reduced', (
+    tester,
+  ) async {
+    for (final reduced in [false, true]) {
+      await tester.pumpWidget(
+        MediaQuery(
+          key: UniqueKey(),
+          data: MediaQueryData(disableAnimations: reduced),
+          child: const Directionality(
+            textDirection: TextDirection.ltr,
+            child: HankoStamp(size: 64),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.hasRunningAnimations, !reduced);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 1);
+    }
+  });
+
   testWidgets('answering moves neither the prompt nor the options', (
     tester,
   ) async {
@@ -585,6 +610,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Ronde berikutnya'), findsNothing);
+    expect(find.byType(HankoStamp), findsOneWidget);
     await tester.tap(find.byKey(const Key('review.done')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('deck.startReview')), findsOneWidget);
@@ -609,10 +635,12 @@ void main() {
 
     expect(find.text('Next round'), findsOneWidget);
     expect(find.text('Done'), findsNothing);
+    expect(find.byType(HankoStamp), findsNothing);
     await tester.tap(find.text('Finish session'));
     await tester.pumpAndSettle();
 
     expect(find.text('Session finished.'), findsOneWidget);
+    expect(find.byType(HankoStamp), findsOneWidget);
     await tester.tap(find.byKey(const Key('review.done')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('deck.startReview')), findsOneWidget);

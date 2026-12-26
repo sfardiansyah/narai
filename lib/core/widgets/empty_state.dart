@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'paper_stack.dart';
+
 /// Centered icon, message and optional action for screens with no content.
 class EmptyState extends StatelessWidget {
   const EmptyState({
@@ -24,15 +26,7 @@ class EmptyState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHigh,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, size: 32, color: theme.colorScheme.primary),
-              ),
+              PaperIcon(icon),
               const SizedBox(height: 20),
               Text(
                 message,

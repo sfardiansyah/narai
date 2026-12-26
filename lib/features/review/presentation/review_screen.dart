@@ -17,6 +17,7 @@ import '../domain/build_session.dart';
 import '../domain/grade.dart';
 import '../domain/review.dart';
 import '../domain/session.dart';
+import 'hanko_stamp.dart';
 import 'providers.dart';
 
 class ReviewScreen extends ConsumerStatefulWidget {
@@ -295,6 +296,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
       _ => _FinishedView(
         reason: session.endReason,
         totals: session.totals,
+        questionFamily: questionFamily,
         onDone: () => Navigator.of(context).maybePop(),
       ),
     };
@@ -642,14 +644,34 @@ class _RecapView extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          l10n.roundRecap(recap.roundNo),
-          style: theme.textTheme.labelLarge?.copyWith(color: scheme.primary),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          l10n.roundScore(recap.correct, recap.size),
-          style: theme.textTheme.headlineSmall,
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.roundRecap(recap.roundNo),
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: scheme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.roundScore(recap.correct, recap.size),
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontSize: 32,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // The last recap ends the session, so it carries the seal.
+            if (recap.last) ...[
+              const SizedBox(width: 12),
+              HankoStamp(size: 64, questionFamily: questionFamily),
+            ],
+          ],
         ),
         const SizedBox(height: 8),
         Text(
@@ -746,18 +768,19 @@ class _FinishedView extends ConsumerWidget {
   const _FinishedView({
     required this.reason,
     required this.totals,
+    required this.questionFamily,
     required this.onDone,
   });
 
   final ReviewEndReason reason;
   final SessionTotals totals;
+  final String? questionFamily;
   final VoidCallback onDone;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final heading = switch (reason) {
       ReviewEndReason.noCards => l10n.noCardsDue,
       ReviewEndReason.dailyLimit => l10n.reviewDailyLimit,
@@ -770,23 +793,18 @@ class _FinishedView extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHigh,
-                shape: BoxShape.circle,
+            switch (reason) {
+              ReviewEndReason.noCards => const PaperIcon(
+                Icons.event_available_outlined,
               ),
-              child: Icon(
-                switch (reason) {
-                  ReviewEndReason.noCards => Icons.event_available_outlined,
-                  ReviewEndReason.dailyLimit => Icons.hourglass_bottom_rounded,
-                  ReviewEndReason.ended => Icons.task_alt_rounded,
-                },
-                size: 32,
-                color: scheme.primary,
+              ReviewEndReason.dailyLimit => const PaperIcon(
+                Icons.hourglass_bottom_rounded,
               ),
-            ),
+              ReviewEndReason.ended => HankoStamp(
+                size: 96,
+                questionFamily: questionFamily,
+              ),
+            },
             const SizedBox(height: 20),
             Text(
               heading,
@@ -823,6 +841,7 @@ class _SessionSummary extends ConsumerWidget {
     final alignment = centered
         ? CrossAxisAlignment.center
         : CrossAxisAlignment.start;
+    final textAlign = centered ? TextAlign.center : null;
 
     return Column(
       crossAxisAlignment: alignment,
@@ -830,11 +849,13 @@ class _SessionSummary extends ConsumerWidget {
         if (totals.answers > 0) ...[
           Text(
             l10n.sessionScore(totals.correct, totals.answers),
+            textAlign: textAlign,
             style: theme.textTheme.titleMedium,
           ),
           const SizedBox(height: 4),
           Text(
             l10n.averageResponse(_seconds(totals.averageMs)),
+            textAlign: textAlign,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
@@ -847,6 +868,7 @@ class _SessionSummary extends ConsumerWidget {
             padding: EdgeInsets.only(top: totals.answers > 0 ? 4 : 0),
             child: Text(
               l10n.reviewCount(count),
+              textAlign: textAlign,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),

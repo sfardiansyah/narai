@@ -52,7 +52,10 @@ class _PaperStackPainter extends CustomPainter {
     final front = (Offset.zero & size).deflate(
       stacked ? PaperStack.inset : 0.5,
     );
-    final card = RRect.fromRectAndRadius(front, const Radius.circular(20));
+    final card = RRect.fromRectAndRadius(
+      front,
+      Radius.circular(min(20, front.shortestSide * 0.16)),
+    );
 
     void draw(Color color, double angle) {
       canvas
@@ -85,4 +88,20 @@ class _PaperStackPainter extends CustomPainter {
       old.paper != paper ||
       old.behind != behind ||
       old.border != border;
+}
+
+/// An icon on a small [PaperStack], for screens with nothing else to show.
+class PaperIcon extends StatelessWidget {
+  const PaperIcon(this.icon, {super.key});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 96,
+    child: PaperStack(
+      stacked: true,
+      child: Icon(icon, size: 32, color: Theme.of(context).colorScheme.primary),
+    ),
+  );
 }
