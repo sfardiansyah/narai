@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show ListTile;
 import 'package:narai/core/database/database.dart';
+import 'package:narai/core/widgets/paper_stack.dart';
 import 'package:narai/features/deck/data/deck_repository.dart';
 import 'package:narai/features/note/data/entry_repository.dart';
 import 'package:narai/features/note/domain/face.dart';
@@ -441,6 +442,52 @@ void main() {
     expect(progress.value, 1);
     expect(tester.takeException(), isNull);
   });
+
+  for (final (size, stacked) in [
+    (const Size(360, 560), false),
+    (const Size(400, 844), true),
+  ]) {
+    testWidgets('the question card leaves room to answer at $size', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      useLocale(tester, const Locale('en'));
+      await pumpApp(tester);
+      await tester.tap(find.byKey(const Key('deck.startReview')));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<PaperStack>(find.byType(PaperStack)).stacked,
+        stacked,
+      );
+      const options = ['kucing', 'anjing', 'burung', 'ikan'];
+      Map<String, Rect> geometry() => {
+        for (final text in ['猫', ...options])
+          text: tester.getRect(find.text(text)),
+      };
+      for (final option in options) {
+        expect(find.text(option).hitTestable(), findsOneWidget);
+      }
+      final before = geometry();
+      final byHeight = [...options]
+        ..sort((a, b) => before[a]!.top.compareTo(before[b]!.top));
+
+      await tester.tap(find.text('kucing'));
+      await tester.pumpAndSettle();
+
+      expect(geometry(), before);
+      final footer = tester.getRect(find.byIcon(Icons.check_circle).last);
+      // The test font wraps the instruction, so the short screen shows two
+      // whole options here, as it did before the question had a card.
+      for (final option in byHeight.take(stacked ? 4 : 2)) {
+        expect(before[option]!.bottom, lessThan(footer.top));
+        expect(find.text(option).hitTestable(), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('answering moves neither the prompt nor the options', (
     tester,

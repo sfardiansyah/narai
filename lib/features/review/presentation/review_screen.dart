@@ -10,6 +10,7 @@ import '../../../core/l10n/app_localizations.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/widgets/load_error.dart';
 import '../../../core/widgets/page_body.dart';
+import '../../../core/widgets/paper_stack.dart';
 import '../../note/domain/face.dart';
 import '../../settings/domain/settings.dart';
 import '../domain/build_session.dart';
@@ -339,7 +340,11 @@ class _CardView extends StatelessWidget {
     final answerIsJapanese = sessionCard.card.answerFace != Face.gloss;
     final promptStyle = theme.textTheme.displayLarge;
     final answerStyle = _faceStyle(sessionCard.card.answerFace, questionFamily);
-    Widget prompt(BoxConstraints constraints, double footerHeight) => Text(
+    Widget prompt(
+      BoxConstraints constraints,
+      double footerHeight,
+      _QuestionSpacing spacing,
+    ) => Text(
       sessionCard.prompt,
       textAlign: TextAlign.center,
       maxLines: promptIsJapanese ? 1 : null,
@@ -354,6 +359,7 @@ class _CardView extends StatelessWidget {
                 promptStyle,
                 constraints,
                 footerHeight,
+                spacing,
               ),
         fontFamily: promptIsJapanese ? questionFamily : null,
         locale: promptIsJapanese ? const Locale('ja') : null,
@@ -368,6 +374,7 @@ class _CardView extends StatelessWidget {
           answerStyle,
           constraints,
         );
+        final spacing = _questionSpacing(context, constraints, footerHeight);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -417,28 +424,53 @@ class _CardView extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Spacer(),
-                          if (promptIsJapanese)
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: prompt(constraints, footerHeight),
-                            )
-                          else
-                            prompt(constraints, footerHeight),
-                          const SizedBox(height: 12),
-                          Text(
-                            switch (sessionCard.card.answerFace) {
-                              Face.gloss => l10n.answerPrompt,
-                              Face.reading => l10n.answerPromptReading,
-                              Face.kanji => l10n.answerPromptKanji,
-                            },
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              color: scheme.onSurfaceVariant,
+                          SizedBox(height: spacing.above),
+                          Expanded(
+                            child: PaperStack(
+                              stacked: spacing.stacked,
+                              child: Padding(
+                                padding: spacing.padding,
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    if (promptIsJapanese)
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: prompt(
+                                          constraints,
+                                          footerHeight,
+                                          spacing,
+                                        ),
+                                      )
+                                    else
+                                      prompt(
+                                        constraints,
+                                        footerHeight,
+                                        spacing,
+                                      ),
+                                    SizedBox(height: spacing.gap),
+                                    Text(
+                                      switch (sessionCard.card.answerFace) {
+                                        Face.gloss => l10n.answerPrompt,
+                                        Face.reading =>
+                                          l10n.answerPromptReading,
+                                        Face.kanji => l10n.answerPromptKanji,
+                                      },
+                                      textAlign: TextAlign.center,
+                                      style: theme.textTheme.bodyLarge
+                                          ?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
-                          const Spacer(),
                           for (final option in sessionCard.options) ...[
+                            SizedBox(height: spacing.optionGap),
                             _OptionButton(
                               label: option,
                               questionFamily: answerIsJapanese
@@ -452,8 +484,8 @@ class _CardView extends StatelessWidget {
                               onPressed: () => onSelect(option),
                               onReport: () => onReport(option),
                             ),
-                            const SizedBox(height: 12),
                           ],
+                          SizedBox(height: spacing.below),
                         ],
                       ),
                     ),
@@ -893,6 +925,56 @@ double _japaneseFontSize(String text, double baseSize) {
 const _maxGlossFontSize = 36.0;
 const _minGlossFontSize = 24.0;
 
+/// The question card's spacing, fixed by the screen and text size so it is the
+/// same before and after the answer.
+typedef _QuestionSpacing = ({
+  bool stacked,
+  double above,
+  EdgeInsets padding,
+  double gap,
+  double optionGap,
+  double below,
+});
+
+/// The tight spacing takes no more height than a question without a card, so
+/// short screens and large text do not scroll more because of it.
+_QuestionSpacing _questionSpacing(
+  BuildContext context,
+  BoxConstraints constraints,
+  double footerHeight,
+) {
+  final scaler = MediaQuery.textScalerOf(context);
+  final option = max(56, scaler.scale(22) + 24);
+  final used =
+      14 + // progress bar and its gap
+      scaler.scale(20) +
+      scaler.scale(67) + // the largest prompt line
+      scaler.scale(24) +
+      4 * (option + 12) +
+      footerHeight;
+  // The roomy spacing itself, plus one option that wraps.
+  final stacked =
+      constraints.maxHeight - used >=
+      8 + 2 * (PaperStack.inset + 16) + 12 + 8 + 24;
+  return stacked
+      ? (
+          stacked: true,
+          above: 8,
+          padding: const EdgeInsets.all(16),
+          gap: 12,
+          optionGap: 12,
+          below: 8,
+        )
+      : (
+          stacked: false,
+          above: 4,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          gap: 4,
+          optionGap: 8,
+          below: 0,
+        );
+}
+
 /// The largest size, up to [_maxGlossFontSize], at which a Gloss prompt fits
 /// above the options without splitting a word. [constraints] is the whole Card
 /// area, so the size is the same before and after the answer footer appears.
@@ -902,12 +984,22 @@ double _glossFontSize(
   TextStyle style,
   BoxConstraints constraints,
   double footerHeight,
+  _QuestionSpacing spacing,
 ) {
   final scaler = MediaQuery.textScalerOf(context);
-  // Position label, progress bar, instruction and four one-line options, split
+  final card =
+      spacing.padding + EdgeInsets.all(spacing.stacked ? PaperStack.inset : 0);
+  final maxWidth = constraints.maxWidth - card.horizontal;
+  // Position label, progress bar, card, instruction and four one-line options, split
   // into fixed spacing and text that scales. This is an estimate; the scroll
   // view catches whatever it misses.
-  const fixedHeight = 14 + 12 + 4 * (56 + 12);
+  final fixedHeight =
+      14 +
+      spacing.above +
+      card.vertical +
+      spacing.gap +
+      4 * (56 + spacing.optionGap) +
+      spacing.below;
   final textHeight = scaler.scale(20) + scaler.scale(24);
   final maxHeight =
       constraints.maxHeight - fixedHeight - textHeight - footerHeight;
@@ -924,10 +1016,10 @@ double _glossFontSize(
           text: text,
           style: style.copyWith(fontSize: size),
         )
-        ..layout(maxWidth: constraints.maxWidth);
+        ..layout(maxWidth: maxWidth);
       // The minimum intrinsic width is the widest unbreakable word.
       if (painter.height <= maxHeight &&
-          painter.minIntrinsicWidth <= constraints.maxWidth) {
+          painter.minIntrinsicWidth <= maxWidth) {
         return size;
       }
     }
