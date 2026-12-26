@@ -122,14 +122,21 @@ class LlmService implements LlmClient, LlmConnectionTester {
               usage: response.usage,
               at: _clock(),
             );
-            _validate(request.task, response.text);
+            final text = request.json
+                ? _withoutCodeBlock(response.text)
+                : response.text;
+            _validate(request.task, text);
             if (cacheKey != null) {
               await repository.cache(
                 cacheKey,
-                jsonEncode({'task': request.task.name, 'text': response.text}),
+                jsonEncode({'task': request.task.name, 'text': text}),
               );
             }
-            return response;
+            return LlmResponse(
+              text: text,
+              model: response.model,
+              usage: response.usage,
+            );
           } on LlmFailure catch (failure) {
             roundFailure = failure;
             if (failure.usage.total > 0) {
@@ -208,6 +215,15 @@ class LlmService implements LlmClient, LlmConnectionTester {
       return false;
     }
   }
+
+  static final _codeBlock = RegExp(
+    r'^\s*```\w*\s*(.*?)\s*```\s*$',
+    dotAll: true,
+  );
+
+  /// Some models wrap JSON in a Markdown code block although told not to.
+  static String _withoutCodeBlock(String text) =>
+      _codeBlock.firstMatch(text)?.group(1) ?? text;
 
   static void _validate(LlmTask task, String text) {
     if (task == LlmTask.enrich) EnrichEntry.parse(text);

@@ -553,6 +553,33 @@ void main() {
     expect(repo.recorded, hasLength(2));
   });
 
+  test('JSON inside a code block is unwrapped, used and cached', () async {
+    for (final (open, close) in const [
+      ('```json\n', '\n```'),
+      ('```\n', '\n```\n'),
+      ('', ''),
+    ]) {
+      final store = repository(providers: [_provider(1)]);
+      final adapter = _FakeAdapter(
+        (_) async => LlmResponse(
+          text: '$open${_enrichResponse.text}$close',
+          model: 'fake',
+        ),
+      );
+      const request = LlmRequest(
+        task: LlmTask.enrich,
+        prompt: '{}',
+        json: true,
+        cacheKey: LlmCacheKey(word: '猫', reading: 'ねこ', lang: 'id'),
+      );
+      final llm = service(store, {1: adapter});
+
+      expect((await llm.complete(request)).text, _enrichResponse.text);
+      expect((await llm.complete(request)).cached, isTrue);
+      expect(adapter.requests, hasLength(1));
+    }
+  });
+
   test('a malformed enrichment reply falls back to another provider', () async {
     final first = _FakeAdapter(
       (_) async => const LlmResponse(
