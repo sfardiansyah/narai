@@ -11,6 +11,7 @@ import '../../../core/widgets/load_error.dart';
 import '../../note/domain/card.dart' as domain;
 import '../../note/domain/entry.dart';
 import '../../note/domain/face.dart';
+import '../../note/domain/repositories.dart';
 import '../../settings/domain/settings.dart';
 import '../../settings/presentation/providers.dart';
 import 'providers.dart';
@@ -107,37 +108,21 @@ class DeckScreen extends ConsumerWidget {
                       label: Text(l10n.addEntry),
                     ),
                   )
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                    itemCount: entries.length,
-                    itemBuilder: (context, index) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _EntryTile(
-                        entry: entries[index].entry,
-                        cards: entries[index].cards,
-                        failedPools: entries[index].failedPools,
-                        questionFamily: fontController.familyFor(
-                          settings.questionFont,
-                        ),
-                        onEdit: () async {
-                          await Navigator.of(context).pushNamed(
-                            Routes.editEntry,
-                            arguments: (
-                              deck: current,
-                              entry: entries[index].entry,
-                            ),
-                          );
-                          ref.invalidate(entriesProvider(deck.id));
-                          ref.invalidate(deckProvider(deck.id));
-                        },
-                        onRegenerate: () => _regenerateEntry(
-                          context,
-                          ref,
-                          current,
-                          entries[index].entry,
-                        ),
-                      ),
+                : _EntryList(
+                    entries: entries,
+                    questionFamily: fontController.familyFor(
+                      settings.questionFont,
                     ),
+                    onEdit: (entry) async {
+                      await Navigator.of(context).pushNamed(
+                        Routes.editEntry,
+                        arguments: (deck: current, entry: entry),
+                      );
+                      ref.invalidate(entriesProvider(deck.id));
+                      ref.invalidate(deckProvider(deck.id));
+                    },
+                    onRegenerate: (entry) =>
+                        _regenerateEntry(context, ref, current, entry),
                   ),
           ),
         ),
@@ -221,6 +206,93 @@ class DeckScreen extends ConsumerWidget {
             .showSnackBar(SnackBar(content: Text(l10n.regenerateError)));
       }
     }
+  }
+}
+
+class _EntryList extends StatefulWidget {
+  const _EntryList({
+    required this.entries,
+    required this.questionFamily,
+    required this.onEdit,
+    required this.onRegenerate,
+  });
+
+  final List<EntryWithCards> entries;
+  final String? questionFamily;
+  final ValueChanged<Entry> onEdit;
+  final ValueChanged<Entry> onRegenerate;
+
+  @override
+  State<_EntryList> createState() => _EntryListState();
+}
+
+class _EntryListState extends State<_EntryList> {
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final found = [
+      for (final item in widget.entries)
+        if (item.entry.matches(_search.text)) item,
+    ];
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: TextField(
+            key: const Key('deck.search'),
+            controller: _search,
+            textInputAction: TextInputAction.search,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: l10n.searchEntries,
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: l10n.clearSearch,
+                      onPressed: () => setState(_search.clear),
+                      icon: const Icon(Icons.clear),
+                    ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: found.isEmpty
+              ? EmptyState(
+                  icon: Icons.search_off,
+                  message: l10n.noMatchingEntries,
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  itemCount: found.length,
+                  itemBuilder: (context, index) {
+                    final EntryWithCards(:entry, :cards, :failedPools) =
+                        found[index];
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _EntryTile(
+                        entry: entry,
+                        cards: cards,
+                        failedPools: failedPools,
+                        questionFamily: widget.questionFamily,
+                        onEdit: () => widget.onEdit(entry),
+                        onRegenerate: () => widget.onRegenerate(entry),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
   }
 }
 

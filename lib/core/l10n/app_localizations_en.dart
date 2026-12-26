@@ -318,6 +318,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noEntries => 'No entries yet. Add a word to get started.';
 
   @override
+  String get searchEntries => 'Search entries';
+
+  @override
+  String get clearSearch => 'Clear search';
+
+  @override
+  String get noMatchingEntries => 'No entries match your search.';
+
+  @override
   String get review => 'Review';
 
   @override

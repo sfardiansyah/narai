@@ -316,6 +316,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get noEntries => 'Belum ada entri. Tambahkan kata untuk mulai.';
 
   @override
+  String get searchEntries => 'Cari entri';
+
+  @override
+  String get clearSearch => 'Hapus pencarian';
+
+  @override
+  String get noMatchingEntries =>
+      'Tidak ada entri yang cocok dengan pencarianmu.';
+
+  @override
   String get review => 'Ulasan';
 
   @override

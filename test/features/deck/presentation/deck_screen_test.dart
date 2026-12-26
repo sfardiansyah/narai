@@ -114,6 +114,60 @@ void main() {
     expect(find.byKey(const Key('entry.gloss')), findsOneWidget);
   });
 
+  testWidgets('searching narrows the deck to matching Entries', (tester) async {
+    final entries = DriftEntryRepository(db);
+    final deck = await seedDeck(db);
+    for (final (kanji, reading, gloss) in [
+      ('猫', 'ねこ', 'kucing'),
+      ('犬', 'いぬ', 'anjing'),
+    ]) {
+      final word = Entry(
+        id: 0,
+        kanji: kanji,
+        reading: reading,
+        gloss: gloss,
+        glossLanguage: GlossLanguage.id,
+      );
+      await entries.add(deck.id, word, materialiseCards(word), DateTime.now());
+    }
+    await showDeck(tester, deck);
+    final search = find.byKey(const Key('deck.search'));
+
+    await tester.enterText(search, 'anjing');
+    await tester.pump();
+    expect(find.text('犬'), findsOneWidget);
+    expect(find.text('猫'), findsNothing);
+
+    // The filtered tile opens its own Entry, and the search survives the trip.
+    await tester.tap(find.byTooltip('Tindakan lain'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ubah entri'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('entry.gloss')))
+          .controller
+          ?.text,
+      'anjing',
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('犬'), findsOneWidget);
+    expect(find.text('猫'), findsNothing);
+
+    await tester.enterText(search, 'burung');
+    await tester.pump();
+    expect(
+      find.text('Tidak ada entri yang cocok dengan pencarianmu.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byTooltip('Hapus pencarian'));
+    await tester.pump();
+    expect(find.text('犬'), findsOneWidget);
+    expect(find.text('猫'), findsOneWidget);
+  });
+
   testWidgets('entry kanji and reading use the loaded question font', (
     tester,
   ) async {
@@ -155,6 +209,7 @@ void main() {
       find.text('Belum ada entri. Tambahkan kata untuk mulai.'),
       findsOneWidget,
     );
+    expect(find.byKey(const Key('deck.search')), findsNothing);
   });
 
   testWidgets('the review action shows due Cards', (tester) async {

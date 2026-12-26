@@ -88,6 +88,14 @@ class Entry {
     Face.reading => reading,
     Face.gloss => gloss,
   };
+
+  /// Whether any Face contains [query], ignoring case and kana script.
+  bool matches(String query) {
+    final needle = _searchable(query.trim());
+    return Face.values.any(
+      (face) => _searchable(valueFor(face)).contains(needle),
+    );
+  }
 }
 
 /// How a spelling is written, guessed from its script so a hand-typed word
@@ -105,3 +113,9 @@ WritingType writingTypeFor(String spelling) {
 }
 
 bool containsKanji(String spelling) => _kanjiScript.hasMatch(spelling);
+
+/// Lowercased, with katakana folded to the hiragana 0x60 code points below.
+String _searchable(String text) => text.toLowerCase().replaceAllMapped(
+  RegExp(r'[\u30a1-\u30f6]'),
+  (match) => String.fromCharCode(match[0]!.codeUnitAt(0) - 0x60),
+);

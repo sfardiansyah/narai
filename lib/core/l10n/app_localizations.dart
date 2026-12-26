@@ -659,6 +659,24 @@ abstract class AppLocalizations {
   /// **'Belum ada entri. Tambahkan kata untuk mulai.'**
   String get noEntries;
 
+  /// No description provided for @searchEntries.
+  ///
+  /// In id, this message translates to:
+  /// **'Cari entri'**
+  String get searchEntries;
+
+  /// No description provided for @clearSearch.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus pencarian'**
+  String get clearSearch;
+
+  /// No description provided for @noMatchingEntries.
+  ///
+  /// In id, this message translates to:
+  /// **'Tidak ada entri yang cocok dengan pencarianmu.'**
+  String get noMatchingEntries;
+
   /// No description provided for @review.
   ///
   /// In id, this message translates to:
