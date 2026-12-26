@@ -466,7 +466,8 @@ class UpgradeDecoyPools {
       final id = target.entry.id;
       final current = await decoys.poolFor(id, face);
       if (decoys.dataGeneration != generation) return;
-      if (current == null || !_isUpgradeableSource(current.source, face)) {
+      if (current == null ||
+          !DecoySources.isUpgradeable(current.source, face)) {
         continue;
       }
       if (current.status != DecoyPoolStatus.ready) {
@@ -487,10 +488,6 @@ class UpgradeDecoyPools {
       await _recordFailure(id, face, now, generation);
     }
   }
-
-  static bool _isUpgradeableSource(String source, Face face) =>
-      source == DecoySources.fallback ||
-      (face == Face.kanji && source == DecoySources.dictionary);
 
   Future<void> _recordFailure(
     int entryId,
@@ -550,17 +547,15 @@ class UpgradeDecoyPools {
     for (final entry in decoded.entries) {
       final id = int.tryParse('${entry.key}');
       if (id == null) continue;
-      if (entry.value case final List<dynamic> positions) {
-        out[id] = [
-          for (final position in positions)
-            if (position is List<dynamic>)
-              [for (final item in position) ?singleKanjiAlternative(item)]
-            else
-              throw const FormatException('Expected position arrays.'),
-        ];
-      } else {
-        throw const FormatException('Expected position arrays.');
+      final positions = entry.value;
+      // A malformed Entry is left out, so only its own upgrade fails.
+      if (positions is! List || positions.any((item) => item is! List)) {
+        continue;
       }
+      out[id] = [
+        for (final position in positions.cast<List<dynamic>>())
+          [for (final item in position) ?singleKanjiAlternative(item)],
+      ];
     }
     return out;
   }

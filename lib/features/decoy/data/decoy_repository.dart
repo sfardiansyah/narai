@@ -230,6 +230,7 @@ class DriftDecoyRepository implements DecoyRepository {
 
   @override
   Future<List<GenerationJob>> dueJobs(DateTime now) async {
+    // Versions up to 0.2.1 stored `paused` when the daily cap was reached.
     final rows =
         await (db.select(db.generationJobs)..where(
               (job) =>
@@ -292,17 +293,6 @@ class DriftDecoyRepository implements DecoyRepository {
     }
     return earliest;
   }
-
-  @override
-  Future<void> pauseJobs(DateTime until) =>
-      (db.update(
-        db.generationJobs,
-      )..where((job) => job.status.isIn(const ['pending', 'failed']))).write(
-        GenerationJobsCompanion(
-          status: const Value('paused'),
-          nextRetryAt: Value(until),
-        ),
-      );
 
   Future<GlossLanguage> _languageFor(int deckId) async {
     final deck = await (db.select(

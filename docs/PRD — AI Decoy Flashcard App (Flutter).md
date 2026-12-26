@@ -248,7 +248,7 @@ Users add their own API keys for one or more providers, and the app calls those 
 
 **Spending cap**
 
-- Each provider has a daily token or cost limit, so a retry-loop bug can't drain the user's balance. When the limit is reached, jobs pause until the next day and the user is told why.
+- Each provider has a daily token or cost limit, so a retry-loop bug can't drain the user's balance. When the limit is reached, AI work stops until the next day and the user is told why; it resumes when the app is opened or a word is edited. Local decoys keep being made.
 - When a key is added, the app suggests setting a spending limit on the provider's own dashboard as well.
 
 ## Token and cost efficiency

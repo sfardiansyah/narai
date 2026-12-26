@@ -254,13 +254,9 @@ class DriftEntryRepository implements EntryRepository {
         final face = Face.values.asNameMap()[name];
         if (face == null) continue;
         final pool = poolByEntryFace[(job.entryId, face)];
-        // A ready manual or LLM pool is already usable; its stale job is not
-        // a failure the user needs to act on.
-        if (pool != null &&
-            pool.status == DecoyPoolStatus.ready.stored &&
-            pool.source != DecoySources.fallback) {
-          continue;
-        }
+        // A ready pool is already usable; its failed upgrade is not a failure
+        // the user needs to act on.
+        if (pool?.status == DecoyPoolStatus.ready.stored) continue;
         failedByEntry.putIfAbsent(job.entryId, () => <Face>{}).add(face);
       }
     }

@@ -48,6 +48,7 @@ class FillDecoyPools {
     final generation = expectedGeneration ?? decoys.dataGeneration;
     final faces = (answerFaces ?? await decoys.answerFacesFor(entry.id))
         .toSet();
+    var attempted = false;
     var failed = false;
 
     for (final face in faces) {
@@ -55,6 +56,7 @@ class FillDecoyPools {
       try {
         final pool = await decoys.poolFor(entry.id, face);
         if (!regenerate && pool?.isReady == true) continue;
+        attempted = true;
 
         final attempt = await _attempt(
           entry,
@@ -115,6 +117,7 @@ class FillDecoyPools {
       entry.id,
       at,
       faces: faces,
+      attempted: attempted,
       failed: failed,
       expectedGeneration: generation,
     );
@@ -341,6 +344,7 @@ class FillDecoyPools {
     DateTime now, {
     required Set<Face> faces,
     required bool failed,
+    bool attempted = true,
     int? expectedGeneration,
   }) async {
     if (expectedGeneration != null &&
@@ -354,9 +358,13 @@ class FillDecoyPools {
     }
     final tracked = {...(job?.faces ?? const <Face>[]), ...faces};
     final pending = <Face>[];
+    var upgradeable = false;
     for (final face in tracked) {
       final pool = await decoys.poolFor(entryId, face);
       if (pool?.isReady != true) pending.add(face);
+      if (pool != null && DecoySources.isUpgradeable(pool.source, face)) {
+        upgradeable = true;
+      }
     }
     if (expectedGeneration != null &&
         decoys.dataGeneration != expectedGeneration) {
@@ -370,6 +378,11 @@ class FillDecoyPools {
           expectedGeneration: expectedGeneration,
         );
       }
+      return;
+    }
+    // Nothing was filled here, so the job is backing off after a failed LLM
+    // upgrade. Resetting it would pay for the same failure at every app start.
+    if (!attempted && job.attempts > 0 && (pending.isNotEmpty || upgradeable)) {
       return;
     }
     if (pending.isEmpty) {

@@ -1256,7 +1256,7 @@ abstract class AppLocalizations {
   /// No description provided for @dailyCapReached.
   ///
   /// In id, this message translates to:
-  /// **'Batas harian tercapai. Tugas dijeda sampai besok.'**
+  /// **'Batas harian tercapai. Permintaan AI bisa dilanjutkan besok.'**
   String get dailyCapReached;
 
   /// No description provided for @taskRouting.

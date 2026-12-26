@@ -274,7 +274,7 @@ void main() {
     expect((await entries.all(deckId)).single.cards, hasLength(2));
   });
 
-  test('a failed upgrade job surfaces a ready fallback pool', () async {
+  test('only an unusable pool surfaces a failed upgrade job', () async {
     const entry = Entry(
       id: 0,
       kanji: '猫',
@@ -313,8 +313,12 @@ void main() {
       ),
     );
 
-    final stored = (await entries.all(deckId)).single;
-    expect(stored.failedPools, {Face.gloss});
+    expect((await entries.all(deckId)).single.failedPools, isEmpty);
+
+    await db
+        .update(db.decoyPools)
+        .write(const DecoyPoolsCompanion(status: Value('pending')));
+    expect((await entries.all(deckId)).single.failedPools, {Face.gloss});
   });
 
   test('all only lists Entries of the requested Deck', () async {

@@ -669,7 +669,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get dailyCapReached =>
-      'Batas harian tercapai. Tugas dijeda sampai besok.';
+      'Batas harian tercapai. Permintaan AI bisa dilanjutkan besok.';
 
   @override
   String get taskRouting => 'Perutean tugas';

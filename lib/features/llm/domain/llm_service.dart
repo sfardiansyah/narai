@@ -25,7 +25,6 @@ class LlmService implements LlmClient, LlmConnectionTester {
     DateTime Function()? clock,
     List<Duration>? retryDelays,
     Future<void> Function(Duration)? delay,
-    this.onCapReached,
   }) : _clock = clock ?? DateTime.now,
        _retryDelays =
            retryDelays ??
@@ -38,9 +37,6 @@ class LlmService implements LlmClient, LlmConnectionTester {
   final DateTime Function() _clock;
   final List<Duration> _retryDelays;
   final Future<void> Function(Duration) _delay;
-
-  /// Called when a cap stopped every provider that could serve a request.
-  final Future<void> Function()? onCapReached;
 
   @override
   Future<LlmResponse> complete(LlmRequest request) async {
@@ -168,15 +164,12 @@ class LlmService implements LlmClient, LlmConnectionTester {
         providerId: needsConsent.id,
       );
     }
-    if (capped != null) {
-      await onCapReached?.call();
-      if (lastFailure == null) {
-        throw LlmFailure(
-          LlmFailureKind.capped,
-          'Daily limit reached for ${capped.label}. Jobs are paused until '
-          'tomorrow.',
-        );
-      }
+    if (capped != null && lastFailure == null) {
+      throw LlmFailure(
+        LlmFailureKind.capped,
+        'Daily limit reached for ${capped.label}. AI requests can resume '
+        'tomorrow.',
+      );
     }
     throw lastFailure ??
         const LlmFailure(

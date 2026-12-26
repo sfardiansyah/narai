@@ -430,7 +430,7 @@ void main() {
     );
     expect(find.textContaining('Decoy generation'), findsOneWidget);
     expect(
-      find.text('Daily cap reached. Jobs are paused until tomorrow.'),
+      find.text('Daily cap reached. AI requests can resume tomorrow.'),
       findsOneWidget,
     );
   });

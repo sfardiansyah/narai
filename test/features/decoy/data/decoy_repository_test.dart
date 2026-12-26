@@ -19,7 +19,7 @@ void main() {
 
   tearDown(() => db.close());
 
-  test('pauseJobs holds jobs until its next retry time', () async {
+  test('a job an older version paused resumes at its retry time', () async {
     final deck = await seedDeck(db);
     final entryId = await db
         .into(db.entries)
@@ -36,7 +36,14 @@ void main() {
     await decoys.enqueueJob(entryId, [Face.gloss]);
     final tomorrow = DateTime(2026, 12, 13);
 
-    await decoys.pauseJobs(tomorrow);
+    await db
+        .update(db.generationJobs)
+        .write(
+          GenerationJobsCompanion(
+            status: const Value('paused'),
+            nextRetryAt: Value(tomorrow),
+          ),
+        );
 
     expect(await decoys.dueJobs(DateTime(2026, 12, 12, 23)), isEmpty);
     final resumed = await decoys.dueJobs(tomorrow);

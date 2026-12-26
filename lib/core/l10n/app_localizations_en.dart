@@ -670,7 +670,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dailyCapReached =>
-      'Daily cap reached. Jobs are paused until tomorrow.';
+      'Daily cap reached. AI requests can resume tomorrow.';
 
   @override
   String get taskRouting => 'Task routing';

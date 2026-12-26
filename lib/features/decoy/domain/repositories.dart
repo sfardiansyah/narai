@@ -67,8 +67,4 @@ abstract interface class DecoyRepository {
 
   /// The earliest backoff among upgradeable pools, or null when none waits.
   Future<DateTime?> nextUpgradeRetryAt();
-
-  /// Holds pending and failed jobs until [until], when the provider's daily
-  /// cap has reset.
-  Future<void> pauseJobs(DateTime until);
 }

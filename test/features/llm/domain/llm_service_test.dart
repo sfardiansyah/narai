@@ -167,7 +167,6 @@ void main() {
     Map<int, String>? keys,
     List<Duration> retryDelays = const [],
     Future<void> Function(Duration)? delay,
-    Future<void> Function()? onCapReached,
   }) => LlmService(
     repository: repository,
     keys: _FakeKeys(keys ?? {1: 'key-1', 2: 'key-2'}),
@@ -175,7 +174,6 @@ void main() {
     clock: () => DateTime(2026, 12, 12, 10),
     retryDelays: retryDelays,
     delay: delay,
-    onCapReached: onCapReached,
   );
 
   const request = LlmRequest(
@@ -384,7 +382,6 @@ void main() {
 
   test('the spending cap is rechecked before retrying a bad reply', () async {
     final repo = repository(providers: [_provider(1, tokenCap: 10)]);
-    var pauses = 0;
     final adapter = _FakeAdapter(
       (_) async => const LlmResponse(
         text: 'not json',
@@ -395,18 +392,12 @@ void main() {
 
     await expectLater(
       EnrichEntry(
-        service(
-          repo,
-          {1: adapter},
-          retryDelays: const [Duration.zero],
-          onCapReached: () async => pauses++,
-        ),
+        service(repo, {1: adapter}, retryDelays: const [Duration.zero]),
       ).call(word: '猫', reading: 'ねこ', language: GlossLanguage.id),
       throwsA(isA<LlmFailure>()),
     );
     expect(adapter.requests, hasLength(1));
     expect(repo.recorded, hasLength(1));
-    expect(pauses, 1);
   });
 
   test('a permanent failure is not retried in later chain rounds', () async {
@@ -668,10 +659,9 @@ void main() {
         ],
       },
     );
-    var pauses = 0;
 
     await expectLater(
-      service(repo, {}, onCapReached: () async => pauses++).complete(request),
+      service(repo, {}).complete(request),
       throwsA(
         isA<LlmFailure>()
             .having((failure) => failure.kind, 'kind', LlmFailureKind.capped)
@@ -682,7 +672,6 @@ void main() {
             ),
       ),
     );
-    expect(pauses, 1);
   });
 
   test('a verify route picks its provider and cheaper model first', () async {
@@ -805,7 +794,6 @@ void main() {
           usage: LlmTokenUsage(input: 500, output: 100),
         ),
       );
-      var capReached = 0;
 
       await expectLater(
         service(
@@ -813,14 +801,12 @@ void main() {
           {1: adapter},
           keys: const {1: 'key-1'},
           retryDelays: const [Duration.zero, Duration.zero, Duration.zero],
-          onCapReached: () async => capReached++,
         ).complete(const LlmRequest(task: LlmTask.decoys, prompt: 'x')),
         throwsA(isA<LlmFailure>()),
       );
 
       expect(adapter.requests, hasLength(2));
       expect(repo.recorded.map((row) => row.usage.total), [600, 600]);
-      expect(capReached, 1);
     },
   );
 }

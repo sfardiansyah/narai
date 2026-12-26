@@ -389,7 +389,7 @@
       }
     }
   },
-  "dailyCapReached": "Batas harian tercapai. Tugas dijeda sampai besok.",
+  "dailyCapReached": "Batas harian tercapai. Permintaan AI bisa dilanjutkan besok.",
   "taskRouting": "Perutean tugas",
   "taskRoutingHelp": "Pilih penyedia untuk tiap tugas. Biarkan model kosong untuk memakai bawaan penyedia; model verifikasi yang lebih murah disarankan.",
   "routeAutomatic": "Otomatis (prioritas penyedia)",

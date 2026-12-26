@@ -8,6 +8,11 @@ abstract final class DecoySources {
   static const dictionary = 'dictionary';
   static const deterministic = 'deterministic';
   static const llm = 'llm';
+
+  /// Whether the LLM may replace a [face] pool that came from [source].
+  static bool isUpgradeable(String source, Face face) =>
+      face != Face.reading && source == fallback ||
+      face == Face.kanji && source == dictionary;
 }
 
 /// The lifecycle of a Decoy Pool. Only [ready] pools may enter a Review.

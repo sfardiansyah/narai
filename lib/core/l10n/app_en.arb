@@ -347,7 +347,7 @@
       }
     }
   },
-  "dailyCapReached": "Daily cap reached. Jobs are paused until tomorrow.",
+  "dailyCapReached": "Daily cap reached. AI requests can resume tomorrow.",
   "taskRouting": "Task routing",
   "taskRoutingHelp": "Choose a provider per task. Leave the model blank to use the provider's default; a cheaper verify model is a good idea.",
   "routeAutomatic": "Automatic (provider priority)",

@@ -9,6 +9,7 @@ import 'package:narai/features/deck/domain/gloss_language.dart';
 import 'package:narai/features/decoy/data/decoy_repository.dart';
 import 'package:narai/features/decoy/domain/decoy_pool.dart';
 import 'package:narai/features/decoy/domain/decoy_validator.dart';
+import 'package:narai/features/decoy/domain/fill_decoy_pools.dart';
 import 'package:narai/features/decoy/domain/upgrade_decoy_pools.dart';
 import 'package:narai/features/dictionary/domain/dictionary.dart';
 import 'package:narai/features/llm/domain/llm.dart';
@@ -949,6 +950,81 @@ void main() {
       }),
     );
     await expectFailure('鳥', 'とり', 'burung', (_) => 'not json');
+  });
+
+  test('one malformed kanji reply does not cost the other Entries', () async {
+    final entry = await addEntry('猫', 'ねこ', 'kucing');
+    final others = [
+      await addEntry('犬', 'いぬ', 'anjing'),
+      await addEntry('鳥', 'とり', 'burung'),
+    ];
+    for (final saved in [entry, ...others]) {
+      await savePool(saved, Face.kanji);
+    }
+
+    await UpgradeDecoyPools(
+      decoys: decoys,
+      llm: _FixedClient(
+        jsonEncode({
+          '${entry.id}': [
+            ['描', '狛', '犯', '狩', '狐'],
+          ],
+          '${others[0].id}': 'not positions',
+          '${others[1].id}': ['not alternatives'],
+        }),
+      ),
+      readings: const _NoReadings(),
+    ).run(now);
+
+    final pool = (await decoys.poolFor(entry.id, Face.kanji))!;
+    expect(pool.source, DecoySources.llm);
+    expect(pool.isReady, isTrue);
+    for (final other in others) {
+      expect((await decoys.jobFor(other.id))?.attempts, 1);
+    }
+  });
+
+  test('a failing upgrade keeps backing off across app starts', () async {
+    final entry = await addEntry('猫', 'ねこ', 'kucing');
+    await savePool(
+      entry,
+      Face.gloss,
+      items: const ['anjing', 'burung', 'ikan'],
+      status: DecoyPoolStatus.ready,
+    );
+    for (final (face, items) in const [
+      (Face.kanji, ['描', '狛', '犯']),
+      (Face.reading, ['ねご', 'ぬこ', 'めこ']),
+    ]) {
+      await savePool(
+        entry,
+        face,
+        source: DecoySources.manual,
+        items: items,
+        status: DecoyPoolStatus.ready,
+      );
+    }
+    final client = _BatchClient(
+      failure: const LlmFailure(LlmFailureKind.network, 'down'),
+    );
+
+    // Every start is an hour later: past the 1 to 32 minute waits, but not
+    // past the 64 minutes the seventh failure asks for.
+    for (var start = 0; start < 8; start++) {
+      final at = now.add(Duration(hours: start));
+      await FillDecoyPools(
+        decoys: decoys,
+        readings: const _NoReadings(),
+      ).retryDue(at);
+      await UpgradeDecoyPools(
+        decoys: decoys,
+        llm: client,
+        readings: const _NoReadings(),
+      ).run(at);
+    }
+
+    expect(client.requests, hasLength(7));
+    expect((await decoys.jobFor(entry.id))?.attempts, 7);
   });
 
   test('never upgrades manual kanji pools', () async {
