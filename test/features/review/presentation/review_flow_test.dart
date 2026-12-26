@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart'
     show Icons, LinearProgressIndicator, SnackBar;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show ListTile;
 import 'package:narai/core/database/database.dart';
 import 'package:narai/features/deck/data/deck_repository.dart';
 import 'package:narai/features/note/data/entry_repository.dart';
@@ -472,6 +473,13 @@ void main() {
     expect(geometry('猫'), prompt);
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
+
+    // Each attempt stacks its answer under its prompt, with the Grade beside.
+    final first = find.byType(ListTile).first;
+    Rect inFirst(String text) =>
+        tester.getRect(find.descendant(of: first, matching: find.text(text)));
+    expect(inFirst('kucing').top, greaterThanOrEqualTo(inFirst('猫').bottom));
+    expect(inFirst('Again').left, greaterThan(inFirst('kucing').right));
 
     // Both attempts are listed; the wrong one comes first.
     expect(

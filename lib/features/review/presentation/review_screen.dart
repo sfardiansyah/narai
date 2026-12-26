@@ -636,7 +636,6 @@ class _RecapView extends ConsumerWidget {
                 ...recap.answers.where((answer) => answer.review.correct),
               ])
                 ListTile(
-                  dense: true,
                   contentPadding: EdgeInsets.zero,
                   leading: answer.review.correct
                       ? Icon(
@@ -649,30 +648,23 @@ class _RecapView extends ConsumerWidget {
                           color: context.semanticColors.incorrect,
                           semanticLabel: l10n.wrongAnswer,
                         ),
-                  title: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: answer.card.prompt,
-                          style: _faceStyle(
-                            answer.card.card.promptFace,
-                            questionFamily,
-                          ),
-                        ),
-                        const TextSpan(text: ' → '),
-                        TextSpan(
-                          text: answer.card.answer,
-                          style: _faceStyle(
-                            answer.card.card.answerFace,
-                            questionFamily,
-                          ),
-                        ),
-                      ],
+                  title: Text(
+                    answer.card.prompt,
+                    style: _faceStyle(
+                      answer.card.card.promptFace,
+                      questionFamily,
                     ),
                   ),
                   subtitle: Text(
+                    answer.card.answer,
+                    style: _faceStyle(
+                      answer.card.card.answerFace,
+                      questionFamily,
+                    ),
+                  ),
+                  trailing: Text(
                     _gradeLabel(l10n, answer.review.grade),
-                    style: TextStyle(
+                    style: theme.textTheme.labelMedium?.copyWith(
                       color: _gradeColor(
                         context.semanticColors,
                         answer.review.grade,
@@ -745,7 +737,11 @@ class _FinishedView extends ConsumerWidget {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                Icons.task_alt_rounded,
+                switch (reason) {
+                  ReviewEndReason.noCards => Icons.event_available_outlined,
+                  ReviewEndReason.dailyLimit => Icons.hourglass_bottom_rounded,
+                  ReviewEndReason.ended => Icons.task_alt_rounded,
+                },
                 size: 32,
                 color: scheme.primary,
               ),
