@@ -293,6 +293,28 @@
   "llmProvidersEmpty": "Belum ada penyedia. Tambahkan satu untuk membuat pengecoh arti.",
   "addProvider": "Tambah penyedia",
   "editProvider": "Ubah penyedia",
+  "deleteEntry": "Hapus entri",
+  "deleteEntryConfirm": "Hapus {word}? Kartu, pengecoh, dan riwayat ulasannya ikut dihapus permanen.",
+  "@deleteEntryConfirm": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteDeck": "Hapus dek",
+  "deleteDeckConfirm": "Hapus {name}? {count} entri di dalamnya dan riwayat ulasannya ikut dihapus permanen. Untuk menyimpan salinan, ekspor basis data di Pengaturan dulu.",
+  "@deleteDeckConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteError": "Gagal menghapus.",
   "deleteProvider": "Hapus penyedia",
   "deleteProviderConfirm": "Hapus {label}? Kunci API dan catatan penggunaannya ikut dihapus.",
   "@deleteProviderConfirm": {

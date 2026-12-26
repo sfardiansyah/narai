@@ -18,6 +18,9 @@ abstract interface class DeckRepository {
 
   Future<Deck?> byId(int id);
 
+  /// Permanently removes the Deck with everything its Entries hold.
+  Future<void> delete(int deckId);
+
   /// Saves the enabled [directions], adds the Cards existing Entries lack for
   /// them, and queues their missing Decoy Pools. Returns how many Cards were
   /// added.

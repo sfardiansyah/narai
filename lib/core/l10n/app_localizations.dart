@@ -1043,6 +1043,36 @@ abstract class AppLocalizations {
   /// **'Ubah penyedia'**
   String get editProvider;
 
+  /// No description provided for @deleteEntry.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus entri'**
+  String get deleteEntry;
+
+  /// No description provided for @deleteEntryConfirm.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus {word}? Kartu, pengecoh, dan riwayat ulasannya ikut dihapus permanen.'**
+  String deleteEntryConfirm(String word);
+
+  /// No description provided for @deleteDeck.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus dek'**
+  String get deleteDeck;
+
+  /// No description provided for @deleteDeckConfirm.
+  ///
+  /// In id, this message translates to:
+  /// **'Hapus {name}? {count} entri di dalamnya dan riwayat ulasannya ikut dihapus permanen. Untuk menyimpan salinan, ekspor basis data di Pengaturan dulu.'**
+  String deleteDeckConfirm(String name, int count);
+
+  /// No description provided for @deleteError.
+  ///
+  /// In id, this message translates to:
+  /// **'Gagal menghapus.'**
+  String get deleteError;
+
   /// No description provided for @deleteProvider.
   ///
   /// In id, this message translates to:

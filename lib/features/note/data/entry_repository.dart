@@ -12,6 +12,40 @@ import '../domain/face.dart';
 import '../domain/repositories.dart';
 import 'entry_row.dart';
 
+/// Removes the Entries matching [filter] and every row that belongs to them.
+/// The LLM cache stays: it is kept per word, so adding one again is free.
+Future<void> deleteEntries(
+  AppDatabase db,
+  Expression<bool> Function($EntriesTable entry) filter,
+) => db.transaction(() async {
+  final entries = db.selectOnly(db.entries)
+    ..addColumns([db.entries.id])
+    ..where(filter(db.entries));
+  final pools = db.selectOnly(db.decoyPools)
+    ..addColumns([db.decoyPools.id])
+    ..where(db.decoyPools.entryId.isInQuery(entries));
+  final cards = db.selectOnly(db.cards)
+    ..addColumns([db.cards.id])
+    ..where(db.cards.entryId.isInQuery(entries));
+
+  await (db.delete(
+    db.decoyReports,
+  )..where((report) => report.poolId.isInQuery(pools))).go();
+  await (db.delete(
+    db.decoyPools,
+  )..where((pool) => pool.entryId.isInQuery(entries))).go();
+  await (db.delete(
+    db.reviewLogs,
+  )..where((log) => log.cardId.isInQuery(cards))).go();
+  await (db.delete(
+    db.cards,
+  )..where((card) => card.entryId.isInQuery(entries))).go();
+  await (db.delete(
+    db.generationJobs,
+  )..where((job) => job.entryId.isInQuery(entries))).go();
+  await (db.delete(db.entries)..where(filter)).go();
+});
+
 class DriftEntryRepository implements EntryRepository {
   const DriftEntryRepository(this.db);
 
@@ -260,6 +294,10 @@ class DriftEntryRepository implements EntryRepository {
         ),
     ];
   }
+
+  @override
+  Future<void> delete(int entryId) =>
+      deleteEntries(db, (entry) => entry.id.equals(entryId));
 
   Future<GlossLanguage> _languageFor(int deckId) async {
     final deck = await (db.select(

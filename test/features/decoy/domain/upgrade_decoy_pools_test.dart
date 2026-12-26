@@ -1331,4 +1331,27 @@ void main() {
     expect(pool.source, DecoySources.llm);
     expect(pool.decoys, ['merah', 'biru', 'hijau']);
   });
+
+  test('ignores a reply for an Entry deleted meanwhile', () async {
+    final entry = await addEntry('猫', 'ねこ', 'kucing');
+    await savePool(entry, Face.gloss);
+    final client = _PendingLlmClient();
+    final running = UpgradeDecoyPools(
+      decoys: decoys,
+      llm: client,
+      readings: const _NoReadings(),
+    ).run(now);
+    await client.started.future;
+
+    await entries.delete(entry.id);
+    client.finish(
+      jsonEncode({
+        '${entry.id}': const ['anjing', 'burung', 'ikan', 'batu', 'api'],
+      }),
+    );
+    await running;
+
+    expect(await db.select(db.decoyPools).get(), isEmpty);
+    expect(await db.select(db.generationJobs).get(), isEmpty);
+  });
 }

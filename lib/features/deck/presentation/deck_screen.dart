@@ -12,14 +12,15 @@ import '../../note/domain/card.dart' as domain;
 import '../../note/domain/entry.dart';
 import '../../note/domain/face.dart';
 import '../../note/domain/repositories.dart';
+import '../../review/presentation/providers.dart';
 import '../../settings/domain/settings.dart';
 import '../../settings/presentation/providers.dart';
 import 'providers.dart';
 import '../domain/deck.dart';
 
-enum _DeckAction { settings, regenerate, about }
+enum _DeckAction { settings, regenerate, about, delete }
 
-enum _EntryAction { edit, regenerate }
+enum _EntryAction { edit, regenerate, delete }
 
 class DeckScreen extends ConsumerWidget {
   const DeckScreen({super.key, required this.deck});
@@ -55,6 +56,10 @@ class DeckScreen extends ConsumerWidget {
               PopupMenuItem(
                 value: _DeckAction.about,
                 child: Text(l10n.attributionTitle),
+              ),
+              PopupMenuItem(
+                value: _DeckAction.delete,
+                child: Text(l10n.deleteDeck),
               ),
             ],
           ),
@@ -123,6 +128,7 @@ class DeckScreen extends ConsumerWidget {
                     },
                     onRegenerate: (entry) =>
                         _regenerateEntry(context, ref, current, entry),
+                    onDelete: (entry) => _deleteEntry(context, ref, entry),
                   ),
           ),
         ),
@@ -151,7 +157,103 @@ class DeckScreen extends ConsumerWidget {
         await _regenerateDeck(context, ref, current);
       case _DeckAction.about:
         await Navigator.of(context).pushNamed(Routes.attribution);
+      case _DeckAction.delete:
+        await _deleteDeck(context, ref, current);
     }
+  }
+
+  Future<void> _deleteEntry(
+    BuildContext context,
+    WidgetRef ref,
+    Entry entry,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    if (!await _confirmDelete(
+          context,
+          title: l10n.deleteEntry,
+          body: l10n.deleteEntryConfirm(entry.kanji),
+        ) ||
+        !context.mounted) {
+      return;
+    }
+    try {
+      await ref.read(entryRepositoryProvider).delete(entry.id);
+      if (!context.mounted) return;
+      ref.invalidate(entriesProvider(deck.id));
+      _afterDelete(ref);
+    } catch (_) {
+      if (context.mounted) _showDeleteError(context, l10n);
+    }
+  }
+
+  Future<void> _deleteDeck(
+    BuildContext context,
+    WidgetRef ref,
+    Deck deck,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final entries = await ref.read(entriesProvider(deck.id).future);
+      if (!context.mounted ||
+          !await _confirmDelete(
+            context,
+            title: l10n.deleteDeck,
+            body: l10n.deleteDeckConfirm(deck.name, entries.length),
+          ) ||
+          !context.mounted) {
+        return;
+      }
+      await ref.read(deckRepositoryProvider).delete(deck.id);
+      if (!context.mounted) return;
+      _afterDelete(ref);
+      // The deck list reloads when this screen closes.
+      Navigator.of(context).pop();
+    } catch (_) {
+      if (context.mounted) _showDeleteError(context, l10n);
+    }
+  }
+
+  /// A planned reminder may count Cards that no longer exist.
+  void _afterDelete(WidgetRef ref) {
+    ref.invalidate(reviewCountProvider);
+    final reminders = ref.read(reminderServiceProvider);
+    if (reminders == null) return;
+    unawaited(
+      ref
+          .read(appSettingsProvider.future)
+          .then(reminders.sync)
+          .catchError((_) {}),
+    );
+  }
+
+  void _showDeleteError(BuildContext context, AppLocalizations l10n) =>
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.deleteError)));
+
+  Future<bool> _confirmDelete(
+    BuildContext context, {
+    required String title,
+    required String body,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+          ),
+          FilledButton(
+            key: const Key('deck.confirmDelete'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(title),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
   }
 
   Future<void> _regenerateDeck(
@@ -215,12 +317,14 @@ class _EntryList extends StatefulWidget {
     required this.questionFamily,
     required this.onEdit,
     required this.onRegenerate,
+    required this.onDelete,
   });
 
   final List<EntryWithCards> entries;
   final String? questionFamily;
   final ValueChanged<Entry> onEdit;
   final ValueChanged<Entry> onRegenerate;
+  final ValueChanged<Entry> onDelete;
 
   @override
   State<_EntryList> createState() => _EntryListState();
@@ -286,6 +390,7 @@ class _EntryListState extends State<_EntryList> {
                         questionFamily: widget.questionFamily,
                         onEdit: () => widget.onEdit(entry),
                         onRegenerate: () => widget.onRegenerate(entry),
+                        onDelete: () => widget.onDelete(entry),
                       ),
                     );
                   },
@@ -304,6 +409,7 @@ class _EntryTile extends StatelessWidget {
     required this.questionFamily,
     required this.onEdit,
     required this.onRegenerate,
+    required this.onDelete,
   });
 
   final Entry entry;
@@ -312,6 +418,7 @@ class _EntryTile extends StatelessWidget {
   final String? questionFamily;
   final VoidCallback onEdit;
   final VoidCallback onRegenerate;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -361,6 +468,7 @@ class _EntryTile extends StatelessWidget {
                     onSelected: (action) => switch (action) {
                       _EntryAction.edit => onEdit(),
                       _EntryAction.regenerate => onRegenerate(),
+                      _EntryAction.delete => onDelete(),
                     },
                     itemBuilder: (context) => [
                       PopupMenuItem(
@@ -370,6 +478,10 @@ class _EntryTile extends StatelessWidget {
                       PopupMenuItem(
                         value: _EntryAction.regenerate,
                         child: Text(l10n.regenerateDecoys),
+                      ),
+                      PopupMenuItem(
+                        value: _EntryAction.delete,
+                        child: Text(l10n.deleteEntry),
                       ),
                     ],
                   ),

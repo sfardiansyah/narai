@@ -81,7 +81,8 @@ class DriftDecoyRepository implements DecoyRepository {
       });
       return await statement.write(values) > 0;
     }
-    if (replaceSource != null) return false;
+    // The Entry may have been deleted while its Decoys were being made.
+    if (replaceSource != null || !await _entryExists(entryId)) return false;
     await db
         .into(db.decoyPools)
         .insert(
@@ -121,6 +122,7 @@ class DriftDecoyRepository implements DecoyRepository {
   @override
   Future<List<Entry>> entriesInDeck(int deckId) async {
     final language = await _languageFor(deckId);
+    if (language == null) return const [];
     final rows = await (db.select(
       db.entries,
     )..where((entry) => entry.deckId.equals(deckId))).get();
@@ -144,6 +146,7 @@ class DriftDecoyRepository implements DecoyRepository {
     final deckId = row.deckId;
     if (deckId == null) return null;
     final language = await _languageFor(deckId);
+    if (language == null) return null;
     return EntryWithDeck(entry: entryFromRow(row, language), deckId: deckId);
   }
 
@@ -167,14 +170,17 @@ class DriftDecoyRepository implements DecoyRepository {
     if (expectedGeneration != null && db.dataGeneration != expectedGeneration) {
       return Future.value();
     }
-    return db
-        .into(db.generationJobs)
-        .insert(
-          GenerationJobsCompanion.insert(
-            entryId: entryId,
-            faces: faces.map((face) => face.name).join(','),
-          ),
-        );
+    return db.transaction(() async {
+      if (!await _entryExists(entryId)) return;
+      await db
+          .into(db.generationJobs)
+          .insert(
+            GenerationJobsCompanion.insert(
+              entryId: entryId,
+              faces: faces.map((face) => face.name).join(','),
+            ),
+          );
+    });
   }
 
   @override
@@ -274,11 +280,18 @@ class DriftDecoyRepository implements DecoyRepository {
           ))
           .get();
 
-  Future<GlossLanguage> _languageFor(int deckId) async {
+  Future<bool> _entryExists(int id) async =>
+      await (db.select(
+        db.entries,
+      )..where((entry) => entry.id.equals(id))).getSingleOrNull() !=
+      null;
+
+  /// Null once the Deck has been deleted.
+  Future<GlossLanguage?> _languageFor(int deckId) async {
     final deck = await (db.select(
       db.decks,
-    )..where((deck) => deck.id.equals(deckId))).getSingle();
-    return GlossLanguage.values.byName(deck.glossLang);
+    )..where((deck) => deck.id.equals(deckId))).getSingleOrNull();
+    return deck == null ? null : GlossLanguage.values.byName(deck.glossLang);
   }
 
   DecoyPool _toPool(DecoyPoolRow row) => DecoyPool(

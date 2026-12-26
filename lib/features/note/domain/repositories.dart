@@ -43,4 +43,7 @@ abstract interface class EntryRepository {
   );
 
   Future<List<EntryWithCards>> all(int deckId);
+
+  /// Permanently removes the Entry with its Cards, Review history and Decoys.
+  Future<void> delete(int entryId);
 }

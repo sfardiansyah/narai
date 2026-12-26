@@ -546,6 +546,25 @@ class AppLocalizationsId extends AppLocalizations {
   String get editProvider => 'Ubah penyedia';
 
   @override
+  String get deleteEntry => 'Hapus entri';
+
+  @override
+  String deleteEntryConfirm(String word) {
+    return 'Hapus $word? Kartu, pengecoh, dan riwayat ulasannya ikut dihapus permanen.';
+  }
+
+  @override
+  String get deleteDeck => 'Hapus dek';
+
+  @override
+  String deleteDeckConfirm(String name, int count) {
+    return 'Hapus $name? $count entri di dalamnya dan riwayat ulasannya ikut dihapus permanen. Untuk menyimpan salinan, ekspor basis data di Pengaturan dulu.';
+  }
+
+  @override
+  String get deleteError => 'Gagal menghapus.';
+
+  @override
   String get deleteProvider => 'Hapus penyedia';
 
   @override

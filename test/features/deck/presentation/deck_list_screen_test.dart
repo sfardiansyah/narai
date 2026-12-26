@@ -17,6 +17,7 @@ import 'package:narai/features/note/domain/face.dart';
 import 'package:narai/features/review/data/review_repository.dart';
 import 'package:narai/features/review/data/study_repository.dart';
 import 'package:narai/features/settings/data/settings_repository.dart';
+import 'package:narai/features/settings/domain/reminder.dart';
 
 import '../../../support/seed.dart';
 
@@ -34,7 +35,10 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<void> pumpApp(WidgetTester tester) async {
+  Future<void> pumpApp(
+    WidgetTester tester, {
+    ReminderService? reminders,
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -45,6 +49,7 @@ void main() {
           settingsRepositoryProvider.overrideWithValue(
             DriftSettingsRepository(db),
           ),
+          reminderServiceProvider.overrideWithValue(reminders),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -187,4 +192,75 @@ void main() {
     expect(find.text('0 jatuh tempo'), findsOneWidget);
     expect(find.byKey(Key('deck.review.${deck.id}')), findsNothing);
   });
+
+  testWidgets('an Entry and its Deck are deleted only once confirmed', (
+    tester,
+  ) async {
+    await seedReviewableEntry(db);
+    final scheduler = _CountingScheduler();
+    await pumpApp(
+      tester,
+      reminders: ReminderService(
+        study: DriftStudyRepository(db),
+        scheduler: scheduler,
+      ),
+    );
+    await tester.tap(find.text('Test deck'));
+    await tester.pumpAndSettle();
+
+    Future<void> choose(Finder menu, String action) async {
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+    }
+
+    final confirm = find.byKey(const Key('deck.confirmDelete'));
+    final entryMenu = find.byKey(const Key('entry.menu.1'));
+    final deckMenu = find.byKey(const Key('deck.menu'));
+
+    await choose(entryMenu, 'Hapus entri');
+    expect(find.textContaining('Hapus 猫?'), findsOneWidget);
+    await tester.tap(find.byType(TextButton).last);
+    await tester.pumpAndSettle();
+    expect(await db.select(db.entries).get(), hasLength(1));
+
+    await choose(deckMenu, 'Hapus dek');
+    expect(find.textContaining('Hapus Test deck? 1 entri'), findsOneWidget);
+    await tester.tap(find.byType(TextButton).last);
+    await tester.pumpAndSettle();
+    expect(await db.select(db.decks).get(), hasLength(1));
+    expect(scheduler.cancelled, 0);
+
+    await choose(entryMenu, 'Hapus entri');
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(find.text('猫'), findsNothing);
+    expect(await db.select(db.entries).get(), isEmpty);
+    expect(scheduler.cancelled, 1);
+
+    await choose(deckMenu, 'Hapus dek');
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(find.text('Belum ada dek. Buat satu untuk mulai.'), findsOneWidget);
+    expect(await db.select(db.decks).get(), isEmpty);
+    expect(scheduler.cancelled, 2);
+  });
+}
+
+class _CountingScheduler implements ReminderScheduler {
+  int cancelled = 0;
+
+  @override
+  Future<void> cancel() async => cancelled++;
+
+  @override
+  Future<bool> ensurePermission({bool request = false}) async => true;
+
+  @override
+  Future<void> schedule(
+    DateTime at, {
+    required int dueCount,
+    required bool daily,
+  }) async {}
 }

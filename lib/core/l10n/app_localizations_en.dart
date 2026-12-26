@@ -547,6 +547,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editProvider => 'Edit provider';
 
   @override
+  String get deleteEntry => 'Delete entry';
+
+  @override
+  String deleteEntryConfirm(String word) {
+    return 'Delete $word? Its cards, decoys and review history are removed for good.';
+  }
+
+  @override
+  String get deleteDeck => 'Delete deck';
+
+  @override
+  String deleteDeckConfirm(String name, int count) {
+    return 'Delete $name? Its $count entries and their review history are removed for good. To keep a copy, export the database in Settings first.';
+  }
+
+  @override
+  String get deleteError => 'Could not delete.';
+
+  @override
   String get deleteProvider => 'Delete provider';
 
   @override

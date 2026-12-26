@@ -251,6 +251,28 @@
   "llmProvidersEmpty": "No providers yet. Add one to generate meaning decoys.",
   "addProvider": "Add provider",
   "editProvider": "Edit provider",
+  "deleteEntry": "Delete entry",
+  "deleteEntryConfirm": "Delete {word}? Its cards, decoys and review history are removed for good.",
+  "@deleteEntryConfirm": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteDeck": "Delete deck",
+  "deleteDeckConfirm": "Delete {name}? Its {count} entries and their review history are removed for good. To keep a copy, export the database in Settings first.",
+  "@deleteDeckConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteError": "Could not delete.",
   "deleteProvider": "Delete provider",
   "deleteProviderConfirm": "Delete {label}? Its API key and usage records are removed.",
   "@deleteProviderConfirm": {

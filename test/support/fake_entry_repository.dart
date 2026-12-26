@@ -51,6 +51,10 @@ class FakeEntryRepository implements EntryRepository {
   }
 
   @override
+  Future<void> delete(int entryId) async =>
+      entries.removeWhere((entry) => entry.id == entryId);
+
+  @override
   Future<List<EntryWithCards>> all(int deckId) async => [
     for (final entry in entries)
       if (deckIds[entry.id] == deckId)

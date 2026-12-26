@@ -88,6 +88,12 @@ class DriftDeckRepository implements DeckRepository {
   }
 
   @override
+  Future<void> delete(int deckId) => db.transaction(() async {
+    await deleteEntries(db, (entry) => entry.deckId.equals(deckId));
+    await (db.delete(db.decks)..where((deck) => deck.id.equals(deckId))).go();
+  });
+
+  @override
   Future<int> saveEnabledDirections(
     int deckId,
     Set<CardDirection> directions,
