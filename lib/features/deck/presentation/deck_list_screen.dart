@@ -6,6 +6,7 @@ import '../../../core/router/routes.dart';
 import '../../../core/widgets/dictionary_banner.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/load_error.dart';
+import '../../../core/widgets/page_body.dart';
 import '../domain/deck.dart';
 import 'labels.dart';
 import 'providers.dart';
@@ -40,7 +41,7 @@ class DeckListScreen extends ConsumerWidget {
               label: Text(l10n.createDeck),
             )
           : null,
-      body: SafeArea(
+      body: PageBody(
         child: Column(
           children: [
             const DictionaryBanner(),

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/widgets/page_body.dart';
 import '../domain/llm.dart';
 import 'labels.dart';
 import 'providers.dart';
@@ -18,7 +19,7 @@ class LlmRoutesScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.taskRouting)),
-      body: SafeArea(
+      body: PageBody(
         child: providers.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, stackTrace) => Center(

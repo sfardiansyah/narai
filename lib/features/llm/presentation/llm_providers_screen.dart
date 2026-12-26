@@ -7,6 +7,7 @@ import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/ai_consent_dialog.dart';
+import '../../../core/widgets/page_body.dart';
 import '../domain/llm.dart';
 import 'labels.dart';
 import 'llm_provider_form_screen.dart';
@@ -46,7 +47,7 @@ class LlmProvidersScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: SafeArea(
+      body: PageBody(
         child: providers.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, stackTrace) => Center(

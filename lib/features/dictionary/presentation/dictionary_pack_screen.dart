@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/widgets/dictionary_banner.dart';
+import '../../../core/widgets/page_body.dart';
 import '../domain/dictionary_release.dart';
 import '../domain/dictionary_status.dart';
 
@@ -37,7 +38,7 @@ class _DictionaryPackScreenState extends ConsumerState<DictionaryPackScreen> {
     if (dictionary == null) return const SizedBox.shrink();
     return Scaffold(
       appBar: AppBar(title: Text(l10n.dictionaryPackTitle)),
-      body: SafeArea(
+      body: PageBody(
         child: StreamBuilder<DictionaryStatus>(
           stream: dictionary.changes,
           builder: (context, _) {

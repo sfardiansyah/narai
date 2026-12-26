@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/widgets/ai_consent_dialog.dart';
+import '../../../core/widgets/page_body.dart';
 import '../domain/llm.dart';
 import 'labels.dart';
 
@@ -260,7 +261,7 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
           ),
         ],
       ),
-      body: SafeArea(
+      body: PageBody(
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [

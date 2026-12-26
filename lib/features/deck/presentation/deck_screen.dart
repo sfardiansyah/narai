@@ -8,6 +8,7 @@ import '../../../core/l10n/app_localizations.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/load_error.dart';
+import '../../../core/widgets/page_body.dart';
 import '../../note/domain/entry.dart';
 import '../../note/domain/repositories.dart';
 import '../../review/presentation/providers.dart';
@@ -70,8 +71,7 @@ class DeckScreen extends ConsumerWidget {
         ],
       ),
       bottomNavigationBar: hasEntries
-          ? SafeArea(
-              top: false,
+          ? PageBody(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: Row(
@@ -103,7 +103,7 @@ class DeckScreen extends ConsumerWidget {
           : null,
       body: ListenableBuilder(
         listenable: fontController,
-        builder: (context, _) => SafeArea(
+        builder: (context, _) => PageBody(
           child: entries.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (error, stackTrace) => LoadError(

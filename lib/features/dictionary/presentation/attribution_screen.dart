@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/widgets/page_body.dart';
 
 /// Names the data sources and licences shipped through the Dictionary Pack.
 class AttributionScreen extends StatelessWidget {
@@ -12,7 +13,7 @@ class AttributionScreen extends StatelessWidget {
     final style = Theme.of(context).textTheme.bodyMedium;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.attributionTitle)),
-      body: SafeArea(
+      body: PageBody(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [

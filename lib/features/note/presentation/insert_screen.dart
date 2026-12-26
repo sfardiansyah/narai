@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/widgets/fold_header.dart';
+import '../../../core/widgets/page_body.dart';
 import '../../../core/widgets/unsaved_changes_scope.dart';
 import '../../deck/domain/deck.dart';
 import '../../dictionary/domain/dictionary.dart';
@@ -365,8 +366,7 @@ class _InsertScreenState extends ConsumerState<InsertScreen> with AiSuggestion {
           padding: EdgeInsets.only(
             bottom: MediaQuery.viewInsetsOf(context).bottom,
           ),
-          child: SafeArea(
-            top: false,
+          child: PageBody(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
               child: OverflowBar(
@@ -391,7 +391,7 @@ class _InsertScreenState extends ConsumerState<InsertScreen> with AiSuggestion {
             ),
           ),
         ),
-        body: SafeArea(
+        body: PageBody(
           child: ListView(
             controller: _scroll,
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),

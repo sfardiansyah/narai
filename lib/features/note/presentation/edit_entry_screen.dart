@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/widgets/fold_header.dart';
+import '../../../core/widgets/page_body.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/unsaved_changes_scope.dart';
 import '../../deck/domain/deck.dart';
@@ -477,7 +478,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
             ),
           ],
         ),
-        body: SafeArea(
+        body: PageBody(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             children: [

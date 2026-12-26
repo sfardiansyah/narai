@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/widgets/page_body.dart';
 import '../domain/deck.dart';
 import 'labels.dart';
 
@@ -65,7 +66,7 @@ class _CreateDeckScreenState extends ConsumerState<CreateDeckScreen> {
           ),
         ],
       ),
-      body: SafeArea(
+      body: PageBody(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
           children: [

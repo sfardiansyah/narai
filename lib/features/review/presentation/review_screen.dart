@@ -9,6 +9,7 @@ import '../../../core/di/providers.dart';
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/widgets/load_error.dart';
+import '../../../core/widgets/page_body.dart';
 import '../../note/domain/face.dart';
 import '../../settings/domain/settings.dart';
 import '../domain/build_session.dart';
@@ -253,7 +254,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
         final questionFamily = fontController.familyFor(_settings.questionFont);
         return Scaffold(
           appBar: AppBar(title: Text(l10n.review)),
-          body: SafeArea(
+          body: PageBody(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
               child: _body(session, questionFamily),
