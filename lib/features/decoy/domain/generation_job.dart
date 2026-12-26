@@ -6,8 +6,9 @@ import '../../note/domain/face.dart';
 const generationMaxAttempts = 3;
 
 /// The backoff after a failed attempt, shared by local fill and LLM upgrades.
+/// It doubles up to one day.
 Duration generationRetryDelay(int attempts) =>
-    Duration(minutes: pow(2, max(0, attempts - 1)).toInt());
+    Duration(minutes: min(24 * 60, 1 << (attempts - 1).clamp(0, 11)));
 
 /// The status a Generation Job gets after [attempts] failed attempts.
 String generationRetryStatus(int attempts) =>

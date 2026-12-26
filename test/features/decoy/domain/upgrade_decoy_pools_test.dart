@@ -10,6 +10,7 @@ import 'package:narai/features/decoy/data/decoy_repository.dart';
 import 'package:narai/features/decoy/domain/decoy_pool.dart';
 import 'package:narai/features/decoy/domain/decoy_validator.dart';
 import 'package:narai/features/decoy/domain/fill_decoy_pools.dart';
+import 'package:narai/features/decoy/domain/repositories.dart';
 import 'package:narai/features/decoy/domain/upgrade_decoy_pools.dart';
 import 'package:narai/features/dictionary/domain/dictionary.dart';
 import 'package:narai/features/llm/domain/llm.dart';
@@ -122,6 +123,64 @@ class _RoundsClient implements LlmClient {
       model: 'fake',
     );
   }
+}
+
+class _FailingClient implements LlmClient {
+  _FailingClient(this.kind);
+
+  final LlmFailureKind Function() kind;
+  int calls = 0;
+
+  @override
+  Future<LlmResponse> complete(LlmRequest request) async {
+    calls++;
+    throw LlmFailure(kind(), 'down');
+  }
+}
+
+class _OneTargetDecoys implements DecoyRepository {
+  static const _entry = Entry(
+    id: 1,
+    kanji: '猫',
+    reading: 'ねこ',
+    gloss: 'kucing',
+    glossLanguage: GlossLanguage.id,
+  );
+
+  @override
+  int get dataGeneration => 0;
+
+  @override
+  Future<List<DecoyUpgradeTarget>> upgradeTargets({
+    required DateTime now,
+    int limit = 20,
+  }) async => const [
+    DecoyUpgradeTarget(
+      entry: _entry,
+      deckId: 1,
+      pool: DecoyPool(
+        id: 1,
+        entryId: 1,
+        answerFace: Face.gloss,
+        lang: 'id',
+        decoys: [],
+        status: DecoyPoolStatus.pending,
+        source: DecoySources.fallback,
+      ),
+    ),
+  ];
+
+  @override
+  Future<List<Entry>> entriesInDeck(int deckId) async => const [_entry];
+
+  @override
+  Future<List<String>> reportedItems(int poolId) async => const [];
+
+  @override
+  Future<DateTime?> nextUpgradeRetryAt() async => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _PendingLlmClient implements LlmClient {
@@ -1005,6 +1064,62 @@ void main() {
     for (final other in others) {
       expect((await decoys.jobFor(other.id))?.attempts, 1);
     }
+  });
+
+  for (final kind in const [
+    LlmFailureKind.auth,
+    LlmFailureKind.rateLimit,
+    LlmFailureKind.server,
+  ]) {
+    test('a ${kind.name} failure stops the run and costs no attempt', () async {
+      for (var index = 0; index < 11; index++) {
+        final entry = await addEntry('猫$index', 'ねこ$index', 'kucing$index');
+        await savePool(entry, Face.gloss);
+      }
+      final down = _BatchClient(failure: LlmFailure(kind, 'down'));
+      await UpgradeDecoyPools(
+        decoys: decoys,
+        llm: down,
+        readings: const _NoReadings(),
+      ).run(now);
+
+      expect(down.requests, hasLength(1));
+      final jobs = await db.select(db.generationJobs).get();
+      expect(jobs.map((job) => job.attempts), everyElement(0));
+      expect(jobs.map((job) => job.nextRetryAt), everyElement(isNull));
+
+      final fixed = _BatchClient(
+        candidates: const ['anjing', 'burung', 'ikan', 'batu', 'api'],
+      );
+      await UpgradeDecoyPools(
+        decoys: decoys,
+        llm: fixed,
+        readings: const _NoReadings(),
+      ).run(now);
+      final pools = await (db.select(
+        db.decoyPools,
+      )..where((pool) => pool.face.equals('gloss'))).get();
+      expect(pools.map((pool) => pool.source), everyElement('llm'));
+    });
+  }
+
+  // A widget test, for its fake clock.
+  testWidgets('a rate-limited run continues by itself', (tester) async {
+    var kind = LlmFailureKind.rateLimit;
+    final client = _FailingClient(() => kind);
+    await UpgradeDecoyPools(
+      decoys: _OneTargetDecoys(),
+      llm: client,
+      readings: const _NoReadings(),
+    ).run(now);
+    expect(client.calls, 1);
+
+    // A rejected key needs the user, so nothing is scheduled after it.
+    kind = LlmFailureKind.auth;
+    await tester.pump(const Duration(minutes: 5));
+    expect(client.calls, 2);
+    await tester.pump(const Duration(hours: 1));
+    expect(client.calls, 2);
   });
 
   test('a failing upgrade keeps backing off across app starts', () async {

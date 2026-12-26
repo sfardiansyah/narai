@@ -233,7 +233,7 @@ class _LlmProviderFormScreenState extends ConsumerState<LlmProviderFormScreen> {
         }
       }
       if (!mounted) return;
-      Navigator.of(context).pop();
+      Navigator.of(context).pop(true);
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);

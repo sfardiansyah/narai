@@ -229,6 +229,18 @@ class DriftDecoyRepository implements DecoyRepository {
   }
 
   @override
+  Future<void> clearRetryWaits() =>
+      (db.update(
+        db.generationJobs,
+      )..where((job) => job.nextRetryAt.isNotNull())).write(
+        const GenerationJobsCompanion(
+          status: Value('pending'),
+          attempts: Value(0),
+          nextRetryAt: Value(null),
+        ),
+      );
+
+  @override
   Future<List<GenerationJob>> dueJobs(DateTime now) async {
     // Versions up to 0.2.1 stored `paused` when the daily cap was reached.
     final rows =

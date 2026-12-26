@@ -55,6 +55,9 @@ abstract interface class DecoyRepository {
     int? expectedGeneration,
   });
 
+  /// Forgets every backoff, so waiting jobs may run at once.
+  Future<void> clearRetryWaits();
+
   Future<List<GenerationJob>> dueJobs(DateTime now);
 
   /// Up to [limit] `fallback` meaning pools or `fallback`/`dictionary` kanji

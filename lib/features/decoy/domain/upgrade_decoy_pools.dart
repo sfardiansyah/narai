@@ -52,6 +52,10 @@ class UpgradeDecoyPools {
 
   Timer? _retryTimer;
 
+  /// How long to wait after a rate limit or an outage at the provider.
+  static const _providerPause = Duration(minutes: 5);
+  bool _providerBusy = false;
+
   /// Static prefixes stay first so provider prompt caching applies.
   static const _meaningSystem =
       'You write wrong multiple-choice answers for a Japanese vocabulary '
@@ -111,6 +115,7 @@ class UpgradeDecoyPools {
 
   Future<void> _run(DateTime now) async {
     final generation = decoys.dataGeneration;
+    _providerBusy = false;
     try {
       await _drain(now, generation);
     } finally {
@@ -144,7 +149,15 @@ class UpgradeDecoyPools {
 
   Future<void> _scheduleRetry(DateTime now) async {
     _retryTimer?.cancel();
-    final retryAt = await decoys.nextUpgradeRetryAt();
+    var retryAt = await decoys.nextUpgradeRetryAt();
+    if (_providerBusy) {
+      final resumeAt = now.add(_providerPause);
+      if (retryAt == null ||
+          !retryAt.isAfter(now) ||
+          resumeAt.isBefore(retryAt)) {
+        retryAt = resumeAt;
+      }
+    }
     if (retryAt == null) return;
     final delay = retryAt.difference(now);
     // A due retry that made no progress was skipped; do not spin on it.
@@ -308,7 +321,12 @@ class UpgradeDecoyPools {
       if (failure.kind != LlmFailureKind.noProvider) {
         _noReply(eligible, face, generation);
       }
-      if (_isProviderUnavailable(failure.kind)) return false;
+      if (_isProviderUnavailable(failure.kind)) {
+        _providerBusy |=
+            failure.kind == LlmFailureKind.rateLimit ||
+            failure.kind == LlmFailureKind.server;
+        return false;
+      }
       await _fail(eligible, face, now, generation);
       return decoys.dataGeneration == generation;
     } catch (_) {
@@ -534,9 +552,14 @@ class UpgradeDecoyPools {
     );
   }
 
+  /// Failures that say nothing about the batch, so its Entries do not back off.
+  /// A network failure is not one: a batch may time out on every attempt.
   static bool _isProviderUnavailable(LlmFailureKind kind) => switch (kind) {
     LlmFailureKind.noProvider ||
     LlmFailureKind.consentRequired ||
+    LlmFailureKind.auth ||
+    LlmFailureKind.rateLimit ||
+    LlmFailureKind.server ||
     LlmFailureKind.capped => true,
     _ => false,
   };

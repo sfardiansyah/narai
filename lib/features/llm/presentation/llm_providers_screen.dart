@@ -109,11 +109,15 @@ class LlmProvidersScreen extends ConsumerWidget {
     WidgetRef ref, [
     LlmProvider? provider,
   ]) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+    final saved = await Navigator.of(context).push(
+      MaterialPageRoute<bool>(
         builder: (_) => LlmProviderFormScreen(provider: provider),
       ),
     );
+    if (saved ?? false) {
+      // New settings may fix what failed, so nothing waits out its backoff.
+      await ref.read(decoyRepositoryProvider)?.clearRetryWaits();
+    }
     ref.invalidate(llmProvidersProvider);
     ref.invalidate(providerUsageProvider);
     _upgradeFallbackDecoys(ref);

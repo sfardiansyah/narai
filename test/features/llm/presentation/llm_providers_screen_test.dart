@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,10 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:narai/core/database/database.dart';
 import 'package:narai/core/di/providers.dart';
 import 'package:narai/core/l10n/app_localizations.dart';
+import 'package:narai/features/decoy/data/decoy_repository.dart';
 import 'package:narai/features/llm/data/llm_repository.dart';
 import 'package:narai/features/llm/domain/llm.dart';
 import 'package:narai/features/llm/domain/repositories.dart';
 import 'package:narai/features/llm/presentation/llm_providers_screen.dart';
+
+import '../../../support/seed.dart';
 
 class _FakeKeys implements LlmKeyStore {
   final Map<int, String> values = {};
@@ -63,6 +67,7 @@ void main() {
           llmRepositoryProvider.overrideWithValue(repository),
           llmKeyStoreProvider.overrideWithValue(keys),
           llmConnectionTesterProvider.overrideWithValue(connection),
+          decoyRepositoryProvider.overrideWithValue(DriftDecoyRepository(db)),
         ],
         child: MaterialApp(
           locale: const Locale('en'),
@@ -171,6 +176,51 @@ void main() {
     final stored = (await repository.providers()).single;
     expect(stored.label, 'New label');
     expect(stored.aiConsented, isTrue);
+  });
+
+  testWidgets('saving a provider clears waiting upgrades, leaving does not', (
+    tester,
+  ) async {
+    final saved = await repository.saveProvider(
+      const LlmProvider(
+        type: LlmProviderType.deepseek,
+        label: 'Mine',
+        aiConsented: true,
+      ),
+    );
+    keys.values[saved.id!] = 'sk-stored';
+    await seedReviewableEntry(db);
+    await db
+        .into(db.generationJobs)
+        .insert(
+          GenerationJobsCompanion.insert(
+            entryId: 1,
+            faces: 'gloss',
+            attempts: const Value(13),
+            status: const Value('failed'),
+            nextRetryAt: Value(DateTime.now().add(const Duration(days: 3))),
+          ),
+        );
+    Future<GenerationJobRow> job() => db.select(db.generationJobs).getSingle();
+    await pumpScreen(tester);
+
+    Future<void> openForm() async {
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit provider'));
+      await tester.pumpAndSettle();
+    }
+
+    await openForm();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect((await job()).nextRetryAt, isNotNull);
+
+    await openForm();
+    await tester.tap(find.byKey(const Key('llm.save')));
+    await tester.pumpAndSettle();
+    expect((await job()).nextRetryAt, isNull);
+    expect((await job()).attempts, 0);
   });
 
   testWidgets('changing a provider type resets consent and asks again', (
