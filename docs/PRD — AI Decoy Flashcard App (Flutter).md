@@ -207,7 +207,7 @@ Reviews are split into rounds of 7 cards by default. After each round, a recap s
 
 - **Day boundary:** a study day starts at 4 AM local time (adjustable). Due dates and daily limits use this boundary, so late-night sessions count toward the right day.
 - **Daily limits:** a "new notes per day" limit (each note adds up to 6 cards) and a daily review cap, both adjustable.
-- **Undo:** the last answer can be undone, restoring the card's previous SRS state, so a mis-tap doesn't create a lapse.
+- **No undo:** an answer is final. A mis-tap is corrected by the card's next reviews.
 - **Leeches:** a card with 8 lapses is flagged and suspended (threshold adjustable), and the user can unsuspend it after editing the note.
 - **Editing a reviewed note:** SRS history is kept. If the meaning changes, only that note's meaning pool is regenerated.
 - **Reminder:** an optional daily notification when cards are due.
@@ -375,7 +375,7 @@ v1 is published on the App Store and Google Play with bring-your-own-key AI, so 
 
 Each phase produces a usable app. Because of the decoy interface, phases 2 to 4 don't touch the review logic.
 
-1. **MVP:** decks, notes, 6 directions, and FSRS reviews with decoys taken from the same deck. Includes timing-based ratings, "I guessed", independent review directions, daily limits, the 4 AM day boundary, undo, leech handling, and database export and import.
+1. **MVP:** decks, notes, 6 directions, and FSRS reviews with decoys taken from the same deck. Includes timing-based ratings, "I guessed", independent review directions, daily limits, the 4 AM day boundary, leech handling, and database export and import.
    - Done when: daily reviews work fully offline.
 2. **Local decoys:** JMdict download on first launch, `ReadingMutator`, the look-alike kanji table, homophone checks, the "bad decoy" flow, search-as-you-type entry, manual decoys, and meaning fallbacks from JMdict and the user's own notes.
    - Done when: all three pools are filled without any API key.

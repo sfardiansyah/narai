@@ -88,22 +88,6 @@ void main() {
     expect(log.sessionId, isNotNull);
     expect(log.roundNo, 1);
   });
-
-  testWidgets('undo removes the saved Review', (tester) async {
-    await pumpApp(tester);
-    await tester.tap(find.byKey(const Key('deck.startReview')));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('kucing'));
-    await tester.pumpAndSettle();
-    expect(find.text('Correct'), findsOneWidget);
-
-    await tester.tap(find.text('Undo'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Correct'), findsNothing);
-    expect(await db.select(db.reviewLogs).get(), isEmpty);
-  });
 }
 
 /// One due kanji→gloss Card with a ready gloss pool; the other directions are

@@ -57,9 +57,6 @@ abstract interface class ReviewRepository {
 
   Future<void> endSession(int id, DateTime now);
 
-  /// Removes the Card's latest Review and restores its previous state.
-  Future<void> undo(Card previous);
-
   /// Clears every suspension on an Entry's Cards after the Entry is edited,
   /// restarting the lapse count of the Cards that were suspended.
   /// Entry editing arrives with #20; this is the seam it calls.

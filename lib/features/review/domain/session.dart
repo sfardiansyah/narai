@@ -15,15 +15,10 @@ enum ReviewEndReason { noCards, dailyLimit, ended }
 
 /// One answered Card on a Round.
 class SessionAnswer {
-  const SessionAnswer({
-    required this.card,
-    required this.review,
-    required this.introducedNewEntry,
-  });
+  const SessionAnswer({required this.card, required this.review});
 
   final SessionCard card;
   final Review review;
-  final bool introducedNewEntry;
 }
 
 /// The summary shown when a Round ends.
@@ -129,9 +124,8 @@ class ReviewSession {
   RoundRecap? get recap => _recap;
   int get roundNo => _roundNo;
 
-  /// Whether an answer, an undo or the move to the next Card is still running.
+  /// Whether an answer or the move to the next Card is still running.
   bool get busy => _busy;
-  bool get canUndo => _lastReview != null && _current != null;
 
   SessionTotals get totals {
     final average = _allAnswers.isEmpty
@@ -205,11 +199,7 @@ class ReviewSession {
         _dueTotalStale = true;
       }
       _lastReview = review;
-      final answer = SessionAnswer(
-        card: card,
-        review: review,
-        introducedNewEntry: isNewEntry,
-      );
+      final answer = SessionAnswer(card: card, review: review);
       _roundAnswers.add(answer);
       _allAnswers.add(answer);
       if (_requeues(card.card, review)) {
@@ -321,59 +311,6 @@ class ReviewSession {
       retry: card.retry,
       random: _random,
     );
-  }
-
-  /// Restores the Card's previous SRS state and removes the answer from the
-  /// current Round. Only the answer just given can be undone.
-  Future<void> undo() async {
-    if (_busy) return;
-    final card = _current;
-    final review = _lastReview;
-    if (card == null || review == null) return;
-
-    _busy = true;
-    try {
-      await reviews.undo(card.card);
-      _roundAnswers.removeLast();
-      final answer = _allAnswers.removeLast();
-      if (answer.introducedNewEntry) {
-        _newEntryIds.remove(card.card.entryId);
-      }
-      final requeued = _requeues(card.card, review);
-      if (requeued &&
-          _retry.isNotEmpty &&
-          _retry.last.card.id == card.card.id) {
-        _retry.removeLast();
-      }
-      if (requeued &&
-          card.retry == SessionRetry.none &&
-          _later.isNotEmpty &&
-          _later.last.card.id == card.card.id) {
-        _later.removeLast();
-      }
-      _reviewsToday--;
-      _lastReview = null;
-
-      // A bad-Decoy report may have changed the pool while the answer showed;
-      // rebuild the options (or skip the Card) before it is answerable again.
-      final decoySet = await study.decoySetFor(
-        card.card.entryId,
-        card.card.answerFace,
-      );
-      if (decoySet == null) {
-        await _advance(_clock());
-      } else {
-        _current = SessionCard(
-          card: card.card,
-          entry: card.entry,
-          decoySet: decoySet,
-          retry: card.retry,
-          random: _random,
-        );
-      }
-    } finally {
-      _busy = false;
-    }
   }
 
   Future<void> _advance(DateTime now) async {

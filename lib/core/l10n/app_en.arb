@@ -189,7 +189,6 @@
   "posPrefix": "prefix",
   "posSuffix": "suffix",
   "posOther": "other",
-  "undo": "Undo",
   "roundRecap": "Round {round}",
   "@roundRecap": {
     "placeholders": {

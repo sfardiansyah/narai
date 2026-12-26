@@ -478,9 +478,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get posOther => 'lainnya';
 
   @override
-  String get undo => 'Urungkan';
-
-  @override
   String roundRecap(int round) {
     return 'Ronde $round';
   }

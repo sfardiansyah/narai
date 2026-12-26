@@ -333,49 +333,6 @@ void main() {
     expect(session.totals.answers, 0);
   });
 
-  test('undo after a wrong answer removes both queued retries', () async {
-    final study = FakeStudy(2);
-    final reviews = FakeReviews(study);
-    final session = sessionFor(study, reviews, roundSize: 2);
-
-    await session.start();
-    await session.submit('anjing', 500);
-    await session.undo();
-
-    await session.submit('kucing', 500);
-    await session.next();
-    expect(session.current?.card.id, 2);
-
-    await session.submit('kucing', 500);
-    await session.next();
-
-    expect(session.phase, ReviewPhase.recap);
-    expect(session.recap!.size, 2);
-    expect(session.recap!.remaining, 0);
-    expect(session.recap!.last, isTrue);
-    expect(reviews.logs, hasLength(2));
-  });
-
-  test('undo restores the Card and removes the answer', () async {
-    final study = FakeStudy(1);
-    final reviews = FakeReviews(study);
-    final session = sessionFor(study, reviews);
-
-    await session.start();
-    await session.submit('kucing', 500);
-    expect(session.totals.answers, 1);
-
-    await session.undo();
-
-    expect(session.lastReview, isNull);
-    expect(session.totals.answers, 0);
-    expect(reviews.logs, isEmpty);
-    expect(study.answered, isEmpty);
-
-    await session.submit('kucing', 500);
-    expect(session.totals.answers, 1);
-  });
-
   test(
     'the answered Card stays answered until the next one is ready',
     () async {
@@ -390,7 +347,6 @@ void main() {
       expect(session.lastReview, isNotNull);
       expect(session.busy, isTrue);
       await session.next();
-      await session.undo();
       await advancing;
 
       expect(session.busy, isFalse);
@@ -399,45 +355,6 @@ void main() {
       expect(session.totals.answers, 1);
     },
   );
-
-  test('two undo calls remove only one answer', () async {
-    final study = FakeStudy(2);
-    final reviews = FakeReviews(study);
-    final session = sessionFor(study, reviews);
-
-    await session.start();
-    await session.submit('kucing', 500);
-    await session.next();
-    await session.submit('kucing', 500);
-    expect(reviews.logs, hasLength(2));
-
-    await Future.wait([session.undo(), session.undo()]);
-
-    expect(reviews.logs, hasLength(1));
-    expect(session.totals.answers, 1);
-  });
-
-  test('undo rebuilds options from the current Decoy pool', () async {
-    final study = FakeStudy(1);
-    final reviews = FakeReviews(study);
-    final session = sessionFor(study, reviews);
-
-    await session.start();
-    await session.submit('kucing', 500);
-    study.decoys[1] = const DecoySet(
-      id: 1,
-      entryId: 1,
-      answerFace: Face.gloss,
-      decoys: ['sapi', 'ayam', 'bebek'],
-    );
-
-    await session.undo();
-
-    expect(
-      session.current!.options,
-      containsAll(['kucing', 'sapi', 'ayam', 'bebek']),
-    );
-  });
 
   test('progress counts each Card once and only when correct', () async {
     final study = FakeStudy(3);
@@ -466,17 +383,6 @@ void main() {
       }
     }
     expect((session.correctCards, session.dueTotal), (3, 3));
-  });
-
-  test('undo takes back the progress point', () async {
-    final study = FakeStudy(2);
-    final session = sessionFor(study, FakeReviews(study));
-
-    await session.start();
-    await session.submit('kucing', 500);
-    expect(session.correctCards, 1);
-    await session.undo();
-    expect((session.correctCards, session.dueTotal), (0, 2));
   });
 
   test('a new session restarts at zero over what is still due', () async {
@@ -706,12 +612,6 @@ class FakeReviews implements ReviewRepository {
   @override
   Future<GradingHistory> historyFor(Card card) async =>
       const GradingHistory([]);
-
-  @override
-  Future<void> undo(Card previous) async {
-    logs.removeLast();
-    study.answered.remove(previous.id);
-  }
 
   @override
   Future<int> count() async => logs.length;

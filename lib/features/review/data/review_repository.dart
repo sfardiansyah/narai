@@ -137,40 +137,6 @@ class DriftReviewRepository implements ReviewRepository {
           .write(ReviewSessionsCompanion(endedAt: Value(now)));
 
   @override
-  Future<void> undo(Card previous) {
-    return db.transaction(() async {
-      final log =
-          await (db.select(db.reviewLogs)
-                ..where((log) => log.cardId.equals(previous.id))
-                ..orderBy([(log) => OrderingTerm.desc(log.id)])
-                ..limit(1))
-              .getSingleOrNull();
-      if (log == null) return;
-
-      await (db.delete(
-        db.reviewLogs,
-      )..where((row) => row.id.equals(log.id))).go();
-
-      await (db.update(
-        db.cards,
-      )..where((card) => card.id.equals(previous.id))).write(
-        CardsCompanion(
-          due: Value(previous.due ?? DateTime.now()),
-          stability: Value(previous.stability),
-          difficulty: Value(previous.difficulty),
-          state: Value(previous.state.stored),
-          lastReview: Value(previous.lastReviewedAt),
-          reps: Value(previous.reps),
-          lapses: Value(previous.lapses),
-          buriedUntil: Value(previous.buriedUntil),
-          suspended: Value(previous.suspended),
-          revisitPending: Value(previous.revisitPending),
-        ),
-      );
-    });
-  }
-
-  @override
   Future<void> unsuspendForEntry(int entryId) =>
       (db.update(db.cards)..where(
             (card) =>

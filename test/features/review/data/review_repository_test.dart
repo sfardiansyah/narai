@@ -196,36 +196,13 @@ void main() {
     expect((await storedCard()).lapses, 1);
   });
 
-  test(
-    'undo removes the Review and restores the previous Card state',
-    () async {
-      final previous = await storedCard();
-
-      await reviews.record(review(Grade.easy, correct: true), schedule());
-      expect((await storedCard()).reps, 1);
-
-      await reviews.undo(domainCard(previous));
-
-      final restored = await storedCard();
-      expect(restored.reps, previous.reps);
-      expect(restored.stability, previous.stability);
-      expect(restored.lastReview, previous.lastReview);
-      expect(await db.select(db.reviewLogs).get(), isEmpty);
-    },
-  );
-
-  test('revisit pending is persisted and restored by undo', () async {
-    final previous = await storedCard();
-
+  test('revisit pending is persisted', () async {
     await reviews.record(
       review(Grade.again, correct: false),
       schedule(),
       revisitPending: true,
     );
     expect((await storedCard()).revisitPending, isTrue);
-
-    await reviews.undo(domainCard(previous));
-    expect((await storedCard()).revisitPending, previous.revisitPending);
   });
 
   test('a Review Log carries its Session and Round', () async {

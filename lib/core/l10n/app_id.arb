@@ -224,7 +224,6 @@
   "posPrefix": "awalan",
   "posSuffix": "akhiran",
   "posOther": "lainnya",
-  "undo": "Urungkan",
   "roundRecap": "Ronde {round}",
   "@roundRecap": {
     "placeholders": {

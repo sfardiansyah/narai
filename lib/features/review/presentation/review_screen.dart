@@ -197,17 +197,6 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
     Navigator.of(context).maybePop();
   }
 
-  Future<void> _undo() async {
-    final session = _session;
-    if (session == null) return;
-    await session.undo();
-    if (!mounted) return;
-    setState(() {});
-    ref.invalidate(reviewCountProvider);
-    _syncReminder();
-    _startTimerAfterFrame();
-  }
-
   Future<void> _report(SessionCard sessionCard, String option) async {
     final session = _session;
     if (session == null || _reporting) return;
@@ -283,7 +272,6 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
         onSelect: (option) => _select(session.current!, option),
         onReport: (option) => _report(session.current!, option),
         onNext: _next,
-        onUndo: session.canUndo ? _undo : null,
       ),
       ReviewPhase.recap when session.recap != null => _RecapView(
         recap: session.recap!,
@@ -314,7 +302,6 @@ class _CardView extends StatelessWidget {
     required this.onSelect,
     required this.onReport,
     required this.onNext,
-    required this.onUndo,
   });
 
   final SessionCard sessionCard;
@@ -326,7 +313,6 @@ class _CardView extends StatelessWidget {
   final ValueChanged<String> onSelect;
   final ValueChanged<String> onReport;
   final VoidCallback onNext;
-  final VoidCallback? onUndo;
 
   @override
   Widget build(BuildContext context) {
@@ -502,7 +488,6 @@ class _CardView extends StatelessWidget {
                     review: review!,
                     answer: sessionCard.answer,
                     answerStyle: answerStyle,
-                    onUndo: onUndo,
                     onNext: onNext,
                   ),
                 ),
@@ -519,14 +504,12 @@ class _AnsweredFooter extends StatelessWidget {
     required this.review,
     required this.answer,
     required this.answerStyle,
-    required this.onUndo,
     required this.onNext,
   });
 
   final Review review;
   final String answer;
   final TextStyle? answerStyle;
-  final VoidCallback? onUndo;
   final VoidCallback onNext;
 
   @override
@@ -597,20 +580,9 @@ class _AnsweredFooter extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              if (onUndo != null)
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: onUndo,
-                    child: Text(l10n.undo),
-                  ),
-                ),
-              if (onUndo != null) const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton(onPressed: onNext, child: Text(l10n.next)),
-              ),
-            ],
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(onPressed: onNext, child: Text(l10n.next)),
           ),
         ],
       ),

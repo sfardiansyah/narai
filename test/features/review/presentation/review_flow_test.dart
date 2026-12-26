@@ -133,29 +133,6 @@ void main() {
     expect(await db.select(db.reviewLogs).get(), hasLength(1));
   });
 
-  testWidgets('undo restores the unanswered Card and removes the Review', (
-    tester,
-  ) async {
-    useLocale(tester, const Locale('id'));
-
-    await pumpApp(tester);
-    await tester.tap(find.byKey(const Key('deck.startReview')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('kucing'));
-    await tester.pumpAndSettle();
-    expect(find.text('Benar'), findsOneWidget);
-
-    await tester.tap(find.text('Urungkan'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Benar'), findsNothing);
-    expect(await db.select(db.reviewLogs).get(), isEmpty);
-
-    await tester.tap(find.text('kucing'));
-    await tester.pumpAndSettle();
-    expect(find.text('Benar'), findsOneWidget);
-  });
-
   testWidgets(
     'a wrong Card extends its Round and revisits once in a later Round',
     (tester) async {
@@ -439,7 +416,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Next').hitTestable(), findsOneWidget);
-    expect(find.text('Undo').hitTestable(), findsOneWidget);
     final progress = tester.widget<LinearProgressIndicator>(
       find.byKey(const Key('review.progress')),
     );

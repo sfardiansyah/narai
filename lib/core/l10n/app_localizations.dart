@@ -935,12 +935,6 @@ abstract class AppLocalizations {
   /// **'lainnya'**
   String get posOther;
 
-  /// No description provided for @undo.
-  ///
-  /// In id, this message translates to:
-  /// **'Urungkan'**
-  String get undo;
-
   /// No description provided for @roundRecap.
   ///
   /// In id, this message translates to:

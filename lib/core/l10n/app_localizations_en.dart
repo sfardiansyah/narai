@@ -479,9 +479,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get posOther => 'other';
 
   @override
-  String get undo => 'Undo';
-
-  @override
   String roundRecap(int round) {
     return 'Round $round';
   }

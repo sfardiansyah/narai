@@ -254,8 +254,5 @@ class FakeReviewRepository implements ReviewRepository {
   Future<void> endSession(int id, DateTime now) async {}
 
   @override
-  Future<void> undo(Card previous) async {}
-
-  @override
   Future<void> unsuspendForEntry(int entryId) async {}
 }

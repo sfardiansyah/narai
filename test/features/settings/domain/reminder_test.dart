@@ -336,9 +336,6 @@ class FakeReviews implements ReviewRepository {
   Future<void> endSession(int id, DateTime now) => throw UnimplementedError();
 
   @override
-  Future<void> undo(Card previous) => throw UnimplementedError();
-
-  @override
   Future<void> unsuspendForEntry(int entryId) => throw UnimplementedError();
 }
 

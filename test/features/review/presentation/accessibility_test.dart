@@ -98,7 +98,6 @@ void main() {
 
     expect(find.textContaining('Wrong.'), findsOneWidget);
     expect(find.text('Next').hitTestable(), findsOneWidget);
-    expect(find.text('Undo').hitTestable(), findsOneWidget);
     final flag = find.byTooltip('Report bad decoy');
     expect(flag, findsWidgets);
     await tester.ensureVisible(flag.first);
