@@ -439,18 +439,55 @@ void main() {
     }
   });
 
-  test('a Card coming due mid-session raises the total', () async {
+  test('a Card becoming ready mid-session waits for the next one', () async {
     final study = FakeStudy(2);
     final held = study.cards.removeLast();
-    final session = sessionFor(study, FakeReviews(study));
+    final reviews = FakeReviews(study);
+    final session = sessionFor(study, reviews);
 
     await session.start();
-    expect(session.dueTotal, 1);
     await session.submit('kucing', 500);
     study.cards.add(held);
     await session.next();
-    expect((session.correctCards, session.dueTotal), (1, 2));
+    expect((session.correctCards, session.dueTotal), (1, 1));
+    expect(session.recap!.last, isTrue);
+
+    final second = sessionFor(study, reviews);
+    await second.start();
+    expect(second.current?.card.id, held.id);
   });
+
+  for (final firstTry in ['kucing', 'anjing']) {
+    test('Cards unlocked after answering $firstTry do not join', () async {
+      final study = FakeStudy(1);
+      study.cards.add(
+        Card(
+          id: 2,
+          entryId: 1,
+          promptFace: Face.gloss,
+          answerFace: Face.kanji,
+          due: DateTime.utc(2026, 12, 8, 9),
+        ),
+      );
+      final reviews = FakeReviews(study);
+      final session = sessionFor(study, reviews);
+
+      await session.start();
+      await session.submit(firstTry, 500);
+      await session.next();
+      while (!(session.recap?.last ?? false)) {
+        if (session.phase == ReviewPhase.recap) await session.startNextRound();
+        expect(session.current?.card.id, 1);
+        await session.submit('kucing', 500);
+        await session.next();
+      }
+      expect((session.correctCards, session.dueTotal), (1, 1));
+
+      final second = sessionFor(study, reviews);
+      await second.start();
+      expect(second.current?.card.id, 2);
+    });
+  }
 
   test('scheduling uses the configured day boundary', () async {
     final study = FakeStudy(1);

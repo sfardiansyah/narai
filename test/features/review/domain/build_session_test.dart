@@ -63,7 +63,7 @@ void main() {
     },
   );
 
-  test('count applies skip and the new-Entry limit', () async {
+  test('available applies skip, only and the new-Entry limit', () async {
     final later = now.add(const Duration(days: 2));
     final study = FakeStudy([
       card(Face.kanji, Face.gloss, id: 1),
@@ -72,13 +72,14 @@ void main() {
     ]);
     final build = BuildSession(study);
 
-    expect(await build.count(now), 2);
-    expect(await build.count(now, skip: {1}), 1);
-    expect(await build.count(now, allowNew: false), 0);
+    expect(await build.available(now), {1, 2});
+    expect(await build.available(now, skip: {1}), {2});
+    expect(await build.available(now, only: {1, 3}), {1});
+    expect(await build.available(now, newEntryLimit: 0), isEmpty);
   });
 
   test(
-    'a fresh Card is passed over when the daily new limit is used up',
+    'a fresh Card is left out when the daily new limit is used up',
     () async {
       final study = FakeStudy(
         [
@@ -112,13 +113,7 @@ void main() {
         },
       );
 
-      final result = await BuildSession(study)(
-        now,
-        settings: const AppSettings(),
-        allowNew: false,
-      );
-
-      expect(result?.card.id, 2);
+      expect(await BuildSession(study).available(now, newEntryLimit: 0), {2});
     },
   );
 
@@ -149,7 +144,8 @@ void main() {
       ]),
     );
     const settings = AppSettings(unlockStability: 0);
-    Future<int> count(DateTime at) => session.count(at, settings: settings);
+    Future<int> count(DateTime at) async =>
+        (await session.available(at, settings: settings)).length;
 
     expect(await count(DateTime(2026, 6, 2, 3, 59)), 0);
     expect(await count(DateTime(2026, 6, 2, 4)), 2);
@@ -163,7 +159,7 @@ void main() {
       for (var id = 1; id <= 500; id++) card(Face.kanji, Face.gloss, id: id),
     ]);
 
-    expect(await BuildSession(study)(now, allowNew: false), isNull);
+    expect(await BuildSession(study)(now, only: const {}), isNull);
     expect(study.dueReads, 1);
   });
 }

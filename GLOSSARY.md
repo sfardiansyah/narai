@@ -79,7 +79,7 @@ One presentation of a Card in a Review Session, ending in a Grade.
 _Avoid_: Attempt, rep, answer
 
 **Review Session**:
-One sitting in which due Cards are shown until the queue empties.
+One sitting over the Cards available when it starts, shown until the queue empties. Cards that become available meanwhile wait for the next one.
 _Avoid_: Study session, run, batch
 
 **Candidate Pool**:

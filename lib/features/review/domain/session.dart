@@ -93,13 +93,14 @@ class ReviewSession {
   final List<SessionCard> _retry = [];
   final List<SessionCard> _later = [];
   final Set<int> _answeredCardIds = {};
-  final Set<int> _newEntryIds = {};
+
+  /// The Cards of this session, fixed at the start. Cards that unlock or get
+  /// their Decoys meanwhile wait for the next session.
+  Set<int> _sessionCardIds = const {};
   DateTime? _dayStart;
   int _reviewsToday = 0;
-  int _newToday = 0;
   int _normalInRound = 0;
   int _dueTotal = 0;
-  bool _dueTotalStale = true;
   SessionCard? _current;
   Review? _lastReview;
   RoundRecap? _recap;
@@ -115,8 +116,8 @@ class ReviewSession {
       if (answer.review.correct) answer.card.card.id,
   }.length;
 
-  /// Cards due today in this session's Deck, within the daily limits. Cards
-  /// that come due mid-session raise it once they are presented.
+  /// The session's Cards within the daily limits. Only a new study day's
+  /// Review allowance can raise it.
   int get dueTotal => max(_dueTotal, _answeredCardIds.length);
 
   SessionCard? get current => _current;
@@ -150,7 +151,6 @@ class ReviewSession {
     final dayStart = studyDayStart(now, settings.dayBoundaryHour);
     _dayStart = dayStart;
     _reviewsToday = await reviews.countSince(dayStart);
-    _newToday = await reviews.countNewEntriesSince(dayStart);
     _sessionId = await reviews.startSession(settings.roundSize, now);
 
     if (_reviewsToday >= settings.dailyReviews) {
@@ -159,6 +159,18 @@ class ReviewSession {
       await _endSession();
       return;
     }
+    final newToday = await reviews.countNewEntriesSince(dayStart);
+    _sessionCardIds = await build.available(
+      now,
+      deckId: deckId,
+      settings: settings,
+      newEntryLimit: max(0, settings.dailyNewEntries - newToday),
+      shuffled: true,
+    );
+    _dueTotal = min(
+      _sessionCardIds.length,
+      settings.dailyReviews - _reviewsToday,
+    );
     await _advance(now);
   }
 
@@ -177,10 +189,6 @@ class ReviewSession {
     try {
       final now = _clock();
       await _syncDay(now);
-      final isNewEntry =
-          card.card.state == CardState.fresh &&
-          !_newEntryIds.contains(card.card.entryId) &&
-          !await study.hasReviews(card.card.entryId);
       final review = await submitAnswer(
         sessionCard: card,
         chosen: chosen,
@@ -194,10 +202,6 @@ class ReviewSession {
       );
 
       _reviewsToday++;
-      if (isNewEntry) {
-        _newEntryIds.add(card.card.entryId);
-        _dueTotalStale = true;
-      }
       _lastReview = review;
       final answer = SessionAnswer(card: card, review: review);
       _roundAnswers.add(answer);
@@ -283,7 +287,7 @@ class ReviewSession {
     await reviews.endSession(sessionId, _clock());
   }
 
-  /// Moves the daily counters to the study day containing [now]. A session
+  /// Moves the daily Review count to the study day containing [now]. A session
   /// left open across the day boundary must not keep yesterday's allowance.
   Future<void> _syncDay(DateTime now) async {
     final start = studyDayStart(now, settings.dayBoundaryHour);
@@ -291,8 +295,6 @@ class ReviewSession {
     if (current != null && !start.isAfter(current)) return;
     _dayStart = start;
     _reviewsToday = await reviews.countSince(start);
-    _newToday = await reviews.countNewEntriesSince(start);
-    _newEntryIds.clear();
   }
 
   /// Shows the current Card again with fresh options after a bad-Decoy report.
@@ -315,7 +317,6 @@ class ReviewSession {
 
   Future<void> _advance(DateTime now) async {
     await _syncDay(now);
-    if (_dueTotalStale) await _refreshDueTotal(now);
     final next = await _nextPresentable(now);
     if (next == null) {
       await _enterRecap();
@@ -325,35 +326,15 @@ class ReviewSession {
     _phase = ReviewPhase.card;
   }
 
-  /// Which new Entries fill the daily allowance is only known once they are
-  /// presented, so the total is recounted after each one is introduced.
-  Future<void> _refreshDueTotal(DateTime now) async {
-    final unseen = await build.count(
-      now,
-      deckId: deckId,
-      settings: settings,
-      skip: _answeredCardIds,
-      newEntryLimit: max(
-        0,
-        settings.dailyNewEntries - _newToday - _newEntryIds.length,
-      ),
-    );
-    final reviewsLeft = max(0, settings.dailyReviews - _reviewsToday);
-    _dueTotal = _answeredCardIds.length + min(unseen, reviewsLeft);
-    _dueTotalStale = false;
-  }
-
   Future<SessionCard?> _nextPresentable(DateTime now) async {
     if (_reviewsToday >= settings.dailyReviews) return null;
     if (_normalInRound < settings.roundSize) {
-      final allowNew =
-          _newToday + _newEntryIds.length < settings.dailyNewEntries;
       final card = await build(
         now,
         deckId: deckId,
         settings: settings,
         skip: _answeredCardIds,
-        allowNew: allowNew,
+        only: _sessionCardIds,
       );
       if (card != null) {
         _answeredCardIds.add(card.card.id);
@@ -415,21 +396,19 @@ class ReviewSession {
     _phase = ReviewPhase.recap;
   }
 
-  /// What the session could still present: the cap and new-note limit apply,
-  /// locked directions and suspended Cards are excluded.
+  /// What the session could still present: the daily Review cap applies, locked
+  /// directions and suspended Cards are excluded.
   Future<int> _remaining() async {
     final reviewsLeft = settings.dailyReviews - _reviewsToday;
     if (reviewsLeft <= 0) return 0;
-    var remaining = await build.count(
+    final unseen = await build.available(
       _clock(),
       deckId: deckId,
       settings: settings,
       skip: _answeredCardIds,
-      newEntryLimit: max(
-        0,
-        settings.dailyNewEntries - _newToday - _newEntryIds.length,
-      ),
+      only: _sessionCardIds,
     );
+    var remaining = unseen.length;
     for (final queued in [..._retry, ..._later]) {
       final card = await study.cardById(queued.card.id);
       if (card != null && !card.suspended) remaining++;
@@ -454,13 +433,15 @@ Future<int> eligibleDueCount({
     if (reviewsLeft <= 0) return 0;
     final newLeft =
         settings.dailyNewEntries - await reviews.countNewEntriesSince(dayStart);
-    final due = await BuildSession(study).count(
+    final due = await BuildSession(study).available(
       now,
       deckId: deckId,
       settings: settings,
       newEntryLimit: max(0, newLeft),
     );
-    return min(due, reviewsLeft);
+    return min(due.length, reviewsLeft);
   }
-  return BuildSession(study).count(now, deckId: deckId, settings: settings);
+  final due = await BuildSession(study)
+      .available(now, deckId: deckId, settings: settings);
+  return due.length;
 }

@@ -47,18 +47,17 @@ class BuildSession {
 
   final StudyRepository study;
 
-  /// A random presentable Card due in the study day of [now], passing over suspended, locked and
-  /// (when [allowNew] is false) fresh Cards. [skip] holds Cards already
-  /// presented in the current session.
+  /// A random presentable Card due in the study day of [now], passing over
+  /// suspended and locked Cards. [skip] holds Cards already presented in the
+  /// current session; [only] limits the choice to that session's Cards.
   Future<SessionCard?> call(
     DateTime now, {
     int? deckId,
     AppSettings settings = const AppSettings(),
     Set<int> skip = const {},
-    bool allowNew = true,
+    Set<int>? only,
   }) async {
     final cardsByEntry = <int, List<Card>>{};
-    final reviewedByEntry = <int, bool>{};
     final cards = await study.dueCards(
       studyDayEnd(now, settings.dayBoundaryHour),
       deckId: deckId,
@@ -67,12 +66,11 @@ class BuildSession {
 
     for (final card in cards) {
       if (skip.contains(card.id)) continue;
-      if (!await _presentable(
+      if (only != null && !only.contains(card.id)) continue;
+      if (!await _unlocked(
         card,
-        settings,
-        allowNew,
+        settings.unlockStability,
         cardsByEntry: cardsByEntry,
-        reviewedByEntry: reviewedByEntry,
       )) {
         continue;
       }
@@ -88,32 +86,34 @@ class BuildSession {
     return null;
   }
 
-  /// How many Cards [call] could still present, without building them.
-  /// [newEntryLimit] caps how many never-reviewed Entries are counted.
-  Future<int> count(
+  /// The ids of the Cards [call] could still present, without building them.
+  /// [newEntryLimit] caps how many never-reviewed Entries are included, in due
+  /// order or, when [shuffled], at random.
+  Future<Set<int>> available(
     DateTime now, {
     int? deckId,
     AppSettings settings = const AppSettings(),
     Set<int> skip = const {},
-    bool allowNew = true,
+    Set<int>? only,
     int? newEntryLimit,
+    bool shuffled = false,
   }) async {
     final cards = await study.dueCards(
       studyDayEnd(now, settings.dayBoundaryHour),
       deckId: deckId,
+      shuffled: shuffled,
     );
     final cardsByEntry = <int, List<Card>>{};
     final reviewedByEntry = <int, bool>{};
     final newEntries = <int>{};
-    var count = 0;
+    final available = <int>{};
     for (final card in cards) {
       if (skip.contains(card.id)) continue;
-      if (await _presentable(
+      if (only != null && !only.contains(card.id)) continue;
+      if (await _unlocked(
         card,
-        settings,
-        allowNew,
+        settings.unlockStability,
         cardsByEntry: cardsByEntry,
-        reviewedByEntry: reviewedByEntry,
       )) {
         if (newEntryLimit != null &&
             card.state == CardState.fresh &&
@@ -124,29 +124,10 @@ class BuildSession {
           }
           newEntries.add(card.entryId);
         }
-        count++;
+        available.add(card.id);
       }
     }
-    return count;
-  }
-
-  Future<bool> _presentable(
-    Card card,
-    AppSettings settings,
-    bool allowNew, {
-    required Map<int, List<Card>> cardsByEntry,
-    required Map<int, bool> reviewedByEntry,
-  }) async {
-    if (!allowNew &&
-        card.state == CardState.fresh &&
-        !await _cachedReview(reviewedByEntry, card.entryId)) {
-      return false;
-    }
-    return _unlocked(
-      card,
-      settings.unlockStability,
-      cardsByEntry: cardsByEntry,
-    );
+    return available;
   }
 
   /// Unreviewed Gloss→kanji and Gloss→reading Cards stay hidden until every existing

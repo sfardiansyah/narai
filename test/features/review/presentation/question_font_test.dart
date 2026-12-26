@@ -4,13 +4,14 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Card;
 import 'package:narai/core/database/database.dart';
 import 'package:narai/core/di/providers.dart';
 import 'package:narai/core/router/app.dart';
 import 'package:narai/core/theme/question_font.dart';
 import 'package:narai/features/deck/data/deck_repository.dart';
 import 'package:narai/features/note/data/entry_repository.dart';
+import 'package:narai/features/note/domain/card.dart';
 import 'package:narai/features/note/domain/face.dart';
 import 'package:narai/features/review/data/review_repository.dart';
 import 'package:narai/features/review/data/study_repository.dart';
@@ -23,6 +24,18 @@ class _LoadedFontController extends QuestionFontController {
   @override
   String? familyFor(QuestionFont setting) =>
       setting == QuestionFont.mincho ? minchoFontFamily : null;
+}
+
+/// Presents Cards in due order, so a test can choose which comes first.
+class _OrderedStudyRepository extends DriftStudyRepository {
+  const _OrderedStudyRepository(super.db);
+
+  @override
+  Future<List<Card>> dueCards(
+    DateTime now, {
+    int? deckId,
+    bool shuffled = false,
+  }) => super.dueCards(now, deckId: deckId);
 }
 
 void main() {
@@ -44,7 +57,9 @@ void main() {
           questionFontControllerProvider.overrideWithValue(fontController),
           deckRepositoryProvider.overrideWithValue(DriftDeckRepository(db)),
           entryRepositoryProvider.overrideWithValue(DriftEntryRepository(db)),
-          studyRepositoryProvider.overrideWithValue(DriftStudyRepository(db)),
+          studyRepositoryProvider.overrideWithValue(
+            _OrderedStudyRepository(db),
+          ),
           reviewRepositoryProvider.overrideWithValue(DriftReviewRepository(db)),
           settingsRepositoryProvider.overrideWithValue(
             DriftSettingsRepository(db),
@@ -133,22 +148,19 @@ void main() {
     await db.delete(db.cards).go();
     final entry = (await db.select(db.entries).get()).single;
     final now = DateTime.now();
-    Future<int> addCard(Face prompt, Face answer) => db
+    Future<int> addCard(Face prompt, Face answer, int minutesAgo) => db
         .into(db.cards)
         .insert(
           CardsCompanion.insert(
             entryId: entry.id,
             promptFace: prompt.name,
             answerFace: answer.name,
-            due: now.subtract(const Duration(minutes: 1)),
+            due: now.subtract(Duration(minutes: minutesAgo)),
           ),
         );
-    await addCard(Face.reading, Face.kanji);
-    final glossCard = await addCard(Face.kanji, Face.gloss);
-    // Hold the gloss Card back so the kanji options always come first.
-    await (db.update(db.cards)..where((row) => row.id.equals(glossCard))).write(
-      const CardsCompanion(suspended: Value(true)),
-    );
+    // The kanji options come first.
+    await addCard(Face.reading, Face.kanji, 2);
+    await addCard(Face.kanji, Face.gloss, 1);
     await db
         .into(db.decoyPools)
         .insert(
@@ -165,9 +177,6 @@ void main() {
     await pumpReview(tester);
     await tester.tap(find.text('猫'));
     await tester.pumpAndSettle();
-    await (db.update(db.cards)..where((row) => row.id.equals(glossCard))).write(
-      const CardsCompanion(suspended: Value(false)),
-    );
     await tester.tap(find.widgetWithText(FilledButton, 'Next'));
     for (var i = 0; i < 20 && find.text('anjing').evaluate().isEmpty; i++) {
       await tester.pump();
