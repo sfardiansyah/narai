@@ -26,6 +26,7 @@ import 'features/llm/data/llm_adapters.dart';
 import 'features/llm/data/llm_repository.dart';
 import 'features/llm/data/secure_key_store.dart';
 import 'features/llm/domain/llm_service.dart';
+import 'features/llm/domain/repositories.dart';
 import 'features/note/data/entry_repository.dart';
 import 'features/review/data/review_repository.dart';
 import 'features/review/data/study_repository.dart';
@@ -46,6 +47,9 @@ typedef AppServices = ({
   ReadingSource reading,
   DictionaryService? dictionary,
   ReminderService? reminders,
+  LlmRepository llmRepository,
+  LlmKeyStore llmKeys,
+  LlmService llm,
   UpgradeDecoyPools? upgrade,
 });
 
@@ -66,9 +70,11 @@ Future<AppServices> openAppServices() async {
     unawaited(dictionary.refresh());
     final decoys = DriftDecoyRepository(db);
     final fill = FillDecoyPools(decoys: decoys, readings: dictionary);
+    final llmRepository = DriftLlmRepository(db);
+    final llmKeys = SecureLlmKeyStore();
     final llm = LlmService(
-      repository: DriftLlmRepository(db),
-      keys: SecureLlmKeyStore(),
+      repository: llmRepository,
+      keys: llmKeys,
       adapterFor: adapterFor,
     );
     final upgrade = UpgradeDecoyPools(
@@ -101,6 +107,9 @@ Future<AppServices> openAppServices() async {
       reading: dictionary,
       dictionary: dictionary,
       reminders: reminders,
+      llmRepository: llmRepository,
+      llmKeys: llmKeys,
+      llm: llm,
       upgrade: upgrade,
     );
   } catch (_) {
@@ -187,13 +196,6 @@ class _StartupAppState extends State<StartupApp> {
           final services = snapshot.requireData;
           _startQuestionFont(services);
           final decoys = DriftDecoyRepository(services.db);
-          final llmRepository = DriftLlmRepository(services.db);
-          final llmKeys = SecureLlmKeyStore();
-          final llm = LlmService(
-            repository: llmRepository,
-            keys: llmKeys,
-            adapterFor: adapterFor,
-          );
           return ProviderScope(
             overrides: [
               questionFontControllerProvider.overrideWithValue(_questionFont),
@@ -220,10 +222,10 @@ class _StartupAppState extends State<StartupApp> {
                 DriftReviewRepository(services.db),
               ),
               readingSourceProvider.overrideWithValue(services.reading),
-              llmRepositoryProvider.overrideWithValue(llmRepository),
-              llmKeyStoreProvider.overrideWithValue(llmKeys),
-              llmClientProvider.overrideWithValue(llm),
-              llmConnectionTesterProvider.overrideWithValue(llm),
+              llmRepositoryProvider.overrideWithValue(services.llmRepository),
+              llmKeyStoreProvider.overrideWithValue(services.llmKeys),
+              llmClientProvider.overrideWithValue(services.llm),
+              llmConnectionTesterProvider.overrideWithValue(services.llm),
               // One shared job: a second copy could send the same batch twice.
               if (services.upgrade case final upgrade?)
                 upgradeDecoyPoolsProvider.overrideWithValue(upgrade),

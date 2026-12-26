@@ -7,6 +7,10 @@ import 'package:narai/core/database/database.dart';
 import 'package:narai/core/di/providers.dart';
 import 'package:narai/features/decoy/data/decoy_repository.dart';
 import 'package:narai/features/decoy/domain/upgrade_decoy_pools.dart';
+import 'package:narai/features/llm/data/llm_adapters.dart';
+import 'package:narai/features/llm/data/llm_repository.dart';
+import 'package:narai/features/llm/data/secure_key_store.dart';
+import 'package:narai/features/llm/domain/llm_service.dart';
 import 'package:narai/main.dart';
 
 import 'support/fake_llm_client.dart';
@@ -25,6 +29,14 @@ void main() {
       readings: const _EmptyReadingSource(),
     );
 
+    final llmRepository = DriftLlmRepository(db);
+    final llmKeys = SecureLlmKeyStore();
+    final llm = LlmService(
+      repository: llmRepository,
+      keys: llmKeys,
+      adapterFor: adapterFor,
+    );
+
     await tester.pumpWidget(
       StartupApp(
         open: () async {
@@ -35,6 +47,9 @@ void main() {
             reading: const _EmptyReadingSource(),
             dictionary: null,
             reminders: null,
+            llmRepository: llmRepository,
+            llmKeys: llmKeys,
+            llm: llm,
             upgrade: upgrade,
           );
         },
@@ -54,6 +69,7 @@ void main() {
       tester.element(find.text('Decks')),
     );
     expect(container.read(upgradeDecoyPoolsProvider), same(upgrade));
+    expect(container.read(llmClientProvider), same(llm));
   });
 }
 
