@@ -111,7 +111,7 @@ void main() {
 
     expect(find.text('Bahasa'), findsOneWidget);
     expect(find.textContaining('Bahasa Indonesia'), findsOneWidget);
-    expect(find.text('0 entri'), findsOneWidget);
+    expect(find.text('Bahasa Indonesia · 0 entri'), findsOneWidget);
     expect(find.text('0 jatuh tempo'), findsOneWidget);
   });
 
