@@ -7,6 +7,8 @@ import 'package:narai/core/database/database.dart';
 import 'package:narai/features/deck/domain/gloss_language.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../../support/seed.dart';
+
 const _targetColumns = {
   'decks': {'id', 'name', 'meaning_lang', 'enabled_directions', 'created_at'},
   'entries': {
@@ -301,6 +303,32 @@ void main() {
     expect(await _columns(db, 'cards'), contains('revisit_pending'));
     final card = (await db.select(db.cards).get()).single;
     expect(card.revisitPending, isFalse);
+  });
+
+  test('adds the Card lookup indexes from version 7 and keeps rows', () async {
+    final directory = await Directory.systemTemp.createTemp('seikai_migration');
+    addTearDown(() => directory.delete(recursive: true));
+    final file = File('${directory.path}/seikai.sqlite');
+
+    final created = AppDatabase(NativeDatabase(file));
+    await seedReviewableEntry(created);
+    await created.customStatement('DROP INDEX IF EXISTS cards_entry');
+    await created.customStatement('DROP INDEX IF EXISTS review_logs_card');
+    await created.customStatement('PRAGMA user_version = 7');
+    await created.close();
+
+    final migrated = AppDatabase(NativeDatabase(file));
+    addTearDown(migrated.close);
+
+    expect(await migrated.select(migrated.cards).get(), hasLength(1));
+    expect(await migrated.select(migrated.entries).get(), hasLength(1));
+    final indexes = await migrated
+        .customSelect("SELECT name FROM sqlite_master WHERE type = 'index'")
+        .get();
+    expect(
+      indexes.map((row) => row.read<String>('name')),
+      containsAll(['cards_entry', 'review_logs_card']),
+    );
   });
 
   test('moves kana-only Cards to their Reading face from version 3', () async {

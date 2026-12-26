@@ -32,6 +32,7 @@ class Entries extends Table {
 
 @DataClassName('CardRow')
 @TableIndex(name: 'cards_due', columns: {#due})
+@TableIndex(name: 'cards_entry', columns: {#entryId})
 class Cards extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get entryId => integer().references(Entries, #id)();
@@ -107,6 +108,7 @@ class ReviewSessions extends Table {
 }
 
 @DataClassName('ReviewLogRow')
+@TableIndex(name: 'review_logs_card', columns: {#cardId})
 class ReviewLogs extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get cardId => integer().references(Cards, #id)();
@@ -207,7 +209,7 @@ class AppDatabase extends _$AppDatabase {
   void markDataReplaced() => _dataGeneration++;
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -246,6 +248,21 @@ class AppDatabase extends _$AppDatabase {
         ).get();
         if (existingCards.isNotEmpty) {
           await _addColumnIfMissing(m, cards, cards.revisitPending);
+        }
+      }
+      if (from < 8) {
+        for (final (table, index, column) in const [
+          ('cards', 'cards_entry', 'entry_id'),
+          ('review_logs', 'review_logs_card', 'card_id'),
+        ]) {
+          final existing = await customSelect(
+            "SELECT name FROM sqlite_master "
+            "WHERE type = 'table' AND name = '$table'",
+          ).get();
+          if (existing.isEmpty) continue;
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS $index ON $table ($column)',
+          );
         }
       }
     },

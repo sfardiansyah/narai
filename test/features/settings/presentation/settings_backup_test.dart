@@ -211,8 +211,8 @@ void main() {
 
     expect(
       find.text(
-        'Backup schema version 8 is not supported. '
-        'This app uses version 7.',
+        'Backup schema version 9 is not supported. '
+        'This app uses version 8.',
       ),
       findsOneWidget,
     );

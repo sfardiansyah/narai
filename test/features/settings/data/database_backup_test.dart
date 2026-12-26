@@ -296,6 +296,23 @@ void main() {
     expect(await target.select(target.reviewLogs).get(), isNotEmpty);
   });
 
+  test('imports a version 7 backup written by 0.2.1', () async {
+    final source = AppDatabase(NativeDatabase.memory());
+    addTearDown(source.close);
+    await _seed(source);
+    final decoded = jsonDecode(
+      await DatabaseBackup(source).export(),
+    ) as Map<String, dynamic>;
+    decoded['schemaVersion'] = 7;
+
+    final target = AppDatabase(NativeDatabase.memory());
+    addTearDown(target.close);
+    await DatabaseBackup(target).import(jsonEncode(decoded));
+
+    expect((await target.select(target.entries).get()).single.gloss, 'kucing');
+    expect(await target.select(target.reviewLogs).get(), isNotEmpty);
+  });
+
   test('refuses a backup with a mismatched schema version', () async {
     final source = AppDatabase(NativeDatabase.memory());
     addTearDown(source.close);

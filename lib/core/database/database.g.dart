@@ -6183,9 +6183,17 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'cards_due',
     'CREATE INDEX cards_due ON cards (due)',
   );
+  late final Index cardsEntry = Index(
+    'cards_entry',
+    'CREATE INDEX cards_entry ON cards (entry_id)',
+  );
   late final Index decoyPoolsEntryFieldLang = Index(
     'decoy_pools_entry_field_lang',
     'CREATE UNIQUE INDEX decoy_pools_entry_field_lang ON decoy_pools (entry_id, field, lang)',
+  );
+  late final Index reviewLogsCard = Index(
+    'review_logs_card',
+    'CREATE INDEX review_logs_card ON review_logs (card_id)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -6207,7 +6215,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     dictionaryMeta,
     settings,
     cardsDue,
+    cardsEntry,
     decoyPoolsEntryFieldLang,
+    reviewLogsCard,
   ];
 }
 
