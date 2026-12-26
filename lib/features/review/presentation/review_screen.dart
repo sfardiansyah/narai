@@ -368,12 +368,7 @@ class _CardView extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final footerHeight = _footerHeight(
-          context,
-          sessionCard.answer,
-          answerStyle,
-          constraints,
-        );
+        final footerHeight = _footerHeight(context, constraints);
         final spacing = _questionSpacing(context, constraints, footerHeight);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -539,6 +534,12 @@ class _AnsweredFooter extends StatelessWidget {
     final feedbackColor = review.correct
         ? context.semanticColors.correct
         : context.semanticColors.incorrect;
+    final message = review.correct
+        ? TextSpan(text: l10n.correct)
+        : _incorrectSpan(l10n, answer, answerStyle);
+    final messageStyle = theme.textTheme.titleMedium!.copyWith(
+      color: feedbackColor,
+    );
     final feedbackSurface = Color.alphaBlend(
       feedbackColor.withValues(alpha: 0.12),
       theme.colorScheme.surface,
@@ -550,6 +551,7 @@ class _AnsweredFooter extends StatelessWidget {
         children: [
           Expanded(
             child: Container(
+              key: const Key('review.feedback'),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 color: feedbackSurface,
@@ -558,29 +560,35 @@ class _AnsweredFooter extends StatelessWidget {
                   color: feedbackColor.withValues(alpha: 0.35),
                 ),
               ),
-              child: Center(
-                child: SingleChildScrollView(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        review.correct ? Icons.check_circle : Icons.cancel,
-                        color: feedbackColor,
-                        size: 22,
-                      ),
-                      const SizedBox(width: 10),
-                      Flexible(
-                        child: Text.rich(
-                          review.correct
-                              ? TextSpan(text: l10n.correct)
-                              : _incorrectSpan(l10n, answer, answerStyle),
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: feedbackColor,
+              child: LayoutBuilder(
+                builder: (context, box) => Center(
+                  child: SingleChildScrollView(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          review.correct ? Icons.check_circle : Icons.cancel,
+                          color: feedbackColor,
+                          size: 22,
+                        ),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text.rich(
+                            message,
+                            textAlign: TextAlign.center,
+                            style: messageStyle.copyWith(
+                              fontSize: _feedbackFontSize(
+                                context,
+                                message,
+                                messageStyle,
+                                // The icon and its gap.
+                                Size(max(0, box.maxWidth - 32), box.maxHeight),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -867,37 +875,49 @@ TextSpan _incorrectSpan(
   );
 }
 
-/// The answer footer's height, sized for its longest message so it is known
-/// before the answer and is the same whether that answer is right or wrong.
-double _footerHeight(
-  BuildContext context,
-  String answer,
-  TextStyle? answerStyle,
-  BoxConstraints constraints,
-) {
-  final theme = Theme.of(context);
+/// The answer footer's height. It depends only on the screen and text size, so
+/// it is known before the answer and is the same for every Card.
+double _footerHeight(BuildContext context, BoxConstraints constraints) {
+  final style = Theme.of(context).textTheme.titleMedium!;
   final scaler = MediaQuery.textScalerOf(context);
-  final painter =
-      TextPainter(
-        text: TextSpan(
-          style: theme.textTheme.titleMedium,
-          children: [
-            _incorrectSpan(AppLocalizations.of(context), answer, answerStyle),
-          ],
-        ),
-        textDirection: Directionality.of(context),
-        textScaler: scaler,
-      )..layout(
-        // Box padding and border, then the icon and its gap.
-        maxWidth: max(0, constraints.maxWidth - 34 - 32),
-      );
-  final box = max(22, painter.height) + 26;
-  painter.dispose();
+  // Large text wraps sooner, so it gets one more line.
+  final lines = scaler.scale(10) > 13 ? 3 : 2;
+  // Box padding and border around the message.
+  final box = lines * scaler.scale(style.fontSize!) * style.height! + 26;
   final buttons = max(48, scaler.scale(20) + 24);
   return min(
     8 + box + 12 + buttons,
     constraints.maxHeight * 0.6,
   ).ceilToDouble();
+}
+
+/// The largest size, down to 13, at which [message] fits the feedback box. The
+/// box scrolls if even that is too tall.
+double _feedbackFontSize(
+  BuildContext context,
+  TextSpan message,
+  TextStyle style,
+  Size box,
+) {
+  final painter = TextPainter(
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  );
+  try {
+    for (var size = style.fontSize!; size > 13; size--) {
+      painter
+        ..text = TextSpan(
+          style: style.copyWith(fontSize: size),
+          children: [message],
+        )
+        ..layout(maxWidth: box.width);
+      // The height is rounded up when laid out, hence the pixel of slack.
+      if (painter.height <= box.height + 1) return size;
+    }
+    return 13;
+  } finally {
+    painter.dispose();
+  }
 }
 
 /// Japanese Faces use the question font and Japanese glyph shapes wherever they

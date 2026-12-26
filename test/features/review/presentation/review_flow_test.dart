@@ -489,6 +489,40 @@ void main() {
     });
   }
 
+  testWidgets('the feedback box is the same size for every answer', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    useLocale(tester, const Locale('en'));
+    const long = 'tenggelam (tak bisa berenang); hanyut oleh arus';
+
+    Future<Size> feedback(String gloss, String choice) async {
+      await db.delete(db.reviewLogs).go();
+      await db.update(db.entries).write(EntriesCompanion(gloss: Value(gloss)));
+      await db
+          .update(db.cards)
+          .write(
+            CardsCompanion(
+              due: Value(DateTime.now().subtract(const Duration(minutes: 1))),
+            ),
+          );
+      await tester.pumpWidget(const SizedBox());
+      await pumpApp(tester);
+      await tester.tap(find.byKey(const Key('deck.startReview')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(choice));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      return tester.getSize(find.byKey(const Key('review.feedback')));
+    }
+
+    final size = await feedback('kucing', 'kucing');
+    expect(await feedback('kucing', 'anjing'), size);
+    expect(await feedback(long, 'anjing'), size);
+  });
+
   testWidgets('answering moves neither the prompt nor the options', (
     tester,
   ) async {
