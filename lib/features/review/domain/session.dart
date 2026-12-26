@@ -256,17 +256,23 @@ class ReviewSession {
 
   /// Starts the next Round from the recap; a no-op outside a recap.
   Future<void> startNextRound() async {
-    if (_phase != ReviewPhase.recap) return;
-    final now = _clock();
-    await _syncDay(now);
-    _roundNo++;
-    _roundAnswers.clear();
-    _recap = null;
-    _phase = ReviewPhase.card;
-    _normalInRound = 0;
-    _retry.addAll(_later);
-    _later.clear();
-    await _advance(now);
+    if (_phase != ReviewPhase.recap || _busy) return;
+
+    _busy = true;
+    try {
+      final now = _clock();
+      await _syncDay(now);
+      _roundNo++;
+      _roundAnswers.clear();
+      _recap = null;
+      _phase = ReviewPhase.card;
+      _normalInRound = 0;
+      _retry.addAll(_later);
+      _later.clear();
+      await _advance(now);
+    } finally {
+      _busy = false;
+    }
   }
 
   Future<void> finish() async {

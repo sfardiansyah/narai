@@ -90,6 +90,7 @@
       }
     }
   },
+  "decoysIncomplete": "Tersimpan. Kata ini tidak muncul di sebagian ulasan sampai setiap set punya tiga pengecoh.",
   "reviewCount": "Ulasan tersimpan: {count}",
   "@reviewCount": {
     "placeholders": {

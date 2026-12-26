@@ -30,6 +30,9 @@ class FillDecoyPools {
   /// [regenerate] replaces ready pools, but keeps one it cannot refill with
   /// three Decoys unless [entryChanged] made its Decoys outdated. Decoys the
   /// user typed stay unless [replaceManual] is set.
+  ///
+  /// The Decoys in [avoid], and those a regenerated pool holds, come back only
+  /// when nothing else completes the pool.
   Future<void> forEntry(
     Entry entry, {
     required int deckId,
@@ -38,6 +41,7 @@ class FillDecoyPools {
     bool regenerate = false,
     bool entryChanged = false,
     bool replaceManual = false,
+    List<String> avoid = const [],
     int? expectedGeneration,
   }) async {
     final at = now ?? DateTime.now();
@@ -58,7 +62,9 @@ class FillDecoyPools {
           face,
           pool: pool,
           regenerate: regenerate,
+          entryChanged: entryChanged,
           replaceManual: replaceManual,
+          avoid: avoid,
         );
         if (attempt.decoys.length < 3 &&
             !entryChanged &&
@@ -204,7 +210,9 @@ class FillDecoyPools {
     Face face, {
     required DecoyPool? pool,
     required bool regenerate,
+    bool entryChanged = false,
     bool replaceManual = false,
+    List<String> avoid = const [],
   }) async {
     final reported = pool == null
         ? const <String>[]
@@ -215,6 +223,22 @@ class FillDecoyPools {
     final seeds = regenerate && !manual
         ? const <String>[]
         : (pool?.decoys ?? const []);
+    final avoided = {
+      ...avoid,
+      if (regenerate && !entryChanged) ...?pool?.decoys,
+    };
+    // A changed Entry may have made an avoided Decoy a right answer.
+    final lastResort = entryChanged ? const <String>{} : avoided;
+    List<String> ordered(Iterable<String> generated) => [
+      ...seeds,
+      ...generated.where((item) => !avoided.contains(item)),
+      ...lastResort,
+    ];
+    // Without a dictionary nothing new can be checked, so keep what is there.
+    List<String> unchecked() => [
+      for (final item in {...seeds, ...lastResort})
+        if (!reported.contains(item)) item,
+    ];
 
     // Without a typed Decoy left, the pool is an ordinary local one that the
     // LLM may upgrade.
@@ -227,14 +251,14 @@ class FillDecoyPools {
       case Face.reading:
         final otherReadings = await guard.forbiddenFor(entry, face);
         if (otherReadings == null) {
-          return attempt(manual ? seeds : const [], DecoySources.deterministic);
+          return attempt(unchecked(), DecoySources.deterministic);
         }
         forbidden.addAll(otherReadings);
         return attempt(
           validator.valid(
             face: face,
             answer: entry.reading,
-            candidates: [...seeds, ...mutator.mutate(entry.reading)],
+            candidates: ordered(mutator.mutate(entry.reading)),
             forbidden: forbidden,
           ),
           DecoySources.deterministic,
@@ -247,39 +271,38 @@ class FillDecoyPools {
             : DecoySources.dictionary;
         final homophones = await guard.forbiddenFor(entry, face);
         if (homophones == null) {
-          return attempt(manual ? seeds : const [], source);
+          return attempt(unchecked(), source);
         }
         forbidden.addAll(homophones);
-        final preserved = validator.valid(
-          face: face,
-          answer: entry.kanji,
-          candidates: seeds,
-          forbidden: forbidden,
-          requireKanjiShape: false,
-        );
-        if (preserved.length < 3) {
-          preserved.addAll(
+        final items = <String>[];
+        for (final (candidates, requireKanjiShape) in [
+          (seeds, false),
+          (generated.where((item) => !avoided.contains(item)), true),
+          (lastResort, false),
+        ]) {
+          if (items.length == 3) break;
+          items.addAll(
             validator.valid(
               face: face,
               answer: entry.kanji,
-              candidates: generated,
-              forbidden: [...forbidden, ...preserved],
-              limit: 3 - preserved.length,
+              candidates: candidates,
+              forbidden: [...forbidden, ...items],
+              limit: 3 - items.length,
+              requireKanjiShape: requireKanjiShape,
             ),
           );
         }
-        return attempt(preserved, source);
+        return attempt(items, source);
 
       case Face.gloss:
         final others = await decoys.entriesInDeck(deckId);
-        final candidates = [
-          ...seeds,
+        final candidates = ordered([
           for (final other in others)
             if (other.id != entry.id &&
                 other.reading != entry.reading &&
                 _sharesPartOfSpeech(entry, other))
               other.gloss,
-        ];
+        ]);
         final items = validator.valid(
           face: face,
           answer: entry.gloss,

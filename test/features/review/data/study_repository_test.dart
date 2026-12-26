@@ -168,6 +168,77 @@ void main() {
     expect(kept, contains(CardDirection(next!.promptFace, next.answerFace)));
   });
 
+  test('Cards of a Face the Entry no longer studies are hidden', () async {
+    final deck = await seedDeck(db);
+    Entry word({required int id, required bool kanjiEnabled}) => Entry(
+      id: id,
+      kanji: '猫',
+      reading: 'ねこ',
+      gloss: 'kucing',
+      glossLanguage: GlossLanguage.id,
+      writingType: WritingType.kana,
+      kanjiEnabled: kanjiEnabled,
+    );
+    final studied = word(id: 0, kanjiEnabled: true);
+    final saved = await entries.add(
+      deck.id,
+      studied,
+      materialiseCards(studied),
+      now,
+    );
+    for (final face in Face.values) {
+      await db
+          .into(db.decoyPools)
+          .insert(
+            DecoyPoolsCompanion.insert(
+              entryId: saved.id,
+              face: face.name,
+              items: jsonEncode(['a', 'b', 'c']),
+              status: const Value('ready'),
+              updatedAt: now,
+            ),
+          );
+    }
+    for (final card in await db.select(db.cards).get()) {
+      await db
+          .into(db.reviewLogs)
+          .insert(
+            ReviewLogsCompanion.insert(
+              cardId: card.id,
+              grade: 'good',
+              correct: true,
+              chosenOption: 'a',
+              responseMs: 900,
+              reviewedAt: now,
+            ),
+          );
+    }
+    expect(await study.dueCards(now), hasLength(6));
+
+    Future<void> setKanji(bool enabled) {
+      final entry = word(id: saved.id, kanjiEnabled: enabled);
+      return entries.update(deck.id, entry, materialiseCards(entry), now);
+    }
+
+    await setKanji(false);
+    for (final cards in [
+      await study.dueCards(now),
+      await study.cardsForEntry(saved.id),
+    ]) {
+      expect(
+        {for (final c in cards) CardDirection(c.promptFace, c.answerFace)},
+        {
+          const CardDirection(Face.reading, Face.gloss),
+          const CardDirection(Face.gloss, Face.reading),
+        },
+      );
+    }
+
+    await setKanji(true);
+    expect(await study.dueCards(now), hasLength(6));
+    expect(await db.select(db.reviewLogs).get(), hasLength(6));
+  });
+
   test('disabled recognition Cards do not block a production unlock', () async {
     final deck = await seedDeck(db);
     const entry = Entry(

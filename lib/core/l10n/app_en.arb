@@ -83,6 +83,7 @@
       }
     }
   },
+  "decoysIncomplete": "Saved. This word stays out of some reviews until each decoy set has three decoys.",
   "reviewCount": "Reviews saved: {count}",
   "loadError": "Could not load the card.",
   "retry": "Try again",

@@ -190,6 +190,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get decoysIncomplete =>
+      'Saved. This word stays out of some reviews until each decoy set has three decoys.';
+
+  @override
   String reviewCount(int count) {
     return 'Reviews saved: $count';
   }

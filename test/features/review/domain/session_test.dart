@@ -104,6 +104,21 @@ void main() {
     },
   );
 
+  test('a double tap on the next Round starts it once', () async {
+    final study = FakeStudy(2);
+    final session = sessionFor(study, FakeReviews(study), roundSize: 1);
+    await session.start();
+    await session.submit('kucing', 500);
+    await session.next();
+    expect(session.phase, ReviewPhase.recap);
+
+    await Future.wait([session.startNextRound(), session.startNextRound()]);
+
+    expect(session.roundNo, 2);
+    expect(session.phase, ReviewPhase.card);
+    expect(session.current?.card.id, 2);
+  });
+
   test('repeated wrong retries stay in the Round without duplicating the later visit', () async {
     final study = FakeStudy(1);
     final reviews = FakeReviews(study);

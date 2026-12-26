@@ -252,6 +252,86 @@ void main() {
     );
   });
 
+  testWidgets('a cleared Decoy is refilled on save', (tester) async {
+    await pumpUpgradeEditor(tester, withLlm: false);
+    await tester.tap(find.byKey(poolRegenerateButton(Face.reading)));
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    final field = poolDecoyField(Face.reading, 0);
+    final cleared = fieldText(tester, field);
+    expect(cleared, isNotEmpty);
+
+    await tester.enterText(find.byKey(field), '');
+    await tester.tap(find.byKey(const Key('entry.save')));
+    await tester.pumpAndSettle();
+
+    final pools = await db.select(db.decoyPools).get();
+    final pool = pools.singleWhere((pool) => pool.face == Face.reading.name);
+    expect(pool.status, DecoyPoolStatus.ready.stored);
+    expect(jsonDecode(pool.items), hasLength(3));
+    expect(jsonDecode(pool.items), isNot(contains(cleared)));
+    expect(find.textContaining('tiga pengecoh'), findsNothing);
+  });
+
+  testWidgets('a pool that cannot be refilled says so', (tester) async {
+    await pumpUpgradeEditor(
+      tester,
+      withLlm: false,
+      manualDecoys: const ['meja', 'kursi', 'pintu'],
+    );
+    // The changed meaning rules out bringing the cleared Decoy back.
+    await tester.enterText(find.byKey(const Key('entry.gloss')), 'kucing liar');
+    await tester.enterText(find.byKey(poolDecoyField(Face.gloss, 0)), '');
+    await tester.tap(find.byKey(const Key('entry.save')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('tiga pengecoh'), findsOneWidget);
+    final pools = await db.select(db.decoyPools).get();
+    final pool = pools.singleWhere((pool) => pool.face == Face.gloss.name);
+    expect(jsonDecode(pool.items), ['kursi', 'pintu']);
+  });
+
+  testWidgets('a rejected Decoy does not hide an unfilled pool', (
+    tester,
+  ) async {
+    await pumpUpgradeEditor(
+      tester,
+      withLlm: false,
+      manualDecoys: const ['meja', 'kursi', 'pintu'],
+    );
+    final reading = find.byKey(poolDecoyField(Face.reading, 0));
+    await tester.enterText(find.byKey(const Key('entry.gloss')), 'kucing liar');
+    await tester.enterText(find.byKey(poolDecoyField(Face.gloss, 0)), '');
+    await tester.enterText(reading, 'abc');
+    await tester.tap(find.byKey(const Key('entry.save')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('tiga pengecoh'), findsNothing);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.enterText(reading, '');
+    await tester.tap(find.byKey(const Key('entry.save')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('tiga pengecoh'), findsOneWidget);
+  });
+
+  testWidgets('a spelling fix still lets a cleared meaning come back', (
+    tester,
+  ) async {
+    await pumpUpgradeEditor(
+      tester,
+      withLlm: false,
+      manualDecoys: const ['meja', 'kursi', 'pintu'],
+    );
+    await tester.enterText(find.byKey(const Key('entry.kanji')), '描');
+    await tester.enterText(find.byKey(poolDecoyField(Face.gloss, 0)), '');
+    await tester.tap(find.byKey(const Key('entry.save')));
+    await tester.pumpAndSettle();
+
+    final pools = await db.select(db.decoyPools).get();
+    final pool = pools.singleWhere((pool) => pool.face == Face.gloss.name);
+    expect(jsonDecode(pool.items), ['kursi', 'pintu', 'meja']);
+  });
+
   testWidgets('a rejected Decoy keeps the editor open and names it', (
     tester,
   ) async {

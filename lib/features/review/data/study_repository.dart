@@ -43,8 +43,7 @@ class DriftStudyRepository implements StudyRepository {
     if (deckId != null) {
       query.where(db.entries.deckId.equals(deckId));
     }
-    final rows = await query.get();
-    return [for (final row in rows) _toCard(row.readTable(db.cards))];
+    return _studiedCards(await query.get());
   }
 
   @override
@@ -53,7 +52,7 @@ class DriftStudyRepository implements StudyRepository {
       innerJoin(db.entries, db.entries.id.equalsExp(db.cards.entryId)),
       innerJoin(db.decks, db.decks.id.equalsExp(db.entries.deckId)),
     ])..where(db.cards.entryId.equals(entryId) & _enabledDirection())).get();
-    return [for (final row in rows) _toCard(row.readTable(db.cards))];
+    return _studiedCards(rows);
   }
 
   @override
@@ -91,19 +90,38 @@ class DriftStudyRepository implements StudyRepository {
       db.decks,
     )..where((deck) => deck.id.equals(deckId))).getSingle();
 
-    return Entry.fromStored(
-      id: row.id,
-      kanji: row.kanji,
-      reading: row.reading,
-      gloss: row.gloss,
-      glossLanguage: GlossLanguage.values.byName(deck.glossLang),
-      writing: row.writing,
-      kanjiEnabled: row.kanjiEnabled,
-      pos: row.pos,
-      exampleJa: row.exampleJa,
-      exampleTr: row.exampleTr,
-    );
+    return _toEntry(row, deck);
   }
+
+  /// Drops Cards whose direction their Entry no longer has. Their rows stay,
+  /// so the Review history returns when the Entry gets the direction back.
+  List<Card> _studiedCards(List<TypedResult> rows) {
+    final directions = <int, Set<CardDirection>>{};
+    final cards = <Card>[];
+    for (final row in rows) {
+      final card = _toCard(row.readTable(db.cards));
+      final studied = directions[card.entryId] ??= materialiseCards(
+        _toEntry(row.readTable(db.entries), row.readTable(db.decks)),
+      ).toSet();
+      if (studied.contains(CardDirection(card.promptFace, card.answerFace))) {
+        cards.add(card);
+      }
+    }
+    return cards;
+  }
+
+  Entry _toEntry(EntryRow row, DeckRow deck) => Entry.fromStored(
+    id: row.id,
+    kanji: row.kanji,
+    reading: row.reading,
+    gloss: row.gloss,
+    glossLanguage: GlossLanguage.values.byName(deck.glossLang),
+    writing: row.writing,
+    kanjiEnabled: row.kanjiEnabled,
+    pos: row.pos,
+    exampleJa: row.exampleJa,
+    exampleTr: row.exampleTr,
+  );
 
   @override
   Future<DecoySet?> decoySetFor(int entryId, Face answerFace) async {

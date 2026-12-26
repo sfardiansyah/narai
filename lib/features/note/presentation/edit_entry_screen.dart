@@ -76,6 +76,10 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
   final _upgrading = <Face>{};
   final _manualPools = <Face>{};
 
+  /// Pools this form saved short of three Decoys. Kept while a rejected Decoy
+  /// holds the form open, so the later save still warns about them.
+  final _refilledPools = <Face>{};
+
   /// The Entry as last saved; a rejected Decoy keeps the editor open after it.
   late Entry _entry = widget.entry;
   late WritingType _writingType;
@@ -237,6 +241,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
     }
     setState(() => _saving = true);
     final now = DateTime.now();
+    final original = _entry;
     try {
       final result = await ref.read(editEntryProvider)(
         deck: widget.deck,
@@ -261,6 +266,7 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
           _entry = entry;
           final rejected = <String>[];
           final editPool = ref.read(editDecoyPoolProvider);
+          final fill = ref.read(fillDecoyPoolsProvider);
           // The edit may have rewritten pools. Show the new Decoys in case the
           // form stays open, or a later save could write the old ones back.
           await _loadPools([
@@ -273,7 +279,8 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
                 for (final controller in _poolControllers[face]!)
                   if (controller.text.trim().isNotEmpty) controller.text.trim(),
               ];
-              if (!listEquals(items, _originalPools[face] ?? const [])) {
+              final previous = _originalPools[face] ?? const <String>[];
+              if (!listEquals(items, previous)) {
                 final refused = await editPool(
                   entry: entry,
                   answerFace: face,
@@ -282,7 +289,25 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
                 );
                 // A field this edit just hid cannot be corrected here.
                 if (_answerFaces.contains(face)) rejected.addAll(refused);
-                if (refused.isEmpty) _originalPools[face] = items;
+                if (refused.isNotEmpty) continue;
+                _originalPools[face] = items;
+                if (items.length == 3) continue;
+                await fill?.forEntry(
+                  entry,
+                  deckId: widget.deck.id,
+                  answerFaces: {face},
+                  now: now,
+                  entryChanged: entry.valueFor(face) != original.valueFor(face),
+                  avoid: [
+                    for (final item in previous)
+                      if (!items.contains(item)) item,
+                  ],
+                );
+                // A pool with no typed Decoy left may be upgraded by the LLM.
+                final upgrade = ref.read(upgradeDecoyPoolsProvider);
+                if (upgrade != null) unawaited(upgrade.run(now));
+                await _loadPools([face]);
+                _refilledPools.add(face);
               }
             }
           }
@@ -291,6 +316,12 @@ class _EditEntryScreenState extends ConsumerState<EditEntryScreen>
             setState(() => _saving = false);
             _show(l10n.decoysRejected(rejected.join(', ')));
             return;
+          }
+          if (_refilledPools.any(
+            (face) =>
+                _answerFaces.contains(face) && _originalPools[face]!.length < 3,
+          )) {
+            _show(l10n.decoysIncomplete);
           }
           // The form is saved, so leave without the unsaved-changes check.
           final navigator = Navigator.of(context);

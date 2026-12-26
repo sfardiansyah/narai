@@ -190,6 +190,10 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get decoysIncomplete =>
+      'Tersimpan. Kata ini tidak muncul di sebagian ulasan sampai setiap set punya tiga pengecoh.';
+
+  @override
   String reviewCount(int count) {
     return 'Ulasan tersimpan: $count';
   }

@@ -288,6 +288,135 @@ void main() {
     expect(gloss.source, DecoySources.manual);
   });
 
+  test('regenerating prefers Decoys the pool does not hold', () async {
+    final saved = await add(
+      const Entry(
+        id: 0,
+        kanji: '学校',
+        reading: 'がっこう',
+        gloss: 'sekolah',
+        glossLanguage: GlossLanguage.id,
+      ),
+    );
+    final before = {
+      for (final face in const [Face.reading, Face.kanji])
+        face: (await decoys.poolFor(saved.id, face))!.decoys,
+    };
+
+    await fill.regenerateDeck(deckId, now);
+
+    for (final face in before.keys) {
+      final pool = (await decoys.poolFor(saved.id, face))!;
+      expect(pool.isReady, isTrue, reason: face.name);
+      expect(pool.decoys, isNot(before[face]), reason: face.name);
+    }
+  });
+
+  group('refilling a cleared Decoy', () {
+    Future<Entry> clearFirst(List<String> kept) async {
+      final saved = await addWithDeckGlosses(const ['meja', 'kursi', 'pintu']);
+      await EditDecoyPool(decoys, readings: const _EmptyReadingSource())(
+        entry: saved,
+        answerFace: Face.gloss,
+        decoys: kept,
+        now: now,
+      );
+      return saved;
+    }
+
+    Future<List<String>> refill(
+      Entry entry, {
+      required List<String> avoid,
+      bool entryChanged = false,
+    }) async {
+      await fill.forEntry(
+        entry,
+        deckId: deckId,
+        answerFaces: const {Face.gloss},
+        now: now,
+        avoid: avoid,
+        entryChanged: entryChanged,
+      );
+      return (await decoys.poolFor(entry.id, Face.gloss))!.decoys;
+    }
+
+    test('keeps the typed ones and prefers a fresh one', () async {
+      final saved = await clearFirst(const ['kursi', 'pintu']);
+      expect(await refill(saved, avoid: const ['anjing']), [
+        'kursi',
+        'pintu',
+        'burung',
+      ]);
+    });
+
+    test('brings the cleared one back when nothing else fits', () async {
+      final saved = await clearFirst(const []);
+      expect(await refill(saved, avoid: const ['anjing', 'meja']), [
+        'burung',
+        'ikan',
+        'anjing',
+      ]);
+    });
+
+    test('never brings it back for a changed Entry', () async {
+      final saved = await clearFirst(const []);
+      expect(await refill(saved, avoid: const ['anjing'], entryChanged: true), [
+        'burung',
+        'ikan',
+      ]);
+    });
+
+    test('never brings back a reported Decoy', () async {
+      final saved = await clearFirst(const []);
+      final pool = (await decoys.poolFor(saved.id, Face.gloss))!;
+      await decoys.report(pool.id, 'anjing', now);
+      expect(await refill(saved, avoid: const ['anjing']), ['burung', 'ikan']);
+    });
+  });
+
+  for (final source in const [
+    DecoySources.deterministic,
+    DecoySources.manual,
+  ]) {
+    test('a report without a dictionary drops one $source Decoy', () async {
+      final saved = await add(
+        const Entry(
+          id: 0,
+          kanji: '猫',
+          reading: 'ねこ',
+          gloss: 'kucing',
+          glossLanguage: GlossLanguage.id,
+        ),
+      );
+      await decoys.savePool(
+        entryId: saved.id,
+        answerFace: Face.reading,
+        lang: '',
+        decoys: const ['ねご', 'ぬこ', 'めこ'],
+        status: DecoyPoolStatus.ready,
+        source: source,
+        promptVersion: '',
+        now: now,
+      );
+
+      await FillDecoyPools(
+        decoys: decoys,
+        readings: const _NotReadyReadingSource(),
+      ).reportBad(
+        entry: saved,
+        deckId: deckId,
+        answerFace: Face.reading,
+        item: 'ぬこ',
+        now: now,
+      );
+
+      final pool = (await decoys.poolFor(saved.id, Face.reading))!;
+      expect(pool.decoys, ['ねご', 'めこ']);
+      expect(pool.status, DecoyPoolStatus.pending);
+      expect(pool.source, source);
+    });
+  }
+
   test('a katakana-only word fills its reverse Reading pool', () async {
     const entry = Entry(
       id: 0,

@@ -425,6 +425,12 @@ abstract class AppLocalizations {
   /// **'Tidak disimpan: {items}. Pengecoh harus berbeda dari jawaban dan pengecoh lain, dengan panjang dan aksara yang mirip.'**
   String decoysRejected(String items);
 
+  /// No description provided for @decoysIncomplete.
+  ///
+  /// In id, this message translates to:
+  /// **'Tersimpan. Kata ini tidak muncul di sebagian ulasan sampai setiap set punya tiga pengecoh.'**
+  String get decoysIncomplete;
+
   /// No description provided for @reviewCount.
   ///
   /// In id, this message translates to:
